@@ -1,6 +1,28 @@
 # tasks/IN_PROGRESS.md — Trabajo en Curso
 
-> **Actualizado:** 2026-10-30 (spec 021 implementado API-first)
+> **Actualizado:** 2026-11-06 (cierre documental 014–019 + commit 021)
+
+---
+
+## Cerrado: cierre documental specs 014–019 (2026-11-06)
+
+**Objetivo:** dejar los specs 014–019 completos, alineados a ADR-013 y listos para QA final, tras la primera revisión del QA-Reviewer.
+
+| # | Elemento | Estado | Evidencia |
+|---|----------|--------|-----------|
+| 1 | Spec 014 | Corregido | `## 2. Business Rules` (GOV-01..GOV-12), secciones renumeradas 1–19; baseline sin `missing-business-rules`; DD-3/T29 pendiente |
+| 2 | Spec 015 | Corregido | return con `destinationLocationId?`; scrap con `disposition` (`scrapped`, `lost`, `consumed`); 016 puede extender `ConfirmEntryHandler` |
+| 3 | Spec 016 | Reescrito | ADR-013: `Entry` + `EntryProcurement` 1:1, sin `GoodsReceipt`; `CostLayer` con `entryId`/`entryItemId` nullable + `source`; fórmula `baseUnitCost`/`landedUnitCost`; eventos con consumidores concretos |
+| 4 | Spec 017 | Completo | Secciones 4–13 (Aggregates, Commands, Queries, Events, Cross-BC, Wiring, API, Console, Open Questions, DoD); bloqueado por B-01..B-04 |
+| 5 | Spec 018 | Corregido | Referencias de deuda `§12.5` → `§12.3`; stock opening vía `Entry`; bloqueado por B-01..B-03 |
+| 6 | Spec 019 | Corregido | 10 preguntas resueltas; `client_portal` sin analytics v1; unique key con `dimension_id` NOT NULL + centinela `""`; export POST + download GET; importadores a `migration:stock-opening`; `ProcessImportMessage` async; `SeedAnalyticsPermissionsCommand` |
+| 7 | Gate spec | OK | `php bin/spec-check.php`: 22/22 OK; baseline 9; 0 warnings de status |
+| 8 | QA inicial | Con observaciones | 014/015/016/019 rechazados y corregidos; 017/018 aprobados con observaciones; re-QA final pendiente |
+| 9 | Commit | OK | `79023d1` — 192 archivos; working tree limpio |
+
+**Próximo paso:** re-ejecutar QA-Reviewer 014–019; resolver colisión ADR-014 (Tracking BC vs migración de partes); después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020; definir visión ERP/CRM solicitada por el usuario.
+
+**Bloqueos de implementación:** 017 B-01..B-04; 018 B-01..B-03; 014 DD-3/T29; 016 seeds/ADR redondeo; 019 QA/seed permisos; colisión ADR-014.
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Propósito:** única fuente de verdad del estado actual. Reglas en [`AGENTS.md`](./AGENTS.md); protocolo de trabajo en [`docs/ai-protocol.md`](./docs/ai-protocol.md).
 >
-> **Actualizado:** 2026-10-28
+> **Actualizado:** 2026-11-06
 
 ---
 
@@ -11,14 +11,14 @@
 | Campo | Valor |
 |---|---|
 | Rama | `main` (origin: `https://github.com/RepoCMS/orbis.git`) |
-| Último commit | `7d1a22d` — estado post-purga (push OK) |
-| Working tree | Cambios sin commit: spec 021 implementado API-first (Domain → Application → Infra → API + tests); UI web Twig legacy revertida por decisión de separación frontend/backend (ADR-012/020); auditoría documental de specs base 001–013/010a-b + 014; backend 020 pausado; G-11/G-21/G-10 implementados en Support/Identity; G-07 persistencia Inventory implementada; gates verdes |
-| Tarea activa | Spec 021 implementado (G-08: entrada unificada con/sin OC, ADR-013); API `/api/v1/inventory/entries` operativa; UI web legacy no se modifica (frontend separado pendiente); G-07 cerrado; backend 020 pausado |
-| Próximo paso | Cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir el frontend separado (ADR-012) sobre la API; reanudar 020 |
-| Blockers | `frontend/` no iniciado; subdominio test 404; `employees`/`contracts` no visibles en dump legacy; plantilla Excel de stock pendiente; S3 no implementado; credenciales expuestas; #42 |
+| Último commit | `79023d1` — cierre 021 API-first + specs 014–019 (2026-11-06) |
+| Working tree | Limpio (sin cambios pendientes) |
+| Tarea activa | Specs 014–019 documentadas y corregidas tras QA inicial; `spec-check` 22/22; re-QA final pendiente. Spec 021 implementado API-first y cerrado. |
+| Próximo paso | Re-ejecutar QA-Reviewer 014–019; resolver colisión ADR-014 (Tracking BC vs migración de partes); cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020; definir visión ERP/CRM solicitada por el usuario |
+| Blockers | Re-QA 014–019 pendiente; colisión ADR-014; 017 B-01..B-04 (ADR-014 Tracking, `ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 016 seeds/ADR redondeo; 019 QA/seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
 | BD local | `cmscomec_orbis` y `cmscomec_orbis_test` migradas a `Version20261028120000`; 6 tablas `inventory_*` nuevas; columnas `source_type`/`origin_reference`/costos y unicidad global de serial aplicadas; 11 roles + 105 permisos sembrados en dev; `ticket.view_own` activo en `client_portal`; admin y usuarios demo (`coordinador`, `tecnico`, `supervisor`) creados; `cmscomec_legacy` staging importado |
 | Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado) |
-| Última actualización | 2026-10-30 |
+| Última actualización | 2026-11-06 |
 
 **Al iniciar sesión:** leer solo esta sección + [`tasks/IN_PROGRESS.md`](./tasks/IN_PROGRESS.md). Usar CodeGraph antes de abrir archivos.
 
@@ -36,7 +36,7 @@
 | Importers | 11 |
 | Comandos huérfanos | 0 nuevos; 20 en baseline (`wiring-baseline.txt`) |
 | Baseline de tests | 2.165 tests / 5.867 assertions (2026-10-30) |
-| Spec-check | 22 specs, 0 errores; 10 violaciones en baseline; 0 warnings de status (2026-10-28) |
+| Spec-check | 22 specs, 0 errores; 9 violaciones en baseline; 0 warnings de status (2026-11-06) |
 | PHPStan | Nivel 5 + baseline; 0 errores nuevos |
 | Gates CI | test, stan, cs, wiring, spec, openapi, validate + security |
 | Contrato de calidad | [`specs/014-governance/spec.md`](./specs/014-governance/spec.md) |

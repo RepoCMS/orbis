@@ -28,6 +28,16 @@
 
 ## 3. Historial de Correcciones (resumen)
 
+**2026-11-06 — Cierre documental specs 014–019 + commit 021 API-first:**
+- Spec 014: Business Rules GOV-01..GOV-12, secciones 1–19, baseline sin `missing-business-rules`; DD-3/T29 pendiente.
+- Spec 015: return con `destinationLocationId?`, scrap con `disposition`; 016 puede extender `ConfirmEntryHandler`.
+- Spec 016: reescrito ADR-013 (`Entry` + `EntryProcurement` 1:1, sin `GoodsReceipt`), `CostLayer` nullable para opening/manual + `source`, fórmula `baseUnitCost`/`landedUnitCost`, eventos con consumidores concretos.
+- Spec 017: completado (Aggregates/Commands/Queries/Events/Cross-BC/Wiring/API/Console/DoD); blockers B-01..B-04.
+- Spec 018: referencias `§12.5` → `§12.3`; stock opening vía `Entry`; blockers B-01..B-03.
+- Spec 019: 10 preguntas resueltas, `client_portal` sin analytics, unique key `dimension_id` NOT NULL + centinela, export POST + download GET, importadores a `migration:stock-opening` (018), `ProcessImportMessage` async, `SeedAnalyticsPermissionsCommand`.
+- `spec-check`: 22/22 OK, baseline 9; QA inicial con 4 rechazos corregidos y 2 aprobaciones con observaciones; re-QA final pendiente.
+- Commit `79023d1` (192 archivos); working tree limpio. Colisión ADR-014 detectada (Tracking BC vs migración de partes).
+
 **2026-10-30 — Spec 021 implementado (API-first):**
 - `Entry`/`EntryItem` con `sourceType`, `purchaseOrderId`, `originReference`, costos y seriales múltiples; `ConfirmEntry` transaccional con recálculo de OC (`PARTIAL`/`COMPLETED`) y `Movement.sourceEntryItemId`.
 - `RegisterDirectStockCommand/Handler` eliminados; la ficha de producto conserva un redirect legacy a la entrada prellenada.
