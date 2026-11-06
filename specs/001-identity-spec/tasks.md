@@ -2,7 +2,7 @@
 
 **Spec**: `specs/001-identity-spec/spec.md`
 **Código**: `src/app/Identity/`
-**Tests**: 70 test files (Unit)
+**Tests**: 77 test files (32 command, 13 query, 16 VO, 8 entity, resto infra/presentation)
 **Estimado**: ~85% implementado
 
 ---
@@ -292,4 +292,4 @@
 | G‑05 | Rate limiting en login | ❌ No implementado |
 | G‑06 | PHP 8.4: UserToken.orm.xml usa `type="string"` para UserTokenType | ✅ Cambiado a `type="user_token_type"` |
 | G‑07 | PHP 8.4: AuthLog.orm.xml usa `type="string"` para AuthEvent | ✅ Cambiado a `type="auth_event"` |
-| G‑08 | Tests coverage insuficiente (solo 6 test files) | ✅ 70 test files (30 command + 13 query + 15 VO + 7 entity + 2 infra + 1 presentation + 1 integration) |
+| G‑08 | Tests coverage insuficiente (solo 6 test files) | ✅ 77 test files (32 command + 13 query + 16 VO + 8 entity + 6 infra + 2 presentation) |

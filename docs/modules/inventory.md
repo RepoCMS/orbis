@@ -17,8 +17,8 @@ The **Inventory** Bounded Context manages product tracking, stock levels, purcha
 
 ## Status
 
-- **Progress:** ~95%
-- **Tests:** ~96 files
+- **Progress:** ~95% (persistencia completa + entrada unificada API; G-01/G-03/G-06 abiertos; UI web legacy)
+- **Tests:** 101 files (97 Unit + 3 Integration + 1 Functional)
 - **Reports:** ValuedInventory, Movement, ResignationReturn, PhysicalCount
 - **Importers:** Productos, Stock serializado, Stock no serializado, Órdenes de Compra
 - **Dashboard:** API-only
@@ -44,7 +44,7 @@ Manages procurement from suppliers with line items, approval workflow, and recei
 
 ### Aggregate: Entry
 
-Represents inward goods (purchases, returns, adjustments) with status tracking.
+Canonical stock receipt (ADR-013). Every manual/API stock increase creates an `Entry` with mandatory `sourceType` (`purchase_order`, `opening`, `found`, `donation`, `return`, `unknown`) and optional purchase order. Items carry product/location, serials or quantity, optional `purchaseOrderItemId` and unit cost. Confirmation is transactional and recalculates purchase order status.
 
 ### Aggregate: Request
 
@@ -68,7 +68,7 @@ Cycle count and full physical inventory management.
 - `UpdateProduct` — Update product details
 - `DeleteProduct` — Delete product
 - `ImportProducts` — Import product catalog
-- `RegisterDirectStock` — Direct stock registration
+- `CreateEntry` / `UpdateEntry` / `AddEntryItem` / `DeleteEntryItem` / `ConfirmEntry` / `CancelEntry` — Unified stock receipt
 - `RegisterConsumable` — Register consumable usage
 - `ImportSerializedStock` — Import serialized stock
 - `ImportNonserializedStock` — Import non-serialized stock
@@ -133,9 +133,10 @@ Cycle count and full physical inventory management.
 
 | Gap | Priority |
 |-----|----------|
+| G-01: movement view scoping not wired | High |
+| G-03: physical count adjustments not applied to stock | High |
 | Web dashboard (currently API-only) | Medium |
-| Missing test coverage | Low |
-| Complete spec alignment | Low |
+| Missing integration coverage | Low |
 
 ## API Endpoints
 

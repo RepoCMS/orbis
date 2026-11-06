@@ -81,7 +81,7 @@ final readonly class ImportEmployeesHandler
                 $errorDetail[] = sprintf('Fila %d: %s', $rowNumber, $e->getMessage());
             } catch (\InvalidArgumentException $e) {
                 $errors++;
-                $errorDetail[] = sprintf('Fila %d: Error de validación: %s', $rowNumber, $e->getMessage());
+                $errorDetail[] = sprintf('Fila %d: Error de validaciÃ³n: %s', $rowNumber, $e->getMessage());
             } catch (\Throwable $e) {
                 $errors++;
                 $errorDetail[] = sprintf('Fila %d: Error inesperado: %s', $rowNumber, $e->getMessage());

@@ -17,6 +17,7 @@ final class TicketResponse
         'pending_closure'  => 'Pendiente de cierre',
         'closed'           => 'Cerrado',
         'cancelled'        => 'Cancelado',
+        'reopened'         => 'Reabierto',
     ];
 
     private static array $serviceTypeLabels = [
@@ -41,6 +42,7 @@ final class TicketResponse
         public readonly string  $statusLabel,
         public readonly string  $description,
         public readonly string  $createdBy,
+        public readonly string  $createdAt,
         public readonly ?string $scheduledAt,
         public readonly ?string $slaDeadlineAt,
         public readonly ?string $closedAt,
@@ -65,6 +67,7 @@ final class TicketResponse
             statusLabel:          self::$statusLabels[$statusVal] ?? $statusVal,
             description:          $ticket->description(),
             createdBy:            $ticket->createdBy(),
+            createdAt:            $ticket->createdAt()->format('Y-m-d H:i'),
             scheduledAt:          $ticket->scheduledAt()?->format('Y-m-d H:i'),
             slaDeadlineAt:        $ticket->slaDeadlineAt()?->format('Y-m-d H:i'),
             closedAt:             $ticket->closedAt()?->format('Y-m-d H:i'),

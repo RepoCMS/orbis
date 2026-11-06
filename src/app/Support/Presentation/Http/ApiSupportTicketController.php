@@ -50,16 +50,21 @@ use App\Support\Application\Command\StartWaiting\StartWaitingCommand;
 use App\Support\Application\Command\StartWaiting\StartWaitingHandler;
 use App\Support\Application\Command\UpdateTicket\UpdateTicketCommand;
 use App\Support\Application\Command\UpdateTicket\UpdateTicketHandler;
-use App\Support\Application\Query\GetTicketDetail\GetTicketDetailHandler;
-use App\Support\Application\Query\GetTicketDetail\GetTicketDetailQuery;
+use App\Support\Application\Exception\TicketScopeConflictException;
+use App\Support\Application\Exception\ValidationException;
+use App\Support\Application\Query\GetTicketApiDetail\GetTicketApiDetailHandler;
+use App\Support\Application\Query\GetTicketApiDetail\GetTicketApiDetailQuery;
 use App\Support\Application\Query\ListTicketPendingSpareParts\ListTicketPendingSparePartsHandler;
 use App\Support\Application\Query\ListTicketPendingSpareParts\ListTicketPendingSparePartsQuery;
-use App\Support\Application\Query\ListTickets\ListTicketsHandler;
-use App\Support\Application\Query\ListTickets\ListTicketsQuery;
+use App\Support\Application\Query\SearchTickets\SearchTicketsHandler;
+use App\Support\Application\Query\SearchTickets\SearchTicketsQuery;
+use App\Support\Application\Service\TicketViewScopeResolver;
 use App\Support\Domain\Enums\JourneyType;
 use App\Support\Domain\Enums\RescheduleRequestedBy;
 use App\Support\Domain\Enums\ServiceType;
+use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -69,33 +74,140 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/api/v1/support/tickets')]
 final class ApiSupportTicketController extends AbstractController
 {
-    #[IsGranted('ticket.view')]
+    #[OA\Get(
+        path: '/api/v1/support/tickets',
+        operationId: 'ticketsList',
+        tags: ['Tickets'],
+        summary: 'Listar tickets con filtros y paginación',
+        parameters: [
+            new OA\Parameter(name: 'page', in: 'query', required: false, schema: new OA\Schema(type: 'integer', minimum: 1, default: 1)),
+            new OA\Parameter(name: 'limit', in: 'query', required: false, schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 100, default: 25)),
+            new OA\Parameter(name: 'clientId', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'employeeId', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'status', in: 'query', required: false, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'dateFrom', in: 'query', required: false, schema: new OA\Schema(type: 'string', format: 'date')),
+            new OA\Parameter(name: 'dateTo', in: 'query', required: false, schema: new OA\Schema(type: 'string', format: 'date')),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Listado de tickets',
+                content: new OA\JsonContent(
+                    type: 'object',
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            type: 'array',
+                            items: new OA\Items(ref: '#/components/schemas/Ticket'),
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 401,
+                description: 'No autenticado',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+        ],
+        security: [['bearerAuth' => []]],
+    )]
+    #[IsGranted(new Expression("is_granted('ticket.view') or is_granted('ticket.view_all') or is_granted('ticket.view_own')"))]
     #[Route('', name: 'api_support_tickets_list', methods: ['GET'])]
     public function list(
         Request $request,
-        ListTicketsHandler $handler,
+        SearchTicketsHandler $handler,
+        TicketViewScopeResolver $scopeResolver,
     ): JsonResponse {
-        $page     = max(1, (int) $request->query->get('page', 1));
-        $limit    = max(1, min(100, (int) $request->query->get('limit', 25)));
-        $clientId = $request->query->get('clientId');
-        $employee = $request->query->get('employeeId');
-        $status   = $request->query->get('status');
-        $dateFrom = $request->query->get('dateFrom');
-        $dateTo   = $request->query->get('dateTo');
+        /** @var SymfonySecurityUser $user */
+        $user = $this->getUser();
+        $hasViewAll = $this->isGranted('ticket.view_all');
+        $scope = $scopeResolver->resolve((string) $user->getDomainUser()->id(), $hasViewAll);
 
-        $tickets = $handler(new ListTicketsQuery(
-            clientId:   $clientId ?: null,
-            employeeId: $employee ?: null,
-            statuses:   $status ? [\App\Support\Domain\Enums\TicketStatus::tryFrom($status)] : null,
-            dateFrom:   $dateFrom ?: null,
-            dateTo:     $dateTo ?: null,
-            page:       $page,
-            perPage:    $limit,
-        ));
+        try {
+            if (!$scope->hasAnyScope()) {
+                throw TicketScopeConflictException::noScope();
+            }
 
-        return $this->json(['data' => $tickets]);
+            $result = $handler(new SearchTicketsQuery(
+                hasViewAll:      $scope->viewAll,
+                scopeClientId:   $scope->clientId,
+                scopeEmployeeId: $scope->employeeId,
+                clientId:        $request->query->get('clientId') ?: null,
+                employeeId:      $request->query->get('employeeId') ?: null,
+                status:          $request->query->get('status') ?: null,
+                dateFrom:        $request->query->get('dateFrom') ?: null,
+                dateTo:          $request->query->get('dateTo') ?: null,
+                page:            max(1, (int) $request->query->get('page', 1)),
+                limit:           max(1, min(100, (int) $request->query->get('limit', 25))),
+            ));
+
+            return $this->json($result);
+        } catch (ValidationException $exception) {
+            return $this->json(
+                ['error' => $exception->getMessage(), 'details' => $exception->getContext()],
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        } catch (TicketScopeConflictException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_FORBIDDEN);
+        }
     }
 
+    #[OA\Post(
+        path: '/api/v1/support/tickets',
+        operationId: 'ticketsCreate',
+        tags: ['Tickets'],
+        summary: 'Crear un ticket de soporte',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                type: 'object',
+                required: ['clientId', 'terminalAssignmentId', 'serviceType', 'description'],
+                properties: [
+                    new OA\Property(property: 'clientId', type: 'string'),
+                    new OA\Property(property: 'terminalAssignmentId', type: 'string'),
+                    new OA\Property(
+                        property: 'serviceType',
+                        type: 'string',
+                        enum: [
+                            'preaslistamiento',
+                            'instalacion',
+                            'desinstalacion',
+                            'visita',
+                            'activacion',
+                            'desactivacion',
+                            'correctivo',
+                            'mantenimiento',
+                        ],
+                    ),
+                    new OA\Property(property: 'description', type: 'string'),
+                ],
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'Ticket creado',
+                content: new OA\JsonContent(
+                    type: 'object',
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            type: 'object',
+                            properties: [
+                                new OA\Property(property: 'id', type: 'string'),
+                            ],
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Datos inválidos o regla de negocio incumplida',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+        ],
+        security: [['bearerAuth' => []]],
+    )]
     #[IsGranted('ticket.create')]
     #[Route('', name: 'api_support_tickets_create', methods: ['POST'])]
     public function create(
@@ -131,18 +243,60 @@ final class ApiSupportTicketController extends AbstractController
         }
     }
 
-    #[IsGranted('ticket.view')]
+    #[OA\Get(
+        path: '/api/v1/support/tickets/{id}',
+        operationId: 'ticketsShow',
+        tags: ['Tickets'],
+        summary: 'Obtener el detalle de un ticket',
+        parameters: [
+            new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Detalle del ticket',
+                content: new OA\JsonContent(
+                    type: 'object',
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            ref: '#/components/schemas/Ticket',
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 404,
+                description: 'Ticket no encontrado',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+        ],
+        security: [['bearerAuth' => []]],
+    )]
+    #[IsGranted(new Expression("is_granted('ticket.view') or is_granted('ticket.view_all') or is_granted('ticket.view_own')"))]
     #[Route('/{id}', name: 'api_support_tickets_show', methods: ['GET'])]
     public function show(
         string $id,
-        GetTicketDetailHandler $handler,
+        GetTicketApiDetailHandler $handler,
+        TicketViewScopeResolver $scopeResolver,
     ): JsonResponse {
+        /** @var SymfonySecurityUser $user */
+        $user = $this->getUser();
+        $hasViewAll = $this->isGranted('ticket.view_all');
+        $scope = $scopeResolver->resolve((string) $user->getDomainUser()->id(), $hasViewAll);
+
         try {
-            $ticket = $handler(new GetTicketDetailQuery($id));
+            $ticket = $handler(new GetTicketApiDetailQuery(
+                ticketId:        $id,
+                requesterId:     (string) $user->getDomainUser()->id(),
+                hasViewAll:      $scope->viewAll,
+                scopeClientId:   $scope->clientId,
+                scopeEmployeeId: $scope->employeeId,
+            ));
 
             return $this->json(['data' => $ticket]);
-        } catch (\InvalidArgumentException $e) {
-            return $this->json(['error' => 'Ticket no encontrado.'], Response::HTTP_NOT_FOUND);
+        } catch (\InvalidArgumentException $exception) {
+            return $this->json(['error' => $exception->getMessage()], Response::HTTP_NOT_FOUND);
         }
     }
 

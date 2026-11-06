@@ -46,6 +46,18 @@ final class DoctrineSerializedStockRepository implements SerializedStockReposito
             ->getOneOrNullResult();
     }
 
+    public function findBySerialNumber(StockSerialNumberValueObject $serialNumber): ?SerializedStock
+    {
+        return $this->em->createQueryBuilder()
+            ->select('s')
+            ->from(SerializedStock::class, 's')
+            ->where('s.serialNumber = :serialNumber')
+            ->andWhere('s.deletedAt IS NULL')
+            ->setParameter('serialNumber', $serialNumber)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
     public function findByProduct(ProductIdValueObject $productId): array
     {
         return $this->em->createQueryBuilder()

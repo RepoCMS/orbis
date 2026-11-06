@@ -1,5 +1,7 @@
 # Checklist de Pruebas UI — Orbis
 
+> **LEGACY:** este checklist aplica a la UI Twig. Para el frontend separado usar [`frontend-test-checklist.md`](./frontend-test-checklist.md). Twig está congelado por ADR-012.
+
 > **Formato:** cada fila es un caso de prueba. Marca `[x]` al ejecutar. Rellena **Resultado** (✅ Pass / ❌ Fail / ⏸ Blocked / ⏭ Skip) y **Notas** (errores, capturas, datos de prueba).
 > **Versión app:** commit `a1dbc78` (T30+T31 aplicados) — T32–T35 en curso.
 > **Entorno:** `symfony serve` / `php -S localhost:8000 -t public` + BD con fixtures mínimas.

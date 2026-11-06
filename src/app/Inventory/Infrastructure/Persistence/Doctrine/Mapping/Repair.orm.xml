@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <doctrine-mapping
     xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -6,9 +6,9 @@
                         https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
 
     <!--
-        Tarea de reparaciÃ³n de un repuesto serializado en laboratorio.
-        assigned_by_id = quien asignÃ³ la reparaciÃ³n.
-        technician_id  = quien ejecuta la reparaciÃ³n (puede asignarse despuÃ©s).
+        Tarea de reparación de un repuesto serializado en laboratorio.
+        assigned_by_id = quien asignó la reparación.
+        technician_id  = quien ejecuta la reparación (puede asignarse después).
     -->
     <entity name="App\Inventory\Domain\Entities\Repair" table="repairs">
 

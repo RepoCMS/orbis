@@ -22,9 +22,9 @@ final readonly class EmployeeRowValidator implements RowValidatorInterface
 
         $id = trim($row['identificacion'] ?? '');
         if ($id === '') {
-            $errors[] = sprintf('Fila %d: Identificación es obligatoria', $rowNumber);
+            $errors[] = sprintf('Fila %d: IdentificaciÃ³n es obligatoria', $rowNumber);
         } elseif (!preg_match(self::ID_PATTERN, $id)) {
-            $errors[] = sprintf('Fila %d: Identificación inválida (10-13 dígitos)', $rowNumber);
+            $errors[] = sprintf('Fila %d: IdentificaciÃ³n invÃ¡lida (10-13 dÃ­gitos)', $rowNumber);
         }
 
         if (empty(trim($row['nombres'] ?? ''))) {
@@ -39,23 +39,23 @@ final readonly class EmployeeRowValidator implements RowValidatorInterface
         if ($email === '') {
             $errors[] = sprintf('Fila %d: Email es obligatorio', $rowNumber);
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors[] = sprintf('Fila %d: Email inválido', $rowNumber);
+            $errors[] = sprintf('Fila %d: Email invÃ¡lido', $rowNumber);
         }
 
         if (empty(trim($row['telefono'] ?? ''))) {
-            $errors[] = sprintf('Fila %d: Teléfono es obligatorio', $rowNumber);
+            $errors[] = sprintf('Fila %d: TelÃ©fono es obligatorio', $rowNumber);
         }
 
         $hiredAt = trim($row['fecha_ingreso'] ?? '');
         if ($hiredAt === '') {
             $errors[] = sprintf('Fila %d: Fecha de ingreso es obligatoria', $rowNumber);
         } elseif (!preg_match(self::DATE_PATTERN, $hiredAt)) {
-            $errors[] = sprintf('Fila %d: Fecha de ingreso inválida (use YYYY-MM-DD)', $rowNumber);
+            $errors[] = sprintf('Fila %d: Fecha de ingreso invÃ¡lida (use YYYY-MM-DD)', $rowNumber);
         }
 
         $profile = trim($row['perfil'] ?? '');
         if ($profile !== '' && !in_array($profile, self::VALID_PROFILES, true)) {
-            $errors[] = sprintf('Fila %d: Perfil inválido (%s). Válidos: %s', $rowNumber, $profile, implode(', ', self::VALID_PROFILES));
+            $errors[] = sprintf('Fila %d: Perfil invÃ¡lido (%s). VÃ¡lidos: %s', $rowNumber, $profile, implode(', ', self::VALID_PROFILES));
         }
 
         return $errors;

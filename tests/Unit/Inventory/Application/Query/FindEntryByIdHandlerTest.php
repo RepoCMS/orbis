@@ -11,6 +11,7 @@ use App\Inventory\Application\Query\Response\EntryItemResponse;
 use App\Inventory\Application\Query\Response\EntryResponse;
 use App\Inventory\Domain\Entities\Entry;
 use App\Inventory\Domain\Entities\EntryItem;
+use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Enums\EntryStatus;
 use App\Inventory\Domain\Repositories\EntryItemRepositoryInterface;
 use App\Inventory\Domain\Repositories\EntryRepositoryInterface;
@@ -37,10 +38,12 @@ final class FindEntryByIdHandlerTest extends TestCase
             'ENT-001',
             'Entrada de prueba',
             new UserIdValueObject(self::CREATED_BY),
+            EntrySourceType::FOUND,
+            originReference: 'Prueba',
         );
 
         if ($status === EntryStatus::CONFIRMED) {
-            $entry->confirm();
+            $entry->confirm(1);
         }
 
         return $entry;

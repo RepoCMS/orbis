@@ -58,11 +58,28 @@ final class GetActiveTerminalAssignmentsHandlerTest extends TestCase
         self::assertCount(0, $result);
     }
 
-    public function testOrdersByName(): void
+    public function testOrdersBySiteAndAssignmentName(): void
     {
         $dbal = $this->createMock(Connection::class);
         $dbal->expects(self::once())->method('fetchAllAssociative')
-            ->with(self::stringContains('ORDER BY ta.name'))
+            ->with(self::stringContains('ORDER BY s.name, ta.name'))
+            ->willReturn([]);
+
+        $handler = new GetActiveTerminalAssignmentsHandler($dbal);
+        ($handler)(new GetActiveTerminalAssignmentsQuery(clientId: self::CLIENT_ID));
+    }
+
+    public function testUsesClientTablesAndOperativeStatus(): void
+    {
+        $dbal = $this->createMock(Connection::class);
+        $dbal->expects(self::once())->method('fetchAllAssociative')
+            ->with(self::callback(static function (string $sql): bool {
+                return str_contains($sql, 'FROM client_terminal_assignments ta')
+                    && str_contains($sql, 'JOIN client_terminals t')
+                    && str_contains($sql, 'JOIN client_sites s')
+                    && str_contains($sql, "ta.status = 'operative'")
+                    && !str_contains($sql, 'FROM terminal_assignments ta');
+            }))
             ->willReturn([]);
 
         $handler = new GetActiveTerminalAssignmentsHandler($dbal);

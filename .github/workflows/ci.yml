@@ -112,6 +112,18 @@ jobs:
       - name: Wiring check
         run: php bin/wiring-check.php
 
+  spec:
+    name: Specs (estructura + wiring)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Spec check
+        run: php bin/spec-check.php
+
   validate:
     name: Validate (reglas Apendice A + secrets)
     runs-on: ubuntu-latest
@@ -133,3 +145,5 @@ jobs:
           else
             exit 1
           fi
+      - name: OpenAPI contract
+        run: php bin/openapi.php --check

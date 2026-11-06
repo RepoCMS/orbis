@@ -25,15 +25,15 @@ final readonly class GetCatCodeComponentsHandler
     {
         $row = $this->dbal->fetchAssociative(
             'SELECT
-                UPPER(SUBSTRING(c.trade_name, 1, 3))  AS client_code,
-                UPPER(SUBSTRING(ci.name, 1, 3))       AS city_code,
+                UPPER(SUBSTRING(c.name, 1, 3))  AS client_code,
+                UPPER(SUBSTRING(ci.name, 1, 3)) AS city_code,
                 COALESCE(ta.id_assigned_by_client, ta.id) AS terminal_code
-             FROM support_tickets tk
-             JOIN terminal_assignments ta ON ta.id = tk.terminal_assignment_id
-             JOIN sites s ON s.id = ta.site_id
-             JOIN terminals t ON t.id = ta.terminal_id
-             JOIN clients c ON c.id = t.client_id
-             JOIN cities ci ON ci.id = s.city_id
+             FROM tickets tk
+             JOIN client_terminal_assignments ta ON ta.id COLLATE utf8mb4_unicode_ci = tk.terminal_assignment_id
+             JOIN client_sites s ON s.id = ta.site_id
+             JOIN client_terminals t ON t.id = ta.terminal_id
+             JOIN client_clients c ON c.id = t.client_id
+             JOIN cities ci ON s.city_id COLLATE utf8mb4_unicode_ci = ci.id
              WHERE tk.id = :ticketId',
             ['ticketId' => $query->ticketId],
         );

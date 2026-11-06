@@ -16,6 +16,9 @@ interface TicketAssignmentRepositoryInterface
     public function findByTicket(TicketIdValueObject $ticketId): array;
 
     /** @return TicketAssignment[] */
+    public function findActiveByTicket(TicketIdValueObject $ticketId): array;
+
+    /** @return TicketAssignment[] */
     public function findByEmployee(string $employeeId): array;
 
     public function save(TicketAssignment $assignment): void;

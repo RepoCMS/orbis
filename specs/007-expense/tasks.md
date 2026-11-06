@@ -2,9 +2,9 @@
 
 **Spec:** `specs/007-expense/spec.md`
 **Created:** 2026-06-18
-**State:** implementation complete
+**State:** base implemented; viáticos redesign pending
 **Previous state:** ~10% (ORM mappings + framework structure only)
-**Current state:** 100% — 156 tests (289 assertions), 14 commands, 8 queries, 9 domain events con subscribers
+**Current state:** base 100% — 156 tests (289 assertions), 15 commands, 8 queries, 9 domain events con subscribers. Target: viático por empleado con proyección histórica, asignación, entrega, confirmación, liquidación y auditoría por gasto; sin tope fijo.
 
 ---
 
@@ -81,3 +81,34 @@
 | 42 | `CashAdvanceSettled` | ✅ SettleCashAdvanceHandler | ✅ CrossBcDomainEventHandler | ✅ |
 | 43 | `CashAdvancePendingReview` | ✅ CheckOverdueCashAdvancesHandler | ✅ CrossBcDomainEventHandler | ✅ |
 | 44 | `CashAdvancePaymentPending` | ✅ CheckOverdueCashAdvancesHandler | ✅ CrossBcDomainEventHandler | ✅ |
+
+---
+
+## G-07: Rediseño de viáticos (target)
+
+| # | Task | Status |
+|---|------|--------|
+| 45 | Separar `CashAdvance` de ticket; pertenece a empleado y período | ☐ |
+| 46 | Agregar estados `requested`, `approved`, `rejected`, `changes_requested`, `cancelled` | ☐ |
+| 47 | Crear `CashAdvanceEligibilityRule` (employee/profile/role, default deny) | ☐ |
+| 48 | Crear `CashAdvanceSettlement` + cálculo de saldo/dirección | ☐ |
+| 49 | Crear `CashAdvanceAuditLog` append-only | ☐ |
+| 50 | Implementar `RequestCashAdvance` + `Approve/RejectCashAdvance` | ☐ |
+| 51 | Implementar `DeliverCashAdvance` + comprobante + confirmación del empleado | ☐ |
+| 52 | Implementar `Submit/Approve/RejectCashAdvanceSettlement` | ☐ |
+| 53 | Implementar `CancelCashAdvance` y `ManageCashAdvanceEligibility` | ☐ |
+| 54 | Ajustar `CheckOverdueCashAdvances` para no cambiar estado | ☐ |
+| 55 | Publicar eventos y notificaciones por correo en cada transición | ☐ |
+| 56 | Migrar `amount` de float a decimal/MoneyValueObject | ☐ |
+| 57 | Agregar permisos y segregación de funciones | ☐ |
+| 58 | Tests de lifecycle, antifraude y cálculo de saldo | ☐ |
+| 59 | Wiring de endpoints web/API + verificación | ☐ |
+| 60 | Crear proyección histórica (`GetCashAdvanceProjection`) por ticket/propósito/zona/cliente | ☐ |
+| 61 | Guardar snapshot de proyección y exigir `deviationReason` al apartarse del rango | ☐ |
+| 62 | Agregar `purposeType` (viaje, laboratorio, capacitación, proyecto, otro) sin exigir ticket | ☐ |
+| 63 | Exigir confirmación del beneficiario antes de enviar a liquidación | ☐ |
+| 64 | Implementar auditoría de cada item de gasto por Finance/permiso | ☐ |
+| 65 | Implementar asignación urgente sin ratificación previa, con motivo y auditoría posterior | ☐ |
+| 66 | Tests de proyección, viático sin ticket y auditoría por item | ☐ |
+| 67 | Reportes de proyección vs real, aging y conciliación | ☐ |
+| 68 | Actualizar ADR y documentación del modelo sin topes fijos | ☐ |

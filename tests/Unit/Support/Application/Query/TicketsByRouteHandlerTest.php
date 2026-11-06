@@ -61,6 +61,14 @@ final class TicketsByRouteHandlerTest extends TestCase
             {
                 return [];
             }
+            public function search(\App\Support\Domain\Criteria\TicketSearchCriteria $criteria): array
+            {
+                return [];
+            }
+            public function count(\App\Support\Domain\Criteria\TicketSearchCriteria $criteria): int
+            {
+                return 0;
+            }
             public function nextTicketSequence(int $year): int
             {
                 return 0;

@@ -2,7 +2,7 @@
 
 **Spec path**: `specs/005-location/spec.md`
 **Created**: 2026-06-17
-**Status**: Completado ~95% (código listo, sin tests)
+**Status**: implemented (~95%; 7 tests)
 
 ---
 
@@ -44,8 +44,8 @@ El Bounded Context **Location** es un BC de solo lectura que provee datos geogr�
 
 ---
 
-## 5. Known Gaps
+## 5. Estado de implementación
 
-| # | Gap | Prioridad |
-|---|-----|-----------|
-| G‑01 | **Tests**: 0 tests (AGENTS.md dice 40 tests / 13 files). Crear tests para entities + queries. | Alta |
+**Sin gaps abiertos (revisado 2026-10-27).**
+
+Tests: 7 archivos — 3 entities, 3 value objects y `SearchCitiesHandler` (Application/Query).

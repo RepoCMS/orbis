@@ -8,7 +8,7 @@ use Doctrine\DBAL\Connection;
 
 final readonly class SupportDashboardMetricsHandler
 {
-    private const TECHNICIAN_PROFILES = ['technician_field', 'supervisor_technician'];
+    private const TECHNICIAN_PROFILES = ['technician'];
 
     public function __construct(
         private Connection $dbal,
@@ -38,7 +38,7 @@ final readonly class SupportDashboardMetricsHandler
     private function loadStatusBreakdown(SupportDashboardMetrics $m): void
     {
         $rows = $this->dbal->fetchAllAssociative(
-            'SELECT status, COUNT(*) AS cnt FROM support_tickets WHERE deleted_at IS NULL GROUP BY status'
+            'SELECT status, COUNT(*) AS cnt FROM tickets WHERE deleted_at IS NULL GROUP BY status'
         );
 
         $m->totalTickets = 0;
@@ -69,21 +69,21 @@ final readonly class SupportDashboardMetricsHandler
     private function loadSlaMetrics(SupportDashboardMetrics $m): void
     {
         $m->overdueSla = (int) $this->dbal->fetchOne(
-            "SELECT COUNT(*) FROM support_tickets
+            "SELECT COUNT(*) FROM tickets
              WHERE deleted_at IS NULL
                AND sla_deadline_at < NOW()
                AND status NOT IN ('closed', 'cancelled')"
         );
 
         $totalSla = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets
+            'SELECT COUNT(*) FROM tickets
              WHERE deleted_at IS NULL
                AND sla_deadline_at IS NOT NULL
                AND closed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)'
         );
 
         $m->slaBreachCount30d = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets
+            'SELECT COUNT(*) FROM tickets
              WHERE deleted_at IS NULL
                AND sla_deadline_at IS NOT NULL
                AND sla_deadline_at < closed_at
@@ -98,14 +98,14 @@ final readonly class SupportDashboardMetricsHandler
     private function loadCompletionMetrics(SupportDashboardMetrics $m): void
     {
         $m->completedToday = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets
+            'SELECT COUNT(*) FROM tickets
              WHERE deleted_at IS NULL
                AND closed_at >= CURDATE()
                AND closed_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)'
         );
 
         $m->completedThisWeek = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets
+            'SELECT COUNT(*) FROM tickets
              WHERE deleted_at IS NULL
                AND closed_at >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)'
         );
@@ -117,7 +117,7 @@ final readonly class SupportDashboardMetricsHandler
             'SELECT AVG(TIMESTAMPDIFF(HOUR,
                 COALESCE(scheduled_at, assistance_start_at, in_transit_out_at),
                 COALESCE(closed_at, cancelled_at)
-             )) FROM support_tickets
+             )) FROM tickets
              WHERE deleted_at IS NULL
                AND (closed_at IS NOT NULL OR cancelled_at IS NOT NULL)
                AND (scheduled_at IS NOT NULL OR assistance_start_at IS NOT NULL OR in_transit_out_at IS NOT NULL)'
@@ -131,7 +131,7 @@ final readonly class SupportDashboardMetricsHandler
                         COALESCE(closed_at, cancelled_at)
                     )) AS avg_hours,
                     COUNT(*) AS cnt
-             FROM support_tickets
+             FROM tickets
              WHERE deleted_at IS NULL
                AND (closed_at IS NOT NULL OR cancelled_at IS NOT NULL)
                AND (scheduled_at IS NOT NULL OR assistance_start_at IS NOT NULL OR in_transit_out_at IS NOT NULL)
@@ -150,8 +150,8 @@ final readonly class SupportDashboardMetricsHandler
                         COALESCE(t.closed_at, t.cancelled_at)
                     )) AS avg_hours,
                     COUNT(*) AS cnt
-             FROM support_ticket_assignments ta
-             JOIN support_tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
+             FROM ticket_assignments ta
+             JOIN tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
              WHERE t.deleted_at IS NULL
                AND (t.closed_at IS NOT NULL OR t.cancelled_at IS NOT NULL)
                AND (t.scheduled_at IS NOT NULL OR t.assistance_start_at IS NOT NULL OR t.in_transit_out_at IS NOT NULL)
@@ -164,15 +164,15 @@ final readonly class SupportDashboardMetricsHandler
     private function loadReopenAndCancelMetrics(SupportDashboardMetrics $m): void
     {
         $m->reopenedCount = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets WHERE deleted_at IS NULL AND reopened_at IS NOT NULL'
+            'SELECT COUNT(*) FROM tickets WHERE deleted_at IS NULL AND reopened_at IS NOT NULL'
         );
 
         $totalTerminal = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets WHERE deleted_at IS NULL AND (closed_at IS NOT NULL OR cancelled_at IS NOT NULL)'
+            'SELECT COUNT(*) FROM tickets WHERE deleted_at IS NULL AND (closed_at IS NOT NULL OR cancelled_at IS NOT NULL)'
         );
 
         $m->cancelledCount = (int) $this->dbal->fetchOne(
-            'SELECT COUNT(*) FROM support_tickets WHERE deleted_at IS NULL AND cancelled_at IS NOT NULL'
+            'SELECT COUNT(*) FROM tickets WHERE deleted_at IS NULL AND cancelled_at IS NOT NULL'
         );
 
         $m->reopenRate = $totalTerminal > 0
@@ -188,8 +188,8 @@ final readonly class SupportDashboardMetricsHandler
     {
         $m->topTechnicians = $this->dbal->fetchAllAssociative(
             'SELECT ta.employee_id, COUNT(*) AS cnt
-             FROM support_ticket_assignments ta
-             JOIN support_tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
+             FROM ticket_assignments ta
+             JOIN tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
              GROUP BY ta.employee_id
              ORDER BY cnt DESC
              LIMIT 5'
@@ -200,7 +200,7 @@ final readonly class SupportDashboardMetricsHandler
     {
         $m->topClientsByTickets = $this->dbal->fetchAllAssociative(
             'SELECT client_id, COUNT(*) AS cnt
-             FROM support_tickets
+             FROM tickets
              WHERE deleted_at IS NULL
              GROUP BY client_id
              ORDER BY cnt DESC
@@ -212,7 +212,7 @@ final readonly class SupportDashboardMetricsHandler
     {
         $m->completionsTrend = $this->dbal->fetchAllAssociative(
             'SELECT DATE(closed_at) AS day, COUNT(*) AS cnt
-             FROM support_tickets
+             FROM tickets
              WHERE deleted_at IS NULL
                AND closed_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
              GROUP BY DATE(closed_at)
@@ -226,7 +226,7 @@ final readonly class SupportDashboardMetricsHandler
             'SELECT id, ticket_number, client_id, service_type, status,
                     scheduled_at, sla_deadline_at, closed_at, cancelled_at,
                     created_by
-             FROM support_tickets
+             FROM tickets
              WHERE deleted_at IS NULL
              ORDER BY id DESC
              LIMIT 10'
@@ -248,8 +248,8 @@ final readonly class SupportDashboardMetricsHandler
     {
         $m->techniciansBusy = (int) $this->dbal->fetchOne(
             "SELECT COUNT(DISTINCT ta.employee_id)
-             FROM support_ticket_assignments ta
-             JOIN support_tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
+             FROM ticket_assignments ta
+             JOIN tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
               WHERE t.status IN ('in_transit_out', 'waiting', 'in_assistance')
                AND t.deleted_at IS NULL"
         );

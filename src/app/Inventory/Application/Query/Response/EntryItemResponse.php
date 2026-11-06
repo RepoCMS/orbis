@@ -17,6 +17,7 @@ final readonly class EntryItemResponse
         public int $quantity,
         public bool $serialized,
         public ?string $purchaseOrderItemId,
+        public ?string $unitCost,
     ) {
     }
 
@@ -31,6 +32,7 @@ final readonly class EntryItemResponse
             quantity:            $item->quantity(),
             serialized:          $item->isSerialized(),
             purchaseOrderItemId: $item->purchaseOrderItemId() !== null ? (string) $item->purchaseOrderItemId() : null,
+            unitCost:            $item->unitCost(),
         );
     }
 }

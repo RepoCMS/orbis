@@ -73,10 +73,10 @@ final readonly class TechnicianReportGenerator implements ReportGeneratorInterfa
                          AND t.closed_at > t.sla_deadline_at
                     THEN 1 ELSE 0
                 END) AS sla_breached
-            FROM org_employees e
-            INNER JOIN support_ticket_assignments ta ON ta.employee_id = e.id
-            INNER JOIN support_tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
-            WHERE e.profile IN ('technician_field', 'supervisor_technician')
+            FROM employees e
+            INNER JOIN ticket_assignments ta ON e.id COLLATE utf8mb4_unicode_ci = ta.employee_id
+            INNER JOIN tickets t ON t.id = ta.ticket_id AND t.deleted_at IS NULL
+            WHERE e.profile IN ('technician')
               AND {$where}
             GROUP BY e.id, e.first_name, e.last_name, e.identification_number, e.profile
             HAVING tickets_completed > 0

@@ -29,7 +29,7 @@ final class ListMovementsHandlerTest extends TestCase
         MovementStatus $status,
         int $quantity = 1,
     ): Movement {
-        return new Movement(
+        return Movement::reconstitute(
             new MovementIdValueObject($id),
             new ProductIdValueObject(self::PRODUCT_ID),
             $type,
@@ -99,7 +99,7 @@ final class ListMovementsHandlerTest extends TestCase
         $entry    = $this->makeMovement(self::MOVEMENT_ID_1, MovementType::ENTRY, MovementStatus::COMPLETED);
         $transfer = $this->makeMovement(self::MOVEMENT_ID_2, MovementType::TRANSFER, MovementStatus::COMPLETED);
 
-        $entryMovement = new Movement(
+        $entryMovement = Movement::reconstitute(
             new MovementIdValueObject('01HZ0000000000000000000003'),
             new ProductIdValueObject(self::PRODUCT_ID),
             MovementType::EXIT,

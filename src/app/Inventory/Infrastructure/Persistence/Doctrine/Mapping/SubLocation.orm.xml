@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\SubLocation" table="inventory_sub_locations">
+
+        <id name="id" type="sub_location_id" column="id" length="26" />
+
+        <field name="locationId" type="string"                        column="location_id" length="26" />
+        <field name="type"       type="inventory_sub_location_type"   column="type"        length="20" />
+        <field name="name"       type="string"                        column="name"        length="150" />
+        <field name="code"       type="string"                        column="code"        length="50" />
+        <field name="depth"      type="integer"                       column="depth" />
+        <field name="createdAt"  type="datetime_immutable"            column="created_at" />
+        <field name="updatedAt"  type="datetime_immutable"            column="updated_at"  nullable="true" />
+        <field name="deletedAt"  type="datetime_immutable"            column="deleted_at"  nullable="true" />
+
+        <many-to-one field="parent" target-entity="App\Inventory\Domain\Entities\SubLocation" inversed-by="children">
+            <join-column name="parent_id" referenced-column-name="id" nullable="true" />
+        </many-to-one>
+
+        <one-to-many field="children" target-entity="App\Inventory\Domain\Entities\SubLocation" mapped-by="parent">
+            <cascade>
+                <cascade-persist />
+            </cascade>
+        </one-to-many>
+
+        <indexes>
+            <index name="idx_inventory_sub_locations_location_id" columns="location_id" />
+            <index name="idx_inventory_sub_locations_parent_id"   columns="parent_id" />
+            <index name="idx_inventory_sub_locations_code"        columns="code" />
+            <index name="idx_inventory_sub_locations_deleted_at"  columns="deleted_at" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

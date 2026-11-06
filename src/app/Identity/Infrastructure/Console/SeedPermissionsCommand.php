@@ -57,6 +57,10 @@ final class SeedPermissionsCommand extends Command
         'user.activate'           => 'Activar cuenta de usuario',
         'user.deactivate'         => 'Desactivar cuenta de usuario',
         'user.reset_password'     => 'Restablecer contraseña de usuario',
+        'user.edit'               => 'Editar datos de usuario',
+        'user.invite'             => 'Invitar usuario al portal',
+        'user.manage'             => 'Gestionar usuarios (altas, bajas y bloqueos)',
+        'user.unlock'             => 'Desbloquear usuario',
 
         // ── Identity: Roles ──────────────────────────────────────────────────
         'role.view'               => 'Ver detalle de un rol',
@@ -71,10 +75,13 @@ final class SeedPermissionsCommand extends Command
         // ── Identity: Dashboard ─────────────────────────────────────────────
         'identity.view_dashboard' => 'Ver dashboard de seguridad',
         'auth_log.view'           => 'Ver bitácora de eventos de seguridad',
+        'notification.admin'      => 'Administrar notificaciones y plantillas',
 
         // ── Identity: Permisos ───────────────────────────────────────────────
+        'permission.view'         => 'Ver detalle de un permiso',
         'permission.view_all'     => 'Listar todos los permisos del sistema',
         'permission.update'       => 'Editar descripción de un permiso',
+        'identity.report'         => 'Generar reportes de seguridad',
 
         // ── Organization: Dashboard ──────────────────────────────────────────
         'organization.view_dashboard' => 'Ver dashboard de organización',
@@ -86,6 +93,7 @@ final class SeedPermissionsCommand extends Command
         'employee.create'         => 'Registrar nuevo empleado',
         'employee.update'         => 'Editar datos de un empleado',
         'employee.delete'         => 'Eliminar empleado (soft delete)',
+        'employee.manage'         => 'Gestionar empleados y sus datos laborales',
 
         // ── Client: Clientes ─────────────────────────────────────────────────
         'client.view'             => 'Ver detalle de un cliente',
@@ -95,6 +103,16 @@ final class SeedPermissionsCommand extends Command
         'client.delete'           => 'Eliminar cliente (soft delete)',
         'client.activate'         => 'Activar contrato / estado de cliente',
         'client.deactivate'       => 'Desactivar contrato / estado de cliente',
+        'client.manage'           => 'Gestionar clientes, contratos y cobertura',
+        'client.import'           => 'Importar clientes',
+        'client.report'           => 'Generar reportes de clientes',
+
+        // ── Client: Terminales ──────────────────────────────────────────────
+        'terminal.view'           => 'Ver terminales',
+        'terminal.create'         => 'Registrar terminales',
+        'terminal.update'         => 'Editar terminales y assignments',
+        'terminal.delete'         => 'Eliminar terminales (soft delete)',
+        'terminal.manage'         => 'Gestionar terminales y asignaciones',
 
         // ── Client: Contactos ────────────────────────────────────────────────
         'contact.view'            => 'Ver detalle de un contacto',
@@ -116,6 +134,7 @@ final class SeedPermissionsCommand extends Command
 
         // ── Ticket: Incidencias de cajeros ───────────────────────────────────
         'ticket.view'             => 'Ver detalle de un ticket',
+        'ticket.view_own'         => 'Ver solo los tickets propios',
         'ticket.view_all'         => 'Listar todos los tickets',
         'ticket.create'           => 'Abrir nuevo ticket de servicio',
         'ticket.update'           => 'Editar datos de un ticket',
@@ -126,12 +145,22 @@ final class SeedPermissionsCommand extends Command
         'ticket.close'            => 'Cerrar ticket resuelto',
         'ticket.reopen'           => 'Reabrir ticket cerrado',
         'ticket.add_comment'      => 'Agregar comentario / nota técnica',
+        'ticket.approve'          => 'Aprobar o devolver ticket para revisión',
+        'ticket.assistance'       => 'Registrar asistencia, viajes y cierre técnico',
+        'ticket.cancel'           => 'Cancelar ticket',
 
         // ── Support: Reportes ─────────────────────────────────────────────────
+        'support.view'            => 'Ver módulo de soporte',
         'support.report'          => 'Generar reportes del módulo de soporte',
 
         // ── Support: Árbol de Módulos ─────────────────────────────────────────
         'support.manage_modules'  => 'Gestionar el árbol de módulos ATM (crear, editar, eliminar nodos)',
+
+        // ── Support: Plantillas rápidas ───────────────────────────────────────
+        'quick_template.view'     => 'Ver plantillas rápidas',
+        'quick_template.create'   => 'Crear plantillas rápidas',
+        'quick_template.edit'     => 'Editar plantillas rápidas',
+        'quick_template.delete'   => 'Eliminar plantillas rápidas',
 
         // ── Expense: Gastos operativos ───────────────────────────────────────
         'expense.view'            => 'Ver detalle de un gasto',
@@ -139,9 +168,12 @@ final class SeedPermissionsCommand extends Command
         'expense.create'          => 'Registrar nuevo gasto',
         'expense.update'          => 'Editar gasto',
         'expense.delete'          => 'Eliminar gasto (soft delete)',
+        'expense.submit'          => 'Enviar gasto a revisión',
         'expense.approve'         => 'Aprobar gasto',
         'expense.reject'          => 'Rechazar gasto',
         'expense.report'          => 'Generar reportes del módulo de gastos',
+        'cash_advance.create'     => 'Registrar anticipo de caja',
+        'cash_advance.settle'     => 'Liquidar anticipo de caja',
 
         // ── Inventory ────────────────────────────────────────────────────────
         'inventory.view'          => 'Ver módulo de inventario (productos, ubicaciones, stock)',
@@ -151,6 +183,7 @@ final class SeedPermissionsCommand extends Command
         'inventory.move_stock'    => 'Mover / transferir stock entre ubicaciones',
         'inventory.report'        => 'Generar reportes del módulo de inventario',
         'inventory.import'        => 'Importar datos al módulo de inventario',
+        'inventory.manage'        => 'Gestionar inventario (catálogo, bodegas y configuración)',
 
         // ── Organization: Reportes ────────────────────────────────────────────
         'organization.report'     => 'Generar reportes del módulo de organización',

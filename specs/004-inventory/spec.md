@@ -2,14 +2,14 @@
 
 **Spec path**: `specs/004-inventory/spec.md`
 **Created**: 2026-06-17
-**Updated**: 2026-07-30
-**Status**: Implementado (~95%)
+**Updated**: 2026-10-27
+**Status**: implemented (~95%; persistencia completa; quedan gaps G-01/G-03/G-06)
 
 ---
 
 ## 1. Descripción General
 
-El Bounded Context **Inventory** gestiona todo el inventario de repuestos y equipos de ACMS. Es el BC más grande del sistema (60 commands, 29 queries, 96 test files).
+El Bounded Context **Inventory** gestiona todo el inventario de repuestos y equipos de ACMS. Es el BC más grande del sistema (60 commands, 29 queries, 98 test files: 96 Unit + 2 Integration).
 
 Responsabilidades:
 - Catálogo de productos (con tracking type: serializado / no serializado)
@@ -28,6 +28,10 @@ Responsabilidades:
 - Reportes: Inventario Valorizado, Movimientos de Stock (XLSX/PDF)
 - Importers: Productos, Stock Serializado, Stock No Serializado, Órdenes de Compra
 
+**Extensión target (no implementada; no afecta el ~95% actual):** `SerializedStock` y `NonserializedStock` pueden tener `photoPath`/`evidenceId` para la **foto real** del serial/lote (recepción, estado, transferencia). `Product` puede referenciar la imagen de catálogo del modelo/parte; no se duplica la imagen de catálogo por cada fila de stock.
+
+> La lógica completa de números de parte versionados, instalación por ATM, reparaciones, transformaciones y límite de reparaciones está en [`specs/015-parts-lifecycle/spec.md`](../015-parts-lifecycle/spec.md).
+
 ---
 
 ## 2. Business Rules
@@ -43,7 +47,7 @@ Responsabilidades:
 | IN‑07 | **Transformación** | Solo productos marcados `isTransformable=true`. Puede cambiar código y/o serial. |
 | IN‑08 | **Multi-item request** | Cada item tiene estado propio (PENDING/FULFILLED/CANCELLED). Fulfill parcial permitido. |
 | IN‑09 | **PENDING_REVIEW** | Non-serialized sospechoso sale del cajero en estado PENDING_REVIEW. |
-| IN‑10 | **Scoping** | Técnicos solo ven stock de su mochila y transfers donde son creador/destinatario. |
+| IN‑10 | **Scoping** | Stock: `StockViewScopeResolver` aplica en API. Movimientos: `MovementViewScopeResolver` existe pero no está cableado; el listado no filtra por creador/destinatario. |
 
 ---
 
@@ -65,7 +69,7 @@ Responsabilidades:
 | `TechnicianLoan` | AR | Préstamos a técnicos |
 | `PhysicalCount` | AR | Conteos físicos |
 | `Transformation` | AR | Transformaciones |
-| `CustodyAssignment` | AR | Custodia de equipos |
+| `CustodyAssignment` | Read model | Custodia vía `LocationType::CUSTODY` + `Movement` + `SerializedStock`; solo existe `CustodyAssignmentResponse` (DTO). |
 
 ---
 
@@ -129,8 +133,8 @@ PENDING ──startTransit()──► IN_TRANSIT ──confirmBy()──► COMP
 | BC | Interacción |
 |----|-------------|
 | **Organization** | `StockViewScopeResolver` busca Employee.profile para scoping |
-| **Organization** | `MovementViewScopeResolver` filtra por creador/destinatario |
-| **Client** | Terminal assignments referenciadas en repairs |
+| **Organization** | `MovementViewScopeResolver` existe pero **no está cableado** (sin caller); el listado de movimientos no filtra. |
+| **Client** | Solo IDs en `SerializedStock.originClientId`/`originTerminalId`; no hay dependencia directa a Client. |
 | **Support** | Repuestos usados en tickets |
 | **Notification** | Eventos de solicitudes → notificaciones vía CrossBcDomainEventHandler |
 
@@ -142,10 +146,12 @@ PENDING ──startTransit()──► IN_TRANSIT ──confirmBy()──► COMP
 |------|---------|---------|--------|
 | Reporte | Inventario Valorizado | XLSX/PDF | ✅ |
 | Reporte | Movimientos de Stock | XLSX/PDF | ✅ |
-| Importer | Productos | CSV/Excel | ✅ |
-| Importer | Stock Serializado | CSV/Excel | ✅ |
-| Importer | Stock No Serializado | CSV/Excel | ✅ |
-| Importer | Órdenes de Compra | CSV/Excel | ✅ |
+| Importer | Productos | CSV | ✅ |
+| Importer | Stock Serializado | CSV | ✅ |
+| Importer | Stock No Serializado | CSV | ✅ |
+| Importer | Órdenes de Compra | CSV | ✅ |
+
+> `InventoryImportController` acepta extensión `.xlsx`, pero `CsvFileParser` solo decodifica CSV; no hay parser XLSX real.
 
 ---
 
@@ -153,9 +159,11 @@ PENDING ──startTransit()──► IN_TRANSIT ──confirmBy()──► COMP
 
 | # | Gap | Prioridad |
 |---|-----|-----------|
-| G‑01 | **Scoping**: StockViewScopeResolver + MovementViewScopeResolver implementados, falta en algunos endpoints | Media |
-| G‑02 | **Préstamos (TechnicianLoan)**: UI parcial, faltan flujos completos | Media |
-| G‑03 | **Conteos físicos (PhysicalCount)**: CRUD básico, falta conciliación automática | Media |
-| G‑04 | **Custodia**: Implementación inicial, faltan flujos | Baja |
-| G‑05 | **Dashboard KPIs**: Faltan stock por ubicación, valor estimado, etc. | Media |
-| G‑06 | **Tests**: 96 test files. Coverage aceptable pero faltan algunos handlers de import | Media |
+| G‑01 | **Movement scoping sin cablear**: `MovementViewScopeResolver` no tiene caller; los listados de movimientos no filtran por creador/destinatario. | Alta |
+| G‑02 | **Préstamos (TechnicianLoan)**: ORM mapping, tabla, API, web y handlers implementados; persistencia verificada por test de integración. | Cerrado |
+| G‑03 | **Conteos físicos (PhysicalCount/PhysicalCountItem)**: persistencia y movimientos `ADJUSTMENT` implementados, pero los ajustes aún no aplican cantidad al stock. | Alta |
+| G‑04 | **Custodia**: flujos assign/return implementados; no hay agregado dedicado, se modela con `LocationType::CUSTODY` + `Movement`. | Cerrado |
+| G‑05 | **Dashboard KPIs**: `stockByLocation()`, `totalInventoryValue()` y `valueByCategory()` implementados. | Cerrado |
+| G‑06 | **Tests**: 96 Unit + 2 Integration; todos los handlers tienen test, pero la cobertura de integración es mínima. | Media |
+| G‑07 | **Persistencia completa**: las 6 entidades (`Consumable`, `PhysicalCount`, `PhysicalCountItem`, `RepairEvidence`, `SubLocation`, `TechnicianLoan`) tienen ORM mapping, tabla, migración y test de integración. | Cerrado |
+| G‑08 | **Entrada unificada con/sin OC**: `EntryItem` ya admite `purchaseOrderItemId = null`, pero la UI de Entradas exige OC y `RegisterDirectStock` es un flujo paralelo que no crea `Entry`, ignora `registeredById` y no registra origen ni costo. No existe `sourceType` (`purchase_order`, `opening`, `found`, `donation`, `return`, `unknown`), `purchaseOrderId` de cabecera ni costos persistidos. Propuesta: una sola pantalla "Registrar stock" con modo **Con OC** (una OC por entrada, selecciona líneas y actualiza recibido/estado) y **Sin OC** (múltiples líneas: producto, ubicación, cantidad/serial, origen/referencia); ambos crean `Entry` + stock + `Movement ENTRY` con trazabilidad a `EntryItem`; costo total/unitario nullable (`null` = desconocido) y nunca se inventa una compra; capas/valoración en 016. Serial único global (IN-02). → [Spec 021](../021-inventory-stock-entry/spec.md). | Cerrado (API-first, spec 021) |

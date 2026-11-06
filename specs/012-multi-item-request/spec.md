@@ -28,6 +28,26 @@
 
 ---
 
+## Extensión target: solicitud de laboratorio (no implementada)
+
+| Regla | Descripción |
+|---|---|
+| **MR10** | El laboratorista puede crear una solicitud multi-item con partes serializadas y no serializadas en la misma solicitud, sin crear una solicitud por parte |
+| **MR11** | Un item serializado puede pedirse por cantidad > 1; el serial es opcional al solicitar y se asignan N seriales disponibles al despachar |
+| **MR12** | La solicitud puede referenciar `repairId`, `ticketId`, `terminalAssignmentId` y `requestType` (`field`, `lab`, `preventive`, `project`) |
+| **MR13** | El sistema puede sugerir partes desde el BOM/plantilla de reparación (spec 015); la sugerencia no obliga la selección |
+| **MR14** | El despacho parcial sigue siendo por item y, si es serializado por cantidad, por serial individual; el item se completa cuando tiene todos los seriales asignados |
+
+**Diseño target:**
+- `RequestItem.quantity` aplica también a serializados; `serializedStockId` pasa a `assignedSerialIds[]`.
+- Nueva entidad `RequestItemSerial` (`requestItemId`, `serializedStockId`, `movementId`, `status`).
+- `RequestItem` se considera `FULFILLED` cuando todos sus seriales tienen `movementId`.
+- UI: tabla multi-línea con buscador, cantidad, tipo de tracking y “Sugeridas para esta reparación”.
+- Query `GetSuggestedPartsForRequest` (Inventory) por `productId`/`modulePath`/`repairTemplateId`.
+- **No** se permite despachar un serializado sin serial físico disponible; el sistema propone los disponibles y el almacén confirma.
+
+---
+
 ## Tabla comparativa: Antes vs Después
 
 | Aspecto | Antes (single-item) | Después (multi-item) |

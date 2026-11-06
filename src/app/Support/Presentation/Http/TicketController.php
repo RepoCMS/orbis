@@ -12,13 +12,14 @@ use App\Support\Application\Command\CreateTicket\CreateTicketCommand;
 use App\Support\Application\Command\CreateTicket\CreateTicketHandler;
 use App\Support\Application\Command\UpdateTicket\UpdateTicketCommand;
 use App\Support\Application\Command\UpdateTicket\UpdateTicketHandler;
+use App\Support\Application\Query\GetActiveTerminalAssignments\GetActiveTerminalAssignmentsHandler;
+use App\Support\Application\Query\GetActiveTerminalAssignments\GetActiveTerminalAssignmentsQuery;
 use App\Support\Application\Query\GetTicketDetail\GetTicketDetailHandler;
 use App\Support\Application\Query\GetTicketDetail\GetTicketDetailQuery;
 use App\Support\Application\Query\ListTickets\ListTicketsHandler;
 use App\Support\Application\Query\ListTickets\ListTicketsQuery;
 use App\Support\Domain\Enums\ServiceType;
 use App\Support\Domain\Enums\TicketStatus;
-use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,7 +29,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/support/tickets', name: 'support_ticket_')]
 final class TicketController extends AbstractController
 {
-    #[IsGranted('ticket.view')]
+    #[IsGranted('ticket.view_all')]
     #[Route('', name: 'list', methods: ['GET'])]
     public function list(
         Request $request,
@@ -67,7 +68,7 @@ final class TicketController extends AbstractController
     public function new(
         Request $request,
         ListClientsHandler $clientsHandler,
-        Connection $connection,
+        GetActiveTerminalAssignmentsHandler $assignmentsHandler,
     ): Response {
         $clientId = $request->query->get('clientId');
 
@@ -75,15 +76,9 @@ final class TicketController extends AbstractController
 
         $terminals = [];
         if ($clientId) {
-            $terminals = $connection->fetchAllAssociative(
-                "SELECT ta.id, ta.name AS assignment_name, ta.id_assigned_by_client, s.name AS site_name
-                 FROM terminal_assignments ta
-                 INNER JOIN sites s ON s.id = ta.site_id AND s.deleted_at IS NULL
-                 INNER JOIN terminals t ON t.id = ta.terminal_id AND t.deleted_at IS NULL AND t.client_id = :clientId
-                 WHERE ta.status = 'active' AND ta.deleted_at IS NULL
-                 ORDER BY s.name, ta.name",
-                ['clientId' => $clientId],
-            );
+            $terminals = $assignmentsHandler(new GetActiveTerminalAssignmentsQuery(
+                clientId: (string) $clientId,
+            ));
         }
 
         return $this->render('support/ticket/form.html.twig', [
@@ -124,7 +119,7 @@ final class TicketController extends AbstractController
         }
     }
 
-    #[IsGranted('ticket.view')]
+    #[IsGranted('ticket.view_all')]
     #[Route('/{id}', name: 'show', methods: ['GET'])]
     public function show(
         string $id,
@@ -152,7 +147,7 @@ final class TicketController extends AbstractController
         string $id,
         GetTicketDetailHandler $handler,
         ListClientsHandler $clientsHandler,
-        Connection $connection,
+        GetActiveTerminalAssignmentsHandler $assignmentsHandler,
     ): Response {
         try {
             $ticket = $handler(new GetTicketDetailQuery($id));
@@ -161,15 +156,9 @@ final class TicketController extends AbstractController
         }
 
         $clients   = $clientsHandler(new ListClientsQuery(limit: 200));
-        $terminals = $connection->fetchAllAssociative(
-            "SELECT ta.id, ta.name AS assignment_name, ta.id_assigned_by_client, s.name AS site_name
-             FROM terminal_assignments ta
-             INNER JOIN sites s ON s.id = ta.site_id AND s.deleted_at IS NULL
-             INNER JOIN terminals t ON t.id = ta.terminal_id AND t.deleted_at IS NULL AND t.client_id = :clientId
-             WHERE ta.status = 'active' AND ta.deleted_at IS NULL
-             ORDER BY s.name, ta.name",
-            ['clientId' => $ticket->clientId],
-        );
+        $terminals = $assignmentsHandler(new GetActiveTerminalAssignmentsQuery(
+            clientId: $ticket->clientId,
+        ));
 
         return $this->render('support/ticket/edit.html.twig', [
             'ticket'         => $ticket,

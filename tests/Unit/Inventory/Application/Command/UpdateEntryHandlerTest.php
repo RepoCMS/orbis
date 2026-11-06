@@ -10,6 +10,7 @@ use App\Inventory\Application\Command\UpdateEntry\UpdateEntryHandler;
 use App\Inventory\Application\Exception\EntryNotFoundException;
 use App\Inventory\Application\Exception\EntryReferenceAlreadyExistsException;
 use App\Inventory\Domain\Entities\Entry;
+use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Repositories\EntryRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\EntryIdValueObject;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +27,8 @@ final class UpdateEntryHandlerTest extends TestCase
             reference: 'old-reference',
             notes: null,
             createdBy: new UserIdValueObject('01HZ0000000000000000000002'),
+            sourceType: EntrySourceType::FOUND,
+            originReference: 'Prueba',
         );
 
         $repo = $this->createMock(EntryRepositoryInterface::class);
@@ -67,6 +70,8 @@ final class UpdateEntryHandlerTest extends TestCase
             reference: 'different-ref',
             notes: null,
             createdBy: new UserIdValueObject('01HZ0000000000000000000002'),
+            sourceType: EntrySourceType::FOUND,
+            originReference: 'Prueba',
         );
 
         $existing = Entry::create(
@@ -74,6 +79,8 @@ final class UpdateEntryHandlerTest extends TestCase
             reference: self::REFERENCE,
             notes: null,
             createdBy: new UserIdValueObject('01HZ0000000000000000000003'),
+            sourceType: EntrySourceType::FOUND,
+            originReference: 'Prueba',
         );
 
         $repo = $this->createMock(EntryRepositoryInterface::class);

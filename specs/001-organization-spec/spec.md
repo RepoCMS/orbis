@@ -4,15 +4,15 @@
 
 **Created**: 2026-06-17
 
-**Status**: In Development (~95% implementado — G-06..G-09 resueltos 2026-08-12, pendientes G-10..G-14)
+**Status**: implemented (base ~95%; G-10..G-15 pendientes; revisado 2026-10-27)
 
-> **Nota de trazabilidad:** Este spec fue alineado con la realidad del código el 2026-08-07 (tarea T02 del tablero). Conteos verificados: 33 Commands, 8 Queries, 8 Controllers, 3 Reportes, 1 Importer, 25 Domain Events, 7 ORM mappings, 63 archivos de test. El invariante Employee↔User está especificado por separado en `specs/010a-employee-user-invariant/spec.md`.
+> **Nota de trazabilidad:** Spec revisado contra el código el 2026-10-27. Conteos verificados: 33 Commands, 8 Queries, 8 Controllers (3 API + 5 web), 3 Reportes, 1 Importer, 25 Domain Events, 7 ORM mappings, 61 archivos de test. El invariante Employee↔User está especificado por separado en `specs/010a-employee-user-invariant/spec.md`.
 
 ---
 
 ## 1. Descripción General
 
-El Bounded Context **Organization** gestiona los recursos humanos y la estructura organizacional de ACMS. Cubre empleados, zonas de servicio, asignaciones, vacaciones, horas extras y períodos especiales (standby).
+El Bounded Context **Organization** gestiona los recursos humanos y la estructura organizacional de la compañía. Cubre empleados, zonas de servicio, asignaciones, vacaciones, horas extras y períodos especiales (standby).
 
 Responsabilidades:
 - Registro y ciclo de vida de empleados (técnicos, coordinadores, administrativos)
@@ -46,12 +46,14 @@ Responsabilidades:
 | OR‑12 | **Cascada Employee → User** | Desactivar/eliminar/reactivar un empleado cascada a su User vinculado (Identity) vía Messenger async (`EmployeeStatusCascadeHandler`). |
 | OR‑13 | **Período especial válido** | `endedAt` debe ser posterior a `startedAt`. Si `startedAt` ya pasó, el período nace en IN_PROGRESS. |
 | OR‑14 | **Cambio de perfil** | Si un técnico deja de ser técnico, se desvincula de su zona automáticamente (`changeProfile`). |
+| OR‑15 | **Equipo de servicio** | `ServiceTeam` agrupa técnicos; puede cubrir uno o varios clientes/zonas. Su supervisor es opcional (0..1). Un técnico puede pertenecer a más de un equipo. |
+| OR‑16 | **Portafolio de supervisión** | `SupervisorPortfolio` define la responsabilidad principal de un supervisor por **cliente** (ej. Pichincha Quito), con rol `primary`/`secondary`/`backup`. No restringe visibilidad: el rol de supervisor conserva validación global del parque; el portafolio solo prioriza seguimiento, alertas y escalamiento. |
 
 ---
 
 ## 3. Aggregates
 
-> Verificado en disco: 7 entidades en `src/app/Organization/Domain/Entities/`.
+> Verificado en disco: 7 entidades en `src/app/Organization/Domain/Entities/`. Target Release 1: `ServiceTeam` y `SupervisorScope`.
 
 ### 3.1 Employee (Aggregate Root)
 
@@ -158,6 +160,35 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 
 **Factory:** `ServiceZoneAssignment::create(...)`. Registro de historial (no se elimina); cada asignación/reasignación crea una fila nueva (C-14 `AssignTechnicianToZone`). Las ciudades de zona NO viven aquí — están en `ServiceZone.cityIds` (3.2).
 
+### 3.8 ServiceTeam (Target)
+
+| Campo | Tipo |
+|-------|------|
+| `id` | `ServiceTeamIdValueObject` (ULID) |
+| `name` | `string` |
+| `serviceZoneId` | `?ServiceZoneIdValueObject` |
+| `cityId` | `?string` (Location BC) |
+| `supervisorUserId` | `?string` (Identity BC; 0..1) |
+| `status` | `ServiceTeamStatus` (ACTIVE / INACTIVE) |
+
+**Miembros:** `ServiceTeamMember` (`teamId`, `employeeId`, `validFrom`, `validTo`). Un técnico puede estar en varios equipos; el equipo puede tener 0 o 1 supervisor. No reemplaza la zona del empleado.
+
+### 3.9 SupervisorPortfolio (Target)
+
+| Campo | Tipo |
+|-------|------|
+| `id` | `SupervisorPortfolioIdValueObject` (ULID) |
+| `supervisorUserId` | `string` (Identity BC) |
+| `clientId` | `string` (Client BC) |
+| `cityId` | `?string` (Location BC; opcional si el cliente es nacional) |
+| `responsibility` | `SupervisorResponsibility` (primary / secondary / backup) |
+| `validFrom` | `DateTimeImmutable` |
+| `validTo` | `?DateTimeImmutable` |
+
+**Regla:** un supervisor puede tener varios portafolios; cada cliente/ciudad tiene un `primary` y puede tener `secondary`/`backup`. El portafolio **no otorga ni restringe permisos**: el rol `supervisor_tecnico` conserva visibilidad y validación de todo el parque. El portafolio solo define a quién se dirige primero el seguimiento y las alertas.
+
+> **Target:** estas entidades no existen aún en código; se implementan en Release 1 junto con `TerminalServiceGroup`.
+
 ---
 
 ## 4. Commands
@@ -217,8 +248,8 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | Q‑07 | `ListEmployeeSpecialPeriods` | `EmployeeSpecialPeriodResponse[]` | `ApiOrganizationController.php:124, 227` |
 | Q‑08 | `GetOrganizationDashboard` | KPIs summary (array) | `ApiOrganizationController.php:661`, `OrganizationDashboardController.php:28` |
 
-**Q‑01 ListEmployeesQuery** (firma real): `profile: ?EmployeeProfile`, `status: ?EmployeeStatus`, `search: ?string`.
-**⚠️ Bug latente:** `ApiOrganizationController.php:78` le pasa `serviceZoneId`, `q`, `page`, `limit` (parametros que NO existen) y `CustodyController`/`ExpenseController` pasan `limit: 500` → PHP lanza `Error: Unknown named parameter` en runtime (ver G-06).
+**Q‑01 ListEmployeesQuery** (firma real): `profile`, `status`, `search`, `serviceZoneId`, `page`, `limit`.
+**G‑06 resuelto:** el handler usa todos los parámetros; el API mapea `q` a `search` y los callers con `limit: 500` funcionan.
 
 ---
 
@@ -234,7 +265,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | **Support** | Lectura | `TerminationVerificationService` consulta tickets abiertos (bloqueo de terminación) | `TerminationVerificationService.php` (usa `TicketRepositoryInterface`) |
 | **Inventory** | Escritura | `EmployeeCreated` → auto-crea mochila de técnico | `Inventory/Infrastructure/Messenger/Handler/AutoCreateBackpackHandler.php` |
 | **Expense** | Escritura | `EmployeeDeactivated` → gestión de gastos del empleado | `Expense/Infrastructure/Messenger/Handler/EmployeeDeactivatedHandler.php` |
-| **Notification** | Escritura | 24 eventos de Organization → notificaciones | `Notification/Infrastructure/Messenger/Handler/CrossBcDomainEventHandler.php` (CityTransferred, EmployeeAccessProvisioned, EmployeeCreated, EmployeeDeactivated, EmployeeDeleted, EmployeeReactivated, EmployeeUserLinked, EmployeeUserUnlinked, Overtime* ×5, ServiceZoneCreated/Deactivated/Reactivated, SpecialPeriod* ×5, Vacation* ×4) |
+| **Notification** | Escritura | 25 eventos de Organization → notificaciones | `Notification/Infrastructure/Messenger/Handler/CrossBcDomainEventHandler.php` (CityTransferred, EmployeeAccessProvisioned, EmployeeCreated, EmployeeDeactivated, EmployeeDeleted, EmployeeReactivated, EmployeeUserLinked, EmployeeUserUnlinked, Overtime* ×5, ServiceZoneCreated/Deactivated/Reactivated, SpecialPeriod* ×5, Vacation* ×4) |
 | **Location** | Lectura | `cityId` (ULID) en ServiceZoneAssignment referencia Location | Solo IDs entre BCs |
 | **Client** | Lectura | `serviceZoneId` en Site (Client BC) referencia Organization | — |
 
@@ -322,18 +353,18 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 
 ---
 
-## 9. Estado real por componente (verificado 2026-08-07)
+## 9. Estado real por componente (verificado 2026-10-27)
 
 | Componente | Estado | Detalle |
 |------------|--------|---------|
 | **Domain — Entities** | ✅ Implementado | 7 entidades (Employee, ServiceZone, VacationRequest, OvertimeRecord, EmployeeSpecialPeriod, EmploymentPeriod, ServiceZoneAssignment) |
 | **Domain — ValueObjects** | ✅ Implementado | 10 VOs |
 | **Domain — Enums** | ✅ Implementado | 8 enums string-backed (custom DBAL types) |
-| **Domain — Events** | ✅ Implementado | 25 eventos; todos publican desde handlers/consores (`SpecialPeriodAutoProcessed` → `org:process-special-periods` cron) |
-| **Domain — Exceptions** | ✅ Implementado | 23 excepciones de dominio (verificadas) + 6 de aplicación |
+| **Domain — Events** | ✅ Implementado | 25 eventos; todos publican desde handlers/consolas (`SpecialPeriodAutoProcessed` → `org:process-special-periods`, CLI; requiere scheduler externo) |
+| **Domain — Exceptions** | ✅ Implementado | 20 excepciones de dominio + 5 de aplicación |
 | **Domain — Repositories** | ✅ Implementado | 7 interfaces |
 | **Application — Commands** | ✅ Implementado | 33 commands + handlers, todos con caller real (wiring-check 0 huérfanos) |
-| **Application — Queries** | ⚠️ Parcial | 8 queries; Q‑01 con bug de parámetros fantasma (G-06) |
+| **Application ‑ Queries** | ✅ Implementado | 8 queries; Q‑01 acepta `serviceZoneId`, `page` y `limit` (G-06 resuelto) |
 | **Application — Services** | ✅ Implementado | `TerminationVerificationService` (+interfaz), `EmployeeUserInvariantService` |
 | **Application — Reportes** | ✅ Implementado | 3 generadores (ActivePersonnel, Overtime, ScheduledVacations) — DBAL directo, `ReportGeneratorInterface` |
 | **Infrastructure — Persistence** | ✅ Implementado | 7 Doctrine repos + 7 ORM mappings XML + 17 DBAL types (verificado en `doctrine.yaml` + disco) |
@@ -344,12 +375,12 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | **Presentation — Web** | ✅ Implementado | 5 controllers web + 8 templates |
 | **Dashboard** | ✅ Implementado | Web (`OrganizationDashboardController`) + API (`/dashboard/summary`); 7 KPIs de analytics.md F.1.2 Organization todos cubiertos |
 | **Reportes exportables** | ✅ Implementado | xlsx (3) + pdf (2: ActivePersonnel, ScheduledVacations) |
-| **Tests** | ✅ Implementado | 60 archivos válidos (3 basura `*-DESKTOP-GU1L412.php` eliminados — G-09 resuelto) |
-| **Wiring** | ✅ OK | `php bin/wiring-check.php`: 346 targets, 0 huérfanos (exit 0) |
+| **Tests** | ✅ Implementado | 61 archivos de test; no quedan duplicados `*-DESKTOP-GU1L412.php` (G-09 resuelto) |
+| **Wiring** | ✅ OK | `php bin/wiring-check.php`: 349 targets, 0 huérfanos (exit 0) |
 
 ---
 
-## 10. Wiring completo (verificado con grep/CodeGraph 2026-08-07)
+## 10. Wiring completo (verificado con grep/CodeGraph 2026-10-27)
 
 ### 10.1 Commands → callers
 
@@ -426,7 +457,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | CityTransferred | TransferCityHandler | Notification |
 | **SpecialPeriodAutoProcessed** | `org:process-special-periods` (cron) | Notification |
 
-**Transporte:** `SymfonyDomainEventPublisher` → EventDispatcher → `DomainEventBridgeSubscriber` → `DomainEventMessage` → Messenger `async_events`. El proceso cron `org:process-special-periods` NO publica eventos.
+**Transporte:** `SymfonyDomainEventPublisher` → EventDispatcher → `DomainEventBridgeSubscriber` → `DomainEventMessage` → Messenger `async_events`. El proceso cron `org:process-special-periods` publica `SpecialPeriodAutoProcessed` al iniciar y al completar períodos automáticamente.
 
 ### 10.4 Reportes → endpoints
 
@@ -440,33 +471,34 @@ Export vía `ExcelExportService`/`PdfExportService` (Shared Kernel). Permiso `or
 
 ---
 
-## 11. Known Gaps (verificados 2026-08-07)
+## 11. Known Gaps (verificados 2026-10-27)
 
 | # | Gap | Prioridad | Estado |
 |---|-----|-----------|--------|
 | G‑01 | ~~EmploymentPeriod, OvertimeRecord, VacationRequest sin ORM mappings~~ | — | ✅ **OBSOLETO — los 7 mappings XML existen** (`Infrastructure/Persistence/Doctrine/Mapping/`) |
 | G‑02 | ~~`organization/import.html.twig` no existe~~ | — | ✅ **OBSOLETO — el template SÍ existe en disco** |
 | G‑03 | ~~Dual cascade path (sync listener + async Messenger)~~ | — | ✅ **OBSOLETO — solo existe el camino async** (DomainEventBridgeSubscriber → async_events) |
-| G‑04 | ~~ListEmployeesQuery vacío~~ | — | ⚠️ **PARCIAL — ya tiene** `profile/status/search`, pero ver G-06 |
-| G‑05 | ~~Tests: 30 archivos, faltan handlers~~ | — | ⚠️ **OBSOLETO — hay 60 tests válidos + 3 basura** (casi todos los handlers cubiertos) |
-| G‑06 | **Bug latente `ListEmployeesQuery`**: `ApiOrganizationController:78` pasa `serviceZoneId/q/page/limit`; `CustodyController` y `ExpenseController` pasan `limit: 500` — ninguno existe en el query → `Error: Unknown named parameter` en runtime | **Crítica** | ⬜ Abierto |
-| G‑07 | **EmploymentPeriod nunca se crea**: solo `close()` en DeactivateEmployeeHandler; ninguna ruta instancia `EmploymentPeriod::start()` al contratar/reactivar → historial de altas vacío | Alta | ⬜ Abierto |
-| G‑08 | **`SpecialPeriodAutoProcessed` sin emisor**: evento definido pero `org:process-special-periods` no publica eventos | Media | ⬜ Abierto |
-| G‑09 | **3 archivos de test duplicados basura** `*-DESKTOP-GU1L412.php` (copias con sufijo de hostname) — 2 en `tests/Unit/Organization/` (`EmployeeIdentificationNumberValueObjectTest`, `EmployeeTest`) y 1 en `tests/Unit/Inventory/Application/Query/` (`StockOverviewHandlerTest`) — PHPUnit los ejecuta | Media | ⬜ Abierto |
+| G‑04 | ~~ListEmployeesQuery vacío~~ | — | ✅ **OBSOLETO — el query ya tiene** `profile/status/search/serviceZoneId/page/limit`; G-06 resuelto |
+| G‑05 | ~~Tests: 30 archivos, faltan handlers~~ | — | ⚠️ **OBSOLETO — hay 61 tests válidos y no quedan duplicados** (casi todos los handlers cubiertos) |
+| G‑06 | ~~Bug latente `ListEmployeesQuery`~~ | — | ✅ **RESUELTO —** `serviceZoneId`, `page` y `limit` existen en query y handler; callers API, Custody y Expense compilan en runtime |
+| G‑07 | ~~EmploymentPeriod nunca se crea~~ | — | ✅ **RESUELTO —** `CreateEmployeeHandler` y `ReactivateEmployeeHandler` crean `EmploymentPeriod::start()` |
+| G‑08 | ~~`SpecialPeriodAutoProcessed` sin emisor~~ | — | ✅ **RESUELTO —** `org:process-special-periods` publica el evento al iniciar y completar |
+| G‑09 | ~~3 archivos de test duplicados basura~~ | — | ✅ **RESUELTO —** no quedan archivos `*-DESKTOP-GU1L412.php`; 61 tests válidos |
 | G‑10 | **Import sync-only**: spec C-08 prevé async >100 filas; no existe `ImportEmployeesMessage`/Messenger handler | Media | ⬜ Abierto |
 | G‑11 | **Import sin cross-BC**: no vincula `serviceZoneId` ni `userId` (analytics.md F.3.5 lo prevé) | Baja | ⬜ Abierto |
 | G‑12 | **Prefijos de tabla inconsistentes**: `employees`, `service_zones`, `employee_special_periods` sin prefijo vs `org_overtime_records`, `org_vacation_requests`, `org_employment_periods`, `org_service_zone_assignments` con `org_` (análogo ADR-013 de Inventory) | Baja | ⬜ Abierto |
 | G‑13 | **Labels de perfil desactualizados en reportes**: `ActivePersonnel`/`ScheduledVacations` usan 5 labels históricos (`technician_field`, `supervisor_technician`, `warehouse_worker`, `office_staff`, `admin`) pero `EmployeeProfile` enum real solo tiene 3 (`technician`, `coordinator`, `administrative`) | Baja | ⬜ Abierto |
 | G‑14 | **Exposición asimétrica**: `DeleteServiceZone`/`TransferCity`/`Complete|Edit|CancelEmployeeSpecialPeriod` solo API o solo web (sin duplicar UI) | Baja | ⬜ Abierto |
+| G‑15 | **Perfiles de import inconsistentes**: `EmployeeRowValidator` acepta 9 perfiles legacy (`technician_field`, `finance`, `manager`, etc.) pero `EmployeeProfile` solo tiene 3 (`technician`, `coordinator`, `administrative`); un CSV con `technician_field` pasa validación y falla al crear el empleado | Alta | ⬜ Abierto |
 
-### Camino al 95% (pendientes reales)
+### Pendientes reales (2026-10-27)
 
-1. **G-06 (crítico):** corregir firma de `ListEmployeesQuery` (agregar `serviceZoneId`, `page`, `limit` y paginación real) o ajustar callers — desbloquea list API y cross-BC (Custody, Expense, Support).
-2. **G-07:** ✅ crear `EmploymentPeriod::start()` en `CreateEmployeeHandler` y `ReactivateEmployeeHandler`.
-3. **G-08:** ✅ publicar `SpecialPeriodAutoProcessed` desde `ProcessEmployeeSpecialPeriodsCommand`.
-4. **G-09:** ✅ eliminar los 3 archivos basura de tests (2 en `tests/Unit/Organization/`, 1 en `tests/Unit/Inventory/Application/Query/`).
-5. **G-10/G-11:** variante async del import (>100 filas) y validación/vinculación cross-BC.
-6. **G-12/G-13:** unificar prefijos de tablas y labels de perfil (deuda de naming).
+1. **G-10:** variante async del import para lotes grandes (`ImportEmployeesMessage` + Messenger handler).
+2. **G-11:** vincular `serviceZoneId` y `userId` durante la importación (cross-BC).
+3. **G-12:** unificar prefijos de tablas (`org_*` vs nombres sin prefijo) — deuda de naming.
+4. **G-13:** alinear labels de perfil de los reportes con `EmployeeProfile` (`technician`, `coordinator`, `administrative`).
+5. **G-14:** exponer en API las acciones que hoy solo existen en web y viceversa.
+6. **G-15:** alinear `EmployeeRowValidator` con `EmployeeProfile` (hoy acepta perfiles que el enum no reconoce).
 
 ---
 

@@ -15,6 +15,7 @@ use App\Identity\Domain\Repositories\PermissionRepositoryInterface;
 use App\Identity\Domain\Repositories\RoleRepositoryInterface;
 use App\Identity\Domain\Repositories\UserRepositoryInterface;
 use App\Identity\Domain\ValueObjects\RoleNameValueObject;
+use App\Identity\Domain\ValueObjects\RoleSlugValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Identity\Domain\ValueObjects\UsernameValueObject;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeCommand;
@@ -71,21 +72,23 @@ final class SeedAdminCommand extends Command
 
         $io->title('Seed: Admin Role + Employee + User');
 
-        if ($this->roleRepo->findByName(new RoleNameValueObject('Administrador')) === null) {
-            $io->section('Creando rol Administrador...');
-            $allPermissions = $this->permissionRepo->findAll();
-            $allPermissionIds = array_map(static fn ($p) => (string) $p->id(), $allPermissions);
+        $adminRole = $this->roleRepo->findBySlug(new RoleSlugValueObject('admin'))
+            ?? $this->roleRepo->findByName(new RoleNameValueObject('Administrador'));
 
+        $allPermissions = $this->permissionRepo->findAll();
+        $allPermissionIds = array_map(static fn ($p) => (string) $p->id(), $allPermissions);
+
+        if ($adminRole === null) {
+            $io->section('Creando rol Administrador...');
             ($this->createRoleHandler)(new CreateRoleCommand(
                 name: 'Administrador',
+                slug: 'admin',
                 permissionIds: $allPermissionIds,
             ));
+            $adminRole = $this->roleRepo->findBySlug(new RoleSlugValueObject('admin'));
             $io->success('Rol Administrador creado con ' . count($allPermissionIds) . ' permisos.');
         } else {
             $io->note('Rol Administrador ya existe — sincronizando permisos...');
-            $adminRole = $this->roleRepo->findByName(new RoleNameValueObject('Administrador'));
-            $allPermissions = $this->permissionRepo->findAll();
-            $allPermissionIds = array_map(static fn ($p) => (string) $p->id(), $allPermissions);
             ($this->syncRolePermissionsHandler)(new SyncRolePermissionsCommand(
                 roleId: (string) $adminRole->id(),
                 permissionIds: $allPermissionIds,
@@ -93,7 +96,6 @@ final class SeedAdminCommand extends Command
             $io->success('Permisos sincronizados (' . count($allPermissionIds) . ').');
         }
 
-        $adminRole = $this->roleRepo->findByName(new RoleNameValueObject('Administrador'));
         if ($adminRole === null) {
             $io->error('No se pudo encontrar el rol admin.');
 

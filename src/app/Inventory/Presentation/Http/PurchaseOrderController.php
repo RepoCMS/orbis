@@ -157,9 +157,10 @@ final class PurchaseOrderController extends AbstractController
     #[Route('/{id}/receive', name: 'inventory_po_receive', methods: ['GET'])]
     public function receive(string $id): Response
     {
-        $this->addFlash('info', 'Cree una entrada de inventario vinculada a esta orden para recibir los productos.');
-
-        return $this->redirectToRoute('inventory_entry_new');
+        return $this->redirectToRoute('inventory_entry_new', [
+            'purchase_order_id' => $id,
+            'source_type'       => 'purchase_order',
+        ]);
     }
 
     #[IsGranted('inventory.update')]

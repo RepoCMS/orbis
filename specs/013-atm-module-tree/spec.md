@@ -2,7 +2,7 @@
 
 **Spec path**: `specs/013-atm-module-tree/spec.md`
 **Created**: 2026-06-17
-**Status**: Implementado — 100%
+**Status**: implemented (~95%; metadatos de imagen target)
 
 ---
 
@@ -10,7 +10,9 @@
 
 Implementar un árbol jerárquico de módulos para cada modelo de ATM. Este árbol permite a los técnicos registrar hallazgos a nivel de módulo componente durante las asistencias.
 
-**Nota**: Completado al 100%. Todo el backend CRUD (ModuleNode entity, repositorio, command/handlers, console seed), admin web (controller cableado, modales Stimulus), y AT-04 (modal de hallazgos con selector de árbol interactivo, componentes, tipo, notas y subida de evidencias) están implementados.
+**Nota**: Backend CRUD completo (la extensión de imágenes sigue target). Todo el backend CRUD (ModuleNode entity, repositorio, command/handlers, console seed), admin web (controller cableado, modales Stimulus), y AT-04 (modal de hallazgos con selector de árbol interactivo, componentes, tipo, notas y subida de evidencias) están implementados.
+
+**Extensión target (no implementada; no afecta el 100% actual):** `ModuleNode` puede tener `imagePath`, `thumbnailPath`, `imageSource`, `imageLicense` e `imageAltText` para mostrar la imagen del módulo en checklist/hallazgos. La imagen es referencial; no reemplaza `modulePath`.
 
 ---
 
@@ -18,10 +20,10 @@ Implementar un árbol jerárquico de módulos para cada modelo de ATM. Este árb
 
 | # | Regla | Estado |
 |---|-------|--------|
-| AT‑01 | Cada modelo de ATM tiene un árbol de módulos predefinido | ✅ Parcial (AtmModuleTreeData) |
-| AT‑02 | Los módulos tienen jerarquía (niveles: sistema → módulo → submódulo → componente) | ✅ Parcial |
+| AT‑01 | Cada modelo de ATM tiene un árbol de módulos predefinido | ✅ Implementado: DB-first + fallback hardcoded para los 7 `AtmModel` |
+| AT‑02 | Los módulos tienen jerarquía (niveles: sistema → módulo → submódulo → componente) | ✅ Implementado (`ModuleNode` auto-referenciado) |
 | AT‑03 | Los hallazgos se registran a nivel de módulo componente (TicketModuleFinding) | ✅ Implementado en Support |
-| AT‑04 | El árbol se usa como lista desplegable en la UI (no como entidad persistida) | ✅ Implementado: modal con selector de árbol interactivo + subida de evidencias |
+| AT‑04 | El árbol se usa como lista desplegable en la UI | ✅ Implementado: `ModuleNode` persistido; el modal consume el árbol y permite evidencias |
 | AT‑05 | Solo el admin puede modificar la estructura del árbol | ✅ Implementado (permiso `support.manage_modules`) |
 
 ---
@@ -33,13 +35,13 @@ Implementar un árbol jerárquico de módulos para cada modelo de ATM. Este árb
 | `AtmModel` enum (modelos de ATM) | ✅ |
 | `AtmModuleNode` VO | ✅ |
 | `AtmModuleTreeData` (definiciones estáticas) | ✅ |
-| `AtmModuleTreeRegistry` (domain service, ahora con fallback DB) | ✅ |
+| `AtmModuleTreeRegistry` (domain service, DB-first con fallback hardcoded) | ✅ |
 | `ModulePathValueObject` | ✅ |
 | `TicketModuleFinding` entity | ✅ |
 | `RecordModuleFinding` command | ✅ |
 | `GetAtmModuleTree` query | ✅ |
 | API endpoints para module findings | ✅ |
-| UI para árbol desplegable (vista list, show, tree) | ✅ |
+| UI para árbol desplegable (`list`, `show`, `form`, `_node`) | ✅ |
 | `ModuleNode` entity (persistente) | ✅ |
 | `ModuleNodeRepositoryInterface` + Doctrine impl | ✅ |
 | `CreateModuleNode` / `UpdateModuleNode` / `DeleteModuleNode` commands | ✅ |
@@ -65,6 +67,7 @@ Implementar un árbol jerárquico de módulos para cada modelo de ATM. Este árb
 | `src/app/Support/Infrastructure/Persistence/Doctrine/DoctrineModuleNodeRepository.php` | Implementación Doctrine |
 | `src/app/Support/Infrastructure/Persistence/Doctrine/Mapping/ModuleNode.orm.xml` | Mapping ORM (auto-referenciado) |
 | `src/app/Support/Infrastructure/Doctrine/Types/ModuleNodeIdType.php` | DBAL type ULID |
+| `src/app/Support/Infrastructure/Doctrine/Types/ModulePathType.php` | DBAL type `module_path` (usado por `TicketModuleFinding.orm.xml`) |
 | `src/app/Support/Application/Command/CreateModuleNode/{Command,Handler}.php` | Crear nodo |
 | `src/app/Support/Application/Command/UpdateModuleNode/{Command,Handler}.php` | Actualizar nodo |
 | `src/app/Support/Application/Command/DeleteModuleNode/{Command,Handler}.php` | Eliminar nodo |
@@ -73,7 +76,7 @@ Implementar un árbol jerárquico de módulos para cada modelo de ATM. Este árb
 ### Modificados
 | Archivo | Cambio |
 |---------|--------|
-| `AtmModuleTreeRegistry.php` | Inyecta repositorio, fallback DB → hardcoded |
+| `AtmModuleTreeRegistry.php` | Inyecta repositorio; lee DB primero y usa hardcoded como fallback |
 | `AtmModuleTreeController.php` | CRUD real con permisos `support.manage_modules` |
 | `assets/controllers/module_finding_controller.js` | Stimulus controller: fetch tree, selector interactivo, submit vía API |
 | `templates/support/ticket/_module_findings_form.html.twig` | Modal con selector de modelo, árbol navegable, componentes, tipo, notas |
@@ -83,8 +86,16 @@ Implementar un árbol jerárquico de módulos para cada modelo de ATM. Este árb
 | `SeedPermissionsCommand.php` | Nuevo permiso `support.manage_modules` |
 | `doctrine.yaml` | DBAL type `module_node_id` registrado |
 | `services.yaml` | Repositorio + console command bindeados |
+| `doctrine.yaml` | Tipos `module_node_id` y `module_path` registrados |
 | `show.html.twig` | Modal Stimulus para delete |
 | `_node.html.twig` | Modal Stimulus para delete |
 | `form.html.twig` | Campo components textarea agregado |
+
+### Rutas
+
+- `GET /api/v1/support/atm-module-tree`
+- `GET|POST /api/v1/support/tickets/{ticketId}/module-findings`
+- `PATCH|DELETE /api/v1/support/tickets/{ticketId}/module-findings/{findingId}`
+- `POST|DELETE /api/v1/support/tickets/{ticketId}/module-findings/{findingId}/evidence[/{evidenceId}]`
 
 

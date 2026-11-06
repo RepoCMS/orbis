@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Presentation\Http;
 
+use App\Shared\Exceptions\ApplicationException;
 use App\Support\Application\Command\AddEvidence\AddEvidenceCommand;
 use App\Support\Application\Command\AddEvidence\AddEvidenceHandler;
 use App\Support\Application\Command\ApproveReopenTicket\ApproveReopenTicketCommand;
@@ -40,7 +41,8 @@ use App\Support\Application\Command\StartAssistanceFromWaiting\StartAssistanceFr
 use App\Support\Application\Command\StartAssistanceFromWaiting\StartAssistanceFromWaitingHandler;
 use App\Support\Application\Command\StartOutwardJourney\StartOutwardJourneyCommand;
 use App\Support\Application\Command\StartOutwardJourney\StartOutwardJourneyHandler;
-use Doctrine\DBAL\Connection;
+use App\Support\Application\Query\GetCatCodeComponents\GetCatCodeComponentsHandler;
+use App\Support\Application\Query\GetCatCodeComponents\GetCatCodeComponentsQuery;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -204,41 +206,27 @@ final class TicketActionController extends AbstractController
 
     #[IsGranted('ticket.approve')]
     #[Route('/approve', name: 'approve', methods: ['POST'])]
-    public function approve(string $id, ApproveTicketHandler $handler, Connection $connection): Response
-    {
+    public function approve(
+        string $id,
+        ApproveTicketHandler $handler,
+        GetCatCodeComponentsHandler $catCodeHandler,
+    ): Response {
         /** @var \App\Identity\Infrastructure\Security\SymfonySecurityUser $user */
         $user = $this->getUser();
 
         try {
-            $row = $connection->fetchAssociative(
-                'SELECT
-                    UPPER(SUBSTRING(c.trade_name, 1, 3))  AS client_code,
-                    UPPER(SUBSTRING(ci.name, 1, 3))       AS city_code,
-                    COALESCE(ta.id_assigned_by_client, ta.id) AS terminal_code
-                 FROM tickets tk
-                 JOIN terminal_assignments ta ON ta.id = tk.terminal_assignment_id
-                 JOIN sites s ON s.id = ta.site_id
-                 JOIN terminals t ON t.id = ta.terminal_id
-                 JOIN clients c ON c.id = t.client_id
-                 JOIN cities ci ON ci.id = s.city_id
-                 WHERE tk.id = :ticketId',
-                ['ticketId' => $id],
-            );
-
-            if ($row === false) {
-                throw new \DomainException('No se pudo obtener los datos del ticket para la aprobación.');
-            }
+            $components = $catCodeHandler(new GetCatCodeComponentsQuery(ticketId: $id));
 
             $handler(new ApproveTicketCommand(
                 ticketId:     $id,
                 approvedBy:   (string) $user->getDomainUser()->id(),
-                clientCode:   (string) $row['client_code'],
-                cityCode:     (string) $row['city_code'],
-                terminalCode: (string) $row['terminal_code'],
+                clientCode:   $components['clientCode'],
+                cityCode:     $components['cityCode'],
+                terminalCode: $components['terminalCode'],
             ));
 
             $this->addFlash('success', 'Ticket aprobado y cerrado correctamente.');
-        } catch (\DomainException $e) {
+        } catch (\DomainException | ApplicationException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 

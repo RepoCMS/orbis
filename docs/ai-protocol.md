@@ -121,7 +121,7 @@ Para decisiones de diseño, usar dos agentes independientes:
 4. `test-engineer` prueba.
 5. El humano aprueba entre etapas.
 
-Los gates de CI ([`specs/014-governance/spec.md`](../specs/014-governance/spec.md)) son la red de seguridad objetiva: `composer check` = test + stan + cs + wiring + validate.
+Los gates de CI ([`specs/014-governance/spec.md`](../specs/014-governance/spec.md)) son la red de seguridad objetiva: `composer check` = test + stan + cs + wiring + spec + validate.
 
 ## 9. Preguntas de poder
 
@@ -164,7 +164,7 @@ Cuando el humano lo pida explícitamente:
 
 ## 13. Optimización de contexto y tokens
 
-### Arranque (máximo 4 lecturas)
+### Arranque (AGENTS.md y este protocolo ya cargados; máximo 4 lecturas adicionales)
 
 1. `git status -sb` + `git log -1 --oneline`.
 2. `CONTEXT.md` §0 (estado de sesión).
@@ -179,6 +179,7 @@ Cuando el humano lo pida explícitamente:
 - Máximo 5 archivos nuevos por tarea salvo justificación aprobada.
 - `codegraph_explore` solo para áreas desconocidas (consume muchos tokens).
 - Wiring: `codegraph_callers` + `bin/wiring-check.php`; los handlers inyectados por DI pueden no aparecer en `callers`.
+- Specs: `php bin/spec-check.php` (`composer spec`) valida Status, Business Rules y Wiring declarado. Baseline en `specs/.spec-check-baseline.txt`.
 - Al cerrar: actualizar `CONTEXT.md` §0 + `tasks/`, y dejar `git status` limpio.
 
 ### Presupuesto

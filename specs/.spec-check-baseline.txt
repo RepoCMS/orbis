@@ -1,0 +1,13 @@
+# Baseline de spec-check: violaciones preexistentes aceptadas temporalmente.
+# Formato: <clave> (una por linea). Cualquier clave nueva NO listada falla el gate.
+# Plan: eliminar cada linea al revisar y normalizar el spec correspondiente.
+
+004-inventory|missing-wiring
+005-location|missing-wiring
+009-cross-bc|missing-business-rules
+009-cross-bc|missing-wiring
+010a-employee-user-invariant|missing-wiring
+010b-sparepart-request-scope|missing-wiring
+011-notifications-stock-requests|missing-wiring
+013-atm-module-tree|missing-wiring
+id:001|duplicate-id

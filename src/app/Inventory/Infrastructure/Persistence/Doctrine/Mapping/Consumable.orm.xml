@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\Consumable" table="inventory_repair_consumables">
+
+        <id name="id" type="consumable_id" column="id" length="26" />
+
+        <field name="repairId"    type="repair_id"          column="repair_id"    length="26" />
+        <field name="productId"   type="string"             column="product_id"   length="26" />
+        <field name="productCode" type="string"             column="product_code" length="50" />
+        <field name="productName" type="string"             column="product_name" length="150" />
+        <field name="quantity"    type="integer"            column="quantity" />
+        <field name="unitCost"    type="float"              column="unit_cost"    nullable="true" />
+        <field name="notes"       type="text"               column="notes"        nullable="true" />
+        <field name="createdAt"   type="datetime_immutable" column="created_at" />
+
+        <indexes>
+            <index name="idx_inventory_repair_consumables_repair_id"  columns="repair_id" />
+            <index name="idx_inventory_repair_consumables_product_id" columns="product_id" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

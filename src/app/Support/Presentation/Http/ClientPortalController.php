@@ -24,7 +24,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/portal/support')]
 final class ClientPortalController extends AbstractController
 {
-    #[IsGranted('ticket.view')]
+    #[IsGranted('ticket.view_own')]
     #[Route('/tickets', name: 'portal_support_tickets_list', methods: ['GET'])]
     public function list(
         Request $request,
@@ -57,7 +57,7 @@ final class ClientPortalController extends AbstractController
         ]);
     }
 
-    #[IsGranted('ticket.view')]
+    #[IsGranted('ticket.view_own')]
     #[Route('/tickets/{id}', name: 'portal_support_tickets_show', methods: ['GET'])]
     public function show(
         string $id,

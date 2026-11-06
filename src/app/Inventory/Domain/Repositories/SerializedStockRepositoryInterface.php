@@ -19,6 +19,8 @@ interface SerializedStockRepositoryInterface
         StockSerialNumberValueObject $serialNumber,
     ): ?SerializedStock;
 
+    public function findBySerialNumber(StockSerialNumberValueObject $serialNumber): ?SerializedStock;
+
     /** @return SerializedStock[] */
     public function findByProduct(ProductIdValueObject $productId): array;
 

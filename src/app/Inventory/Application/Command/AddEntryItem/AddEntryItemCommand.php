@@ -6,13 +6,18 @@ namespace App\Inventory\Application\Command\AddEntryItem;
 
 final readonly class AddEntryItemCommand
 {
+    /**
+     * @param string[]|null $serialNumbers
+     */
     public function __construct(
         public string $entryId,
         public string $productId,
         public string $locationId,
         public ?string $serialNumber,
+        public ?array $serialNumbers,
         public int $quantity,
         public ?string $purchaseOrderItemId,
+        public ?string $unitCost = null,
     ) {
     }
 }

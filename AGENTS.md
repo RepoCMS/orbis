@@ -30,6 +30,7 @@ Este repositorio es **AI-Native**: Git es la única fuente de verdad. Ningún ag
 | Arquitectura | `docs/architecture.md` |
 | Estándares | `docs/coding-standards.md` |
 | Decisiones | `docs/adr/README.md` |
+| Roles y permisos | `docs/roles-permissions.md` |
 | Tareas | `tasks/` |
 | Spec de la tarea | `specs/{id}/spec.md` |
 | Historial/deuda | `docs/history.md` |
@@ -69,7 +70,7 @@ DEVELOPER ──► FRONTEND ──► SECURITY-REVIEWER ──► QA-REVIEWER F
 
 **Regla:** Una tarea NO avanza sin aprobación de la etapa actual.
 **Regla de wiring:** Todo Command, Query, Domain Event y Subscriber debe tener al menos un caller real — verificado por QA-Reviewer antes de aprobar.
-**Regla de gates (specs/014-governance):** Todo cambio entra a `main` por PR con CI verde. Los gates se corren con `composer check` (= test + stan + cs + wiring + validate) y en GitHub Actions (`.github/workflows/ci.yml`). DoR/DoD completos en `specs/014-governance/spec.md` §2-3. El agente propone, la máquina decide.
+**Regla de gates (specs/014-governance):** Todo cambio entra a `main` por PR con CI verde. Los gates se corren con `composer check` (= test + stan + cs + wiring + spec + openapi + validate) y en GitHub Actions (`.github/workflows/ci.yml`). DoR/DoD completos en `specs/014-governance/spec.md` §2-3. El agente propone, la máquina decide.
 
 ### Ciclo por tarea
 1. **Planner**: escribe spec en `specs/{num}-{bc}/spec.md` — incluye sección **Wiring** (desde dónde se dispara cada Command/Query)
@@ -77,7 +78,7 @@ DEVELOPER ──► FRONTEND ──► SECURITY-REVIEWER ──► QA-REVIEWER F
 3. **Developer**: implementa Domain → App → Infra, corre tests, verifica wiring (grep/CodeGraph)
 4. **Frontend**: implementa UI (si aplica)
 5. **QA-Reviewer**: revisa código final → verifica wiring → commit o feedback
-6. **CI**: gates automáticos en cada PR (test, stan, cs, wiring, validate) — el PR no se mergea sin CI verde
+6. **CI**: gates automáticos en cada PR (test, stan, cs, wiring, spec, openapi, validate) — el PR no se mergea sin CI verde
 7. **Docs**: tablero + CONTEXT.md actualizados (DoD de `specs/014-governance/spec.md` §3)
 
 ### QA Checklist por capa DDD+CQRS
@@ -245,7 +246,7 @@ On CANCEL/REJECT:
 - **PO Suggestions web:** fetch + window.location redirect (evita JSON response en form submit)
 - **Public web routes vs API routes:** formularios públicos en controladores web separados + firewall `api_public` (security: false)
 - **PHP 8.4 backed enums:** enums `: string` persistidos DEBEN usar custom DBAL type (`AbstractStringEnumType`). Prohibido `type="string"` en ORM
-- **LoggerForgotPasswordEmailSender:** forgot-password stubeado (solo log), `MAILER_DSN=null://null`. Provider real pendiente (ver docs/history.md)
+- **Forgot-password email:** `ForgotPasswordEmailSenderInterface` se cablea a `EmailForgotPasswordEmailSender` (Symfony Mailer); `.env` usa `null://null` y `.env.dev` SMTP real. `LoggerForgotPasswordEmailSender` queda como alternativa de desarrollo (ver docs/history.md)
 - **RecordFailedLogin:** dos flujos — (1) API JWT → handler inyectado en `JwtApiController::login()`; (2) Web form → `LoginFailureSubscriber` escucha `LoginFailureEvent`. Ambos deben implementarse por cada flujo de login nuevo
 - **Modales:** `assets/controllers/modal_controller.js` (Stimulus) reemplaza `confirm()` del navegador
 - **NonserializedStock:** no se puede `reserve()` un batch que no esté AVAILABLE (invariante en Domain)
@@ -253,7 +254,7 @@ On CANCEL/REJECT:
 
 ## Relevant Files
 
-- **Specs:** `specs/{num}-{bc}/spec.md` (spec), `plan.md` (plan), `tasks.md` (tasks)
+- **Specs:** `specs/{num}-{bc}/spec.md` (spec), `plan.md` (plan), `tasks.md` (tasks); reglas en `specs/README.md` y plantilla en `specs/_template.md`
 - **Context:** `CONTEXT.md` (estado de sesión + estado por BC), `ROADMAP.md` (hoja de ruta), `CHANGELOG_AI.md` (cambios de la transformación)
 - **Task board:** `tasks/TODO.md`, `tasks/IN_PROGRESS.md`, `tasks/DONE.md` — mover filas entre tableros al cerrar tareas
 - **Docs:** `docs/architecture.md`, `docs/coding-standards.md`, `docs/conventions.md`, `docs/glossary.md`, `docs/dependencies.md`, `docs/folder-structure.md`, `docs/analytics.md`, `docs/history.md`, `docs/ai-protocol.md`, `docs/codegraph.md`

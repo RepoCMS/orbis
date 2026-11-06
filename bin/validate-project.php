@@ -8,11 +8,13 @@ declare(strict_types=1);
  * Es el gate `validate` del CI (specs/014-governance §5-6). Cross-platform:
  * Linux (CI), Windows y Mac.
  *
- * Uso: php bin/validate-project.php
+ * Uso: php bin/validate-project.php [--gate]
  * Exit 0 = OK · Exit 1 = errores (bloquean) · Exit 2 = warnings (no bloquean).
+ * Con --gate, los warnings no bloquean (exit 0) para uso en composer check.
  */
 
 $root = dirname(__DIR__);
+$gateMode = in_array('--gate', $argv ?? [], true);
 $errors = [];
 $warnings = [];
 $ok = 0;
@@ -59,7 +61,7 @@ fwrite(STDOUT, "=======================\n\n");
 
 // ── 1. Archivos esenciales ────────────────────────────────────────────────
 fwrite(STDOUT, "1. Archivos esenciales\n");
-$required = ['CONTEXT.md', 'tasks/TODO.md', 'tasks/IN_PROGRESS.md', 'tasks/DONE.md', 'AGENTS.md', 'docs/ai-protocol.md', 'composer.json', 'phpstan.neon', 'phpstan-baseline.neon', '.php-cs-fixer.dist.php'];
+$required = ['CONTEXT.md', 'tasks/TODO.md', 'tasks/IN_PROGRESS.md', 'tasks/DONE.md', 'AGENTS.md', 'docs/ai-protocol.md', 'composer.json', 'phpstan.neon', 'phpstan-baseline.neon', '.php-cs-fixer.dist.php', 'specs/README.md', 'specs/_template.md', 'specs/.spec-check-baseline.txt', 'bin/spec-check.php'];
 foreach ($required as $f) {
     file_exists("$root/$f") ? ok($f) : fail("$f faltante");
 }
@@ -257,7 +259,7 @@ if ($errors !== []) {
 }
 if ($warnings !== []) {
     fwrite(STDOUT, "Validacion con warnings (no bloquean).\n");
-    exit(2);
+    exit($gateMode ? 0 : 2);
 }
 fwrite(STDOUT, "OK — Validacion completada.\n");
 exit(0);

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Support\Infrastructure\Persistence\Doctrine;
 
+use App\Support\Domain\Criteria\TicketSearchCriteria;
 use App\Support\Domain\Entities\Ticket;
+use App\Support\Domain\Entities\TicketAssignment;
 use App\Support\Domain\Enums\TicketStatus;
 use App\Support\Domain\Repositories\TicketRepositoryInterface;
 use App\Support\Domain\ValueObjects\TicketIdValueObject;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 
 final class DoctrineTicketRepository implements TicketRepositoryInterface
 {
@@ -70,6 +73,65 @@ final class DoctrineTicketRepository implements TicketRepositoryInterface
     {
         return $this->entityManager->getRepository(Ticket::class)
             ->findBy(['deletedAt' => null], ['scheduledAt' => 'DESC']);
+    }
+
+    public function search(TicketSearchCriteria $criteria): array
+    {
+        $qb = $this->createSearchQueryBuilder($criteria)
+            ->orderBy('t.createdAt', 'DESC')
+            ->addOrderBy('t.id', 'DESC')
+            ->setFirstResult($criteria->offset())
+            ->setMaxResults($criteria->limit);
+
+        return $qb->getQuery()->getResult();
+    }
+
+    public function count(TicketSearchCriteria $criteria): int
+    {
+        $qb = $this->createSearchQueryBuilder($criteria)
+            ->select('COUNT(t.id)');
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function createSearchQueryBuilder(TicketSearchCriteria $criteria): QueryBuilder
+    {
+        $qb = $this->entityManager->createQueryBuilder()
+            ->select('t')
+            ->from(Ticket::class, 't')
+            ->where('t.deletedAt IS NULL');
+
+        if ($criteria->clientId !== null) {
+            $qb->andWhere('t.clientId = :clientId')
+                ->setParameter('clientId', $criteria->clientId);
+        }
+
+        if ($criteria->employeeId !== null) {
+            $qb->andWhere(sprintf(
+                'EXISTS (SELECT a.id FROM %s a WHERE a.ticketId = t.id AND a.employeeId = :employeeId AND a.releasedAt IS NULL)',
+                TicketAssignment::class,
+            ))->setParameter('employeeId', $criteria->employeeId);
+        }
+
+        if ($criteria->statuses !== []) {
+            $qb->andWhere('t.status IN (:statuses)')
+                ->setParameter('statuses', array_map(
+                    static fn ($status) => $status->value,
+                    $criteria->statuses,
+                ));
+        }
+
+        if ($criteria->dateFrom !== null) {
+            $qb->andWhere('t.scheduledAt >= :dateFrom')
+                ->setParameter('dateFrom', $criteria->dateFrom);
+        }
+
+        if ($criteria->dateTo !== null) {
+            $qb->andWhere('t.scheduledAt <= :dateTo')
+                ->setParameter('dateTo', $criteria->dateTo);
+        }
+
+        return $qb;
     }
 
     public function nextTicketSequence(int $year): int

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <doctrine-mapping
     xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -6,8 +6,8 @@
                         https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
 
     <!--
-        Trazabilidad de cambios de nÃºmero de serie de un repuesto serializado.
-        Registra cada vez que un serial cambia por reparaciÃ³n o transformaciÃ³n.
+        Trazabilidad de cambios de número de serie de un repuesto serializado.
+        Registra cada vez que un serial cambia por reparación o transformación.
     -->
     <entity name="App\Inventory\Domain\Entities\SerialHistory" table="serial_history">
 

@@ -14,6 +14,8 @@
 | 3 | **Location BC API-only**: revisar si requiere interfaz web | ❌ Pendiente |
 | 4 | **SendNotification sin caller ni tests** (Notification BC) | ⚠️ Verificar |
 | 5 | **Twig enum comparisons**: verificar templates con comparaciones de enum values (correcto: lowercase `in_transit`) | ⚠️ Auditoría |
+| 6 | **EntryConfirmed sin publisher**: el evento existe y Notification lo consume, pero ningún handler lo publica; cableado fuera del spec 021 | ❌ Pendiente |
+| 7 | **Importers de stock crean stock directo**: `ImportSerializedStockHandler`/`ImportNonserializedStockHandler` no crean `Entry`; deuda para 018/016 (ADR-013) | ❌ Pendiente |
 
 ## 2. Deuda Técnica Pendiente (del Apéndice B original)
 
@@ -25,6 +27,28 @@
 | 7 | Doctrine table prefix inconsistente | Identity/Client sin prefijo | Agregar prefijo `identity_`, `client_` (baja prioridad) |
 
 ## 3. Historial de Correcciones (resumen)
+
+**2026-10-30 — Spec 021 implementado (API-first):**
+- `Entry`/`EntryItem` con `sourceType`, `purchaseOrderId`, `originReference`, costos y seriales múltiples; `ConfirmEntry` transaccional con recálculo de OC (`PARTIAL`/`COMPLETED`) y `Movement.sourceEntryItemId`.
+- `RegisterDirectStockCommand/Handler` eliminados; la ficha de producto conserva un redirect legacy a la entrada prellenada.
+- API `/api/v1/inventory/entries` (list/create/show/add item/confirm/cancel) con códigos 404/409/422 y filtros por `sourceType`/`status`.
+- Tests: `ApiInventoryEntryControllerTest` (21/92) y `LegacyEntryConfirmationTest` (3/14, BR-21).
+- `MfaSubscriber` exime `/api/` para no redirigir llamadas JWT a `/2fa/setup`.
+- UI web Twig de 021 revertida: la separación frontend/backend (ADR-012/spec 020) deja Twig como legacy y difiere las CAs web al frontend nuevo.
+- Gates: `composer check` 2.165 tests / 5.867 assertions; PHPStan 0; CS 0/2.404; wiring 348/0; spec 22/22; migración `Version20261028120000` aplicada en dev/test.
+
+**2026-10-28 — Spec 021 (approved, implementación posterior):**
+- Entrada unificada con/sin OC: `sourceType`, `purchaseOrderId`, `originReference`, costos total/unitario, alta múltiple de seriales, serial global y `Movement.sourceEntryItemId`.
+- ADR-013: `Entry` es la recepción canónica; `GoodsReceipt` de 016 no se implementa como agregado paralelo.
+- `RegisterDirectStock` se elimina; la ficha de producto enlaza a la entrada prellenada.
+- QA-Reviewer rechazó la primera versión; tras corregir B1–B9 y R1–R4, el spec quedó aprobado por QA y por el humano (status `approved`).
+
+**2026-10-27 — Inventory G-07 (persistencia completa):**
+- 6 ORM mappings nuevos con naming target ADR-011: `inventory_repair_consumables`, `inventory_physical_counts`, `inventory_physical_count_items`, `inventory_repair_evidences`, `inventory_sub_locations`, `inventory_technician_loans`.
+- Migración `Version20261027120000` aplicada en dev y test; FKs para `PhysicalCount.items` y jerarquía `SubLocation.parent`.
+- `InventoryPersistenceTest` (5 tests / 65 assertions) cubre persistencia y recarga de las 6 entidades, incluyendo estado de conteo y filtro de préstamos por status.
+- G-02 y G-07 cerrados; G-03 queda limitado a aplicar cantidad al stock; G-01/G-06 siguen abiertos.
+- Gates: 2.108 tests / 5.726 assertions; PHPStan 0; CS 0/2.390; wiring 349/0; spec 21/21; validate 28 OK/6 warnings baseline.
 
 **2026-08-05 — Refactor de contexto:**
 - AGENTS.md compactado (62.5 KB → ~15 KB). Apéndice F → `docs/analytics.md`, historial → este archivo.

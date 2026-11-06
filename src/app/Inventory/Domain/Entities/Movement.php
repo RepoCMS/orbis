@@ -6,6 +6,7 @@ namespace App\Inventory\Domain\Entities;
 
 use App\Inventory\Domain\Enums\MovementStatus;
 use App\Inventory\Domain\Enums\MovementType;
+use App\Inventory\Domain\ValueObjects\EntryItemIdValueObject;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\MovementIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
@@ -34,8 +35,9 @@ final class Movement
     private ?DateTimeImmutable $cancelledAt = null;
     private ?DateTimeImmutable $rejectedAt = null;
     private int $rejectedQuantity = 0;
+    private ?EntryItemIdValueObject $sourceEntryItemId = null;
 
-    public function __construct(
+    private function __construct(
         private MovementIdValueObject $id,
         private ProductIdValueObject $productId,
         private MovementType $type,
@@ -46,7 +48,9 @@ final class Movement
         private MovementStatus $status,
         private ?string $notes,
         private DateTimeImmutable $createdAt,
+        ?EntryItemIdValueObject $sourceEntryItemId = null,
     ) {
+        $this->sourceEntryItemId = $sourceEntryItemId;
     }
 
     public static function create(
@@ -60,6 +64,7 @@ final class Movement
         ?string $notes = null,
         ?string $createdByUserId = null,
         ?string $assignedToUserId = null,
+        ?EntryItemIdValueObject $sourceEntryItemId = null,
     ): self {
         $movement = new self(
             id:                   $id,
@@ -72,9 +77,42 @@ final class Movement
             status:               MovementStatus::PENDING,
             notes:                $notes,
             createdAt:            new DateTimeImmutable(),
+            sourceEntryItemId:    $sourceEntryItemId,
         );
         $movement->createdByUserId = $createdByUserId;
         $movement->assignedToUserId = $assignedToUserId;
+
+        return $movement;
+    }
+
+    public static function reconstitute(
+        MovementIdValueObject $id,
+        ProductIdValueObject $productId,
+        MovementType $type,
+        ?LocationIdValueObject $sourceLocationId,
+        ?LocationIdValueObject $destinationLocationId,
+        ?SerializedStockIdValueObject $serializedStockId,
+        int $quantity,
+        MovementStatus $status,
+        ?string $notes,
+        DateTimeImmutable $createdAt,
+        ?DateTimeImmutable $completedAt = null,
+        ?EntryItemIdValueObject $sourceEntryItemId = null,
+    ): self {
+        $movement = new self(
+            id:                    $id,
+            productId:             $productId,
+            type:                  $type,
+            sourceLocationId:      $sourceLocationId,
+            destinationLocationId: $destinationLocationId,
+            serializedStockId:     $serializedStockId,
+            quantity:              $quantity,
+            status:                $status,
+            notes:                 $notes,
+            createdAt:             $createdAt,
+            sourceEntryItemId:     $sourceEntryItemId,
+        );
+        $movement->completedAt = $completedAt;
 
         return $movement;
     }
@@ -107,6 +145,11 @@ final class Movement
     public function serializedStockId(): ?SerializedStockIdValueObject
     {
         return $this->serializedStockId;
+    }
+
+    public function sourceEntryItemId(): ?EntryItemIdValueObject
+    {
+        return $this->sourceEntryItemId;
     }
 
     public function quantity(): int

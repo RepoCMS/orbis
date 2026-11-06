@@ -83,10 +83,13 @@ final class CreateRoleHandlerTest extends TestCase
                 $savedRole = $role;
             });
 
+        $idGenerator = $this->createMock(IdGeneratorInterface::class);
+        $idGenerator->method('generate')->willReturn(self::GENERATED_ROLE_ID);
+
         $handler = new CreateRoleHandler(
             $roleRepo,
             $this->createMock(PermissionRepositoryInterface::class),
-            $this->createMock(IdGeneratorInterface::class),
+            $idGenerator,
         );
 
         ($handler)(new CreateRoleCommand('Técnico de Campo'));

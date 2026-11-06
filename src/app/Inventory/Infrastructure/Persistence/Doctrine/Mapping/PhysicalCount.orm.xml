@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\PhysicalCount" table="inventory_physical_counts">
+
+        <id name="id" type="physical_count_id" column="id" length="26" />
+
+        <field name="locationId"      type="string"                       column="location_id"      length="26" />
+        <field name="countedBy"       type="string"                       column="counted_by"       length="26" />
+        <field name="notes"           type="text"                         column="notes"            nullable="true" />
+        <field name="status"          type="inventory_physical_count_status" column="status"       length="20" />
+        <field name="createdAt"       type="datetime_immutable"           column="created_at" />
+        <field name="updatedAt"       type="datetime_immutable"           column="updated_at"       nullable="true" />
+        <field name="deletedAt"       type="datetime_immutable"           column="deleted_at"       nullable="true" />
+        <field name="approvedAt"      type="datetime_immutable"           column="approved_at"      nullable="true" />
+        <field name="rejectedAt"      type="datetime_immutable"           column="rejected_at"      nullable="true" />
+        <field name="rejectionReason" type="text"                         column="rejection_reason" nullable="true" />
+        <field name="approvedBy"      type="string"                       column="approved_by"      length="26" nullable="true" />
+
+        <one-to-many field="items" target-entity="App\Inventory\Domain\Entities\PhysicalCountItem" mapped-by="physicalCount" fetch="EAGER" orphan-removal="true">
+            <cascade>
+                <cascade-persist />
+            </cascade>
+        </one-to-many>
+
+        <indexes>
+            <index name="idx_inventory_physical_counts_location_id" columns="location_id" />
+            <index name="idx_inventory_physical_counts_status"      columns="status" />
+            <index name="idx_inventory_physical_counts_deleted_at"  columns="deleted_at" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

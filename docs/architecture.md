@@ -21,7 +21,7 @@
 | **IDs** | ULID de 26 chars (`AbstractUlid` en Shared Kernel, `symfony/uid`) |
 | **Mensajería** | Symfony Messenger (transporte Doctrine) — async para cross-BC |
 | **Auth** | JWT (Lexik) API-first + Symfony Security + MFA/TOTP (`spomky-labs/otphp`) |
-| **Frontend** | Turbo (`symfony/ux-turbo`) + Stimulus (importmap) + Tailwind (`symfonycasts/tailwind-bundle`) + Twig |
+| **Frontend** | Actual: Turbo (`symfony/ux-turbo`) + Stimulus (importmap) + Tailwind (`symfonycasts/tailwind-bundle`) + Twig (legacy, congelado). Target: Expo universal React/React Native Web (ADR-012) |
 | **Tests** | PHPUnit 11 |
 | **Scheduler** | `symfony/scheduler` (8.0.*) + `src/Schedule.php` |
 
@@ -99,6 +99,8 @@ Regla de `services.yaml`: el autowiring por BC excluye `Domain/` (clases puras s
 | **Shared Kernel** | Completo | Contratos cross-BC: `AbstractUlid`, `DomainEvent`, `DomainEventPublisherInterface`, `TransactionManagerInterface`, `IdGeneratorInterface`, tipos DBAL abstractos, importación (CSV), exportación (PDF/Excel), idempotencia |
 | **DeviceCatalog** | SUPERSEDED | ⚠️ Sin directorio en disco; solo queda el autoload en composer.json |
 
+> **Recepción de stock (ADR-013):** `Entry` es el agregado canónico de recepción física para altas manuales/API y saldo inicial. `GoodsReceipt` del spec 016 no se implementa como agregado paralelo; los costos/capas se agregan sobre `Entry`/`EntryItem`. Los importers de stock siguen como deuda hasta 018/016.
+
 ### Conteos reales por BC (CONTEXT.md §2)
 
 | BC | Tests | Commands | Queries | Controllers | Reportes | Importers |
@@ -163,7 +165,7 @@ Response envelope: {"data": ...} | {"data":[],"total":N,"page":P,"pages":M} | {"
 
 **Regla CQS (Apéndice C de AGENTS.md):** las queries de lectura usan métodos del repositorio existentes (o se agregan a la interface) — prohibido SQL/JPQL directo en controllers.
 
-### 4.3 Flujo de eventos (patrón ADR-012: Cross-BC Event-Driven Cascade)
+### 4.3 Flujo de eventos (patrón ADR-010: Cross-BC Event-Driven Cascade)
 
 ```
 Domain Entity (BC A) → domainEvent (se acumula en pullDomainEvents)
@@ -176,7 +178,7 @@ Domain Entity (BC A) → domainEvent (se acumula en pullDomainEvents)
 
 - **Sync solo intra-BC**; **async para cross-BC** (regla AGENTS.md).
 - Ejemplo real: SLA Monitoring (Identity/Support → Notification BC).
-- Ejemplo de cascade: desactivación de Employee → cascada de desactivación en otros BCs (ADR-012), auto-creación de mochila (012-auto-create-backpack, `AutoCreateBackpackHandler`).
+- Ejemplo de cascade: desactivación de Employee → cascada de desactivación en otros BCs (ADR-010), auto-creación de mochila (012-auto-create-backpack, `AutoCreateBackpackHandler`).
 
 ---
 
@@ -188,7 +190,7 @@ Domain Entity (BC A) → domainEvent (se acumula en pullDomainEvents)
 | **DBAL custom types** | **152 tipos registrados** en `config/packages/doctrine.yaml` (conteo verificado). Patrón: `AbstractStringValueObjectType` (IDs/VOs) y `AbstractStringEnumType` (enums string-backed — prohibido `type="string"` en ORM) |
 | **IDs** | ULID VARCHAR(26) — `AbstractUlid` (Shared/Domain), `AbstractUlidType` (Shared/Infrastructure/Doctrine/Types), generados por `UlidGenerator` (`IdGeneratorInterface`) |
 | **Soft-deletes** | ADR-008. `TimestampableInterface` + `TimestampsSubscriber` (auditoría de fechas). Soft-delete por comando (`SoftDeleteUser`, `SoftDeleteEmployee`) |
-| **Naming** | `doctrine.orm.naming_strategy.underscore_number_aware` (ADR-013: prefijos de tabla `orbis_*` ⚠️ verificar en migraciones) |
+| **Naming** | `doctrine.orm.naming_strategy.underscore_number_aware` (ADR-011: prefijos de tabla por BC ⚠️ verificar en migraciones) |
 | **Migraciones** | 31 migraciones en `migrations/` (Version2026…; formato `VersionYYYYMMDDHHMMSS.php`) |
 | **schema_filter** | Excluye `role_permissions` y `messenger_messages` |
 
@@ -209,7 +211,7 @@ DSN: `MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0` (.env.example).
 
 | Componente | Detalle verificado |
 |------------|--------------------|
-| **Templates** | Twig (`symfony/twig-bundle`, `twig/extra-bundle`). 124 archivos en `templates/` organizados por BC (base, components, dashboard, email, security, user, role, client, employee, inventory, support, service_zone, site, expense, notification, organization, verification) |
+| **Templates** | Twig (`symfony/twig-bundle`, `twig/extra-bundle`). 127 archivos en `templates/` organizados por BC (base, components, dashboard, email, security, user, role, client, employee, inventory, support, service_zone, site, expense, notification, organization, verification) |
 | **Turbo** | `symfony/ux-turbo` ^3.2 — `@hotwired/turbo` registrado en `importmap.php` + `assets/controllers.json` (`turbo-core` eager, autoimport de Mercure stream source) |
 | **Stimulus** | `@hotwired/stimulus` + `@symfony/stimulus-bundle` en `importmap.php`. Controllers en `assets/controllers/`: `csrf_protection`, `dashboard`, `hello`, `modal` (reemplaza `confirm()`), `module_finding`, `multi_item_form`, `notification_badge`, `prevent_double_submit`, `table_filter`, `tree` |
 | **Estilos** | Tailwind CSS vía `symfonycasts/tailwind-bundle` ^0.12 (`symfonycasts_tailwind.yaml`) + `assets/styles/app.css` |
@@ -217,6 +219,19 @@ DSN: `MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0` (.env.example).
 | **JS runtime** | Navegador moderno: importmap nativo; sin bundler. `package.json` solo tiene `better-sqlite3` (herramienta dev) |
 
 > ⚠️ **Alpine.js**: documentación previa mencionaba "Stimulus, Alpine.js", pero `importmap.php` **no registra Alpine.js** — no hay evidencia de su uso. TODO: requiere validación.
+
+### 6.1 Frontend target (ADR-012, no implementado)
+
+| Componente | Decisión |
+|---|---|
+| **Framework** | Expo + React Native + React Native Web + Expo Router + TypeScript |
+| **Cobertura** | Web, iOS y Android con un solo código |
+| **Backend** | Symfony API-first; el front no contiene reglas de negocio |
+| **Twig** | Congelado; solo fixes críticos; retiro progresivo |
+| **Subdominios** | `api.xxx` (Symfony), `app.xxx` (Expo web), `admin.xxx` (Twig legado) |
+| **Compartido** | `frontend/packages/api-client`, `domain`, `auth`, `tracking`, `ui` |
+| **Tiempo real** | No requerido v1; tracking diferido (spec 017). Mercure/Centrifugo solo si se necesita vivo |
+| **Next.js** | Descartado v1: app interna sin SEO, no mejora reutilización con RN |
 
 ---
 
@@ -234,11 +249,10 @@ Fuente: `docs/adr/README.md` + archivos en `docs/adr/`.
 | ADR-006 | Symfony Messenger for Event Bus | Accepted |
 | ADR-007 | Shared Kernel for Cross-BC Integration | Accepted |
 | ADR-008 | Soft Delete Pattern | Accepted |
-| ADR-011 (archivo `011-transaction-manager-interface.md`) | TransactionManagerInterface | Accepted |
-| ADR-012 (archivo `012-cross-bc-event-cascade.md`) | Cross-BC Event-Driven Cascade | Accepted |
-| ADR-013 (archivo `013-table-prefixes.md`) | Table Prefixes | Accepted |
-
-> ⚠️ Nota de numeración: el README indexa ADR-001..008. Los siguientes existen como `011-`, `012-`, `013-` (números 009 y 010 no tienen archivo propio; el 009 corresponde a la spec `009-cross-bc` y el 010 a las specs `010a/010b`).
+| ADR-009 | TransactionManagerInterface | Accepted |
+| ADR-010 | Cross-BC Event-Driven Cascade | Accepted |
+| ADR-011 | Table Prefixes | Accepted |
+| ADR-012 | API-first, front universal React/Expo y retiro progresivo de Twig | Accepted (2026-10-23) |
 
 ---
 

@@ -57,8 +57,8 @@
 | **STANDBY** | Período especial de trabajo en feriado/fin de semana (`EmployeeSpecialPeriodType` = standby). NO cambia `Employee.status`. | Organization |
 | **ON_VACATION** | Status de empleado en vacaciones; se actualiza automáticamente por ciclo (OR‑03/OR‑07). | Organization |
 | **EmployeeSpecialPeriod** | Períodos VACATION y STANDBY de un empleado. | Organization |
-| **Conteo físico (PhysicalCount)** | Conteo de stock físico con aprobación; CRUD básico implementado, falta conciliación automática (gap G‑03). | Inventory |
-| **Préstamo a técnico (TechnicianLoan)** | Préstamo de partes a técnicos con aprobación; UI parcial (gap G‑02). | Inventory |
+| **Conteo físico (PhysicalCount)** | Conteo de stock físico con aprobación y persistencia; falta aplicar la cantidad ajustada al stock (gap G‑03). | Inventory |
+| **Préstamo a técnico (TechnicianLoan)** | Préstamo de partes a técnicos con aprobación, persistencia, API y web completos (G‑02 cerrado). | Inventory |
 | **Custodia (CustodyAssignment)** | Custodia de equipos; implementación inicial (gap G‑04). | Inventory |
 | **Transformación** | Cambia código de producto y/o serial; solo productos `isTransformable=true`; da de baja parte A y crea parte B (IN‑07). | Inventory |
 | **Reparación** | Mantiene el serial original (los bancos identifican seriales no originales); sin "reparar con nuevo serial" (IN‑06). | Inventory |

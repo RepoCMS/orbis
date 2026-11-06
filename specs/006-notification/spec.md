@@ -2,8 +2,8 @@
 
 **Spec path**: `specs/006-notification/spec.md`
 **Created**: 2026-06-17
-**Last updated**: 2026-08-07 (T01 — verificado contra código real con CodeGraph + `bin/wiring-check.php`)
-**Status**: In Development (~75% implementado)
+**Last updated**: 2026-10-27 (auditoría de specs base: cobertura de plantillas, retry y migraciones)
+**Status**: implemented (~85%)
 **Previous status**: ~60% (spec esqueleto de 65 líneas, desactualizado — describía el BC como "sin ORM mappings ni integración real", lo cual es FALSO)
 
 ---
@@ -17,7 +17,7 @@ El Bounded Context **Notification** gestiona el envío de notificaciones a trav�
 - **Infraestructura completa**: 3 repositorios Doctrine + 3 mappings XML + 7 DBAL types, 4 channel senders, 2 comandos de consola, 1 EventListener, 1 Messenger handler cross-BC (107 eventos), NotificationDispatcher, 5 contact resolvers, SecurityUserResolver, NotificationTemplateRenderer.
 - **Presentación completa**: 8 controllers HTTP (4 API + 4 web), templates Twig (`templates/notification/`), Stimulus `notification_badge_controller.js`.
 
-El gap principal NO es la estructura (esqueleto) sino la **cadena funcional cross-BC**: los 107 eventos de negocio están mapeados en `CrossBcDomainEventHandler`, pero solo 68 tienen destinatarios resueltos y solo 53 tienen plantillas seedeadas → ~50% de los eventos producen una notificación efectiva.
+La estructura está completa. El gap principal es la **cadena funcional cross-BC**: 107 eventos mapeados, 103 con plantilla, pero 15 handlers usan `recipients: []` y 12 construyen la lista en runtime (puede quedar vacía). Cuatro eventos mapeados no tienen plantilla: `ClientSaleOrderCreated`, `RoleCreated`, `RoleDeleted` y `RolePermissionsUpdated`.
 
 ---
 
@@ -31,8 +31,8 @@ El gap principal NO es la estructura (esqueleto) sino la **cadena funcional cros
 | NO‑04 | **Contactos resueltos desde BC origen** vía tagged resolvers (User, Contact, Employee, Location) | ✅ Implementado |
 | NO‑05 | **Seguridad**: eventos de seguridad (activación de cuenta, reset de password) se envían SOLO por email, sin pasar por preferencias | ✅ Implementado (`NotificationDispatcher::SECURITY_EVENTS`) |
 | NO‑06 | **Preferencias**: por destinatario + canal + evento; in-app no desactivable | ✅ Implementado (`CannotDisableInAppException`) |
-| NO‑07 | **Sin plantilla → sin envío**: si no existe `NotificationTemplate` para (eventType, channel), la notificación NO se despacha (`continue` en dispatcher) | ⚠️ Implementado pero es la causa del gap de cobertura (54/107 eventos) |
-| NO‑08 | **Retry**: solo desde estado FAILED; resetea a PENDING | ⚠️ Implementado pero NO re-despacha el mensaje → el retry manual no reenvía |
+| NO‑07 | **Sin plantilla → sin envío**: si no existe `NotificationTemplate` para (eventType, channel), la notificación NO se despacha (`continue` en dispatcher) | ⚠️ Implementado; solo 4/107 eventos mapeados no tienen plantilla |
+| NO‑08 | **Retry**: solo desde estado FAILED; resetea a PENDING y re-despacha `SendNotificationMessage` | ✅ Implementado |
 | NO‑09 | **Intentos**: máx. 3 intentos por log (`attemptCount >= 3` → FAILED) | ✅ Implementado |
 
 ---
@@ -47,7 +47,7 @@ El gap principal NO es la estructura (esqueleto) sino la **cadena funcional cros
 
 **Mappings**: `NotificationLog.orm.xml`, `NotificationTemplate.orm.xml`, `NotificationPreference.orm.xml` — tablas **sin prefijo** `orbis_` (discrepancia con ADR-013, ver §9).
 
-**⚠️ Sin migraciones**: ninguna de las 30 migraciones del proyecto crea `notification_logs`, `notification_templates` ni `notification_preferences`. El schema del BC NO está versionado.
+**Migraciones:** `Version20260807140000` crea `notification_logs`, `notification_templates` y `notification_preferences`; el proyecto tiene 34 migraciones.
 
 ---
 
@@ -109,26 +109,22 @@ Domain Entity (BC A) → domainEvent → SymfonyDomainEventPublisher (Shared)
     → SendNotificationMessageHandler (EventListener) → ChannelSender → markSent/markFailed
 ```
 
-### 7.2 Cobertura de eventos (verificado en código)
+### 7.2 Cobertura de eventos (verificado 2026-10-27)
 
 | Métrica | Conteo | % |
 |---------|--------|---|
-| Eventos mapeados en `CrossBcDomainEventHandler` (match en `__invoke`) | **107** | 100% |
-| Con destinatarios resueltos (`recipients` no vacío) | **68** | 64% |
-| Sin destinatarios (`recipients: []` → NO se genera nada) | **39** | 36% |
-| Con plantillas seedeadas entre los manejados (catálogo `SeedNotificationTemplatesCommand`) | **53** (94 entradas) | 49.5% |
-| Sin plantilla → dispatcher hace `continue` → no se envía | **54** | 50.5% |
+| Eventos mapeados en `CrossBcDomainEventHandler` | **107** | 100% |
+| Con plantilla seedeada (204 entradas, 104 event types) | **103** | 96% |
+| Sin plantilla → dispatcher hace `continue` | **4** | 4% |
+| Handlers con `recipients: []` literal | **15** | 14% |
+| Handlers que construyen `$recipients` en runtime | **12** | 11% |
 | Eventos con test en `CrossBcDomainEventHandlerTest` | **29** | 27% |
 
-**Eventos SIN destinatario (39)** — requieren resolver destinatario en BC origen o ampliar el evento:
-`CashAdvanceUpdated`, `CityTransferred`, `ClientCreated`, `ClientSaleOrderCompleted`, `ContactAdded`, `ContactUserUnlinked`, `EntryConfirmed`, `PartRepaired` (TODO explícito), `ProductCreated`, `RequestApproved`, `RoleCreated`, `RoleDeleted`, `RolePermissionsUpdated`, `SerializedStockCreated`, `ServiceZoneCreated/Deactivated/Reactivated`, `SlaPolicyCreated`, `SpecialPeriodEdited`, `StockMoved`, `TerminalRegistered/Updated/Deactivated/Reactivated`, `TerminalAssignmentRegistered/Updated/Deactivated/Reactivated`, `TicketArrivedAtSite`, `TicketAssistanceStarted/Completed`, `TicketFindingRegistered`, `TicketJourneyStarted`, `TicketPaused/Resumed/WaitingStarted`, `WarrantyRegistered/Updated/Expired`, `ContractCreated/Updated/Cancelled` (parcial, ver nota).
+**Eventos sin plantilla (4):** `ClientSaleOrderCreated`, `RoleCreated`, `RoleDeleted`, `RolePermissionsUpdated`.
 
-> Nota: algunos son intencionales (eventos de tracking sin destinatario definido: `TicketJourneyStarted`, `StockMoved`, `SerializedStockCreated`), pero la mayoría son gaps reales (`WarrantyExpired` → cliente, `RequestApproved` → técnico solicitante, `PartRepaired` → técnico responsable, `ContractCancelled` → cliente).
+**Eventos solo IN_APP (4):** `TicketFindingRegistered`, `TicketReopened`, `TicketJourneyStarted`, `TicketWaitingStarted`.
 
-**Eventos SIN plantilla en el seed (54 de 107 manejados)** — aun con destinatario, no se envían:
-`AdminSeeded`, `CityTransferred`, `ClientSaleOrderCompleted`, `ClientSaleOrderCreated`, `ClientUpdated`, `ContactAccessProvisioned`, `ContactDeactivated`, `ContactLinked`, `ContactReactivated`, `ContactUpdated`, `ContactUserLinked`, `ContactUserUnlinked`, `ContractCancelled`, `ContractCreated`, `ContractUpdated`, `EmployeeAccessProvisioned`, `EmployeeDeleted`, `EmployeeReactivated`, `EmployeeRegistered`, `EmployeeUserLinked`, `EmployeeUserUnlinked`, `MfaDisabledByAdmin`, `MfaSetupCompleted`, `OvertimeApproved`, `OvertimeCorrected`, `OvertimeRegistered`, `OvertimeRejected`, `OvertimeReviewRequested`, `PasswordChanged`, `PasswordResetRequested`, `RoleCreated`, `RoleDeleted`, `RolePermissionsUpdated`, `ServiceZoneCreated`, `ServiceZoneDeactivated`, `ServiceZoneReactivated`, `SlaPolicyCreated`, `SpecialPeriodCancelled`, `SpecialPeriodCompleted`, `SpecialPeriodEdited`, `TerminalAssignmentDeactivated`, `TerminalAssignmentReactivated`, `TerminalAssignmentRegistered`, `TerminalAssignmentUpdated`, `TerminalDeactivated`, `TerminalReactivated`, `TerminalRegistered`, `TerminalUpdated`, `UserUnlocked`, `VacationCancelled`, `VacationRejected`, `WarrantyExpired`, `WarrantyRegistered`, `WarrantyUpdated`.
-
-> Nota: varios eventos tienen plantilla SOLO para IN_APP (ej. `CashAdvanceUpdated`, `ContactAdded`, `ClientCreated`, `PartRepaired`, `TicketReopened`, `TicketFindingRegistered`, `EmployeeDeactivated`, `SerializedStockCreated`, `ProductCreated`) → se envían in-app pero no por email/WhatsApp.
+> La entrega efectiva depende además de que el resolver produzca destinatarios: 15 handlers usan lista vacía y 12 la construyen condicionalmente. El catálogo tiene 204 filas para 104 event types; `WARRANTY_EXPIRING_SOON` está seedeado pero no mapeado.
 
 ### 7.3 Contact Resolvers (tagged `app.notification_contact_resolver`)
 
@@ -185,7 +181,7 @@ Frontend: templates Twig `templates/notification/` (admin.html.twig con tabs Pla
 
 ---
 
-## 10. Wiring (verificado: `php bin/wiring-check.php` → 346 targets, **0 huérfanos**)
+## 10. Wiring (verificado 2026-10-27: `php bin/wiring-check.php` → 349 targets, **0 huérfanos**)
 
 ### Commands
 
@@ -241,11 +237,11 @@ Frontend: templates Twig `templates/notification/` (admin.html.twig con tabs Pla
 
 | # | Gap | Evidencia | Prioridad |
 |---|-----|-----------|-----------|
-| G‑01 | **39/107 eventos sin destinatarios** (36%) — `recipients: []` en `CrossBcDomainEventHandler`; incluye TODO explícito en `PartRepaired` | verificado en código | 🔴 Alta |
-| G‑02 | **54/107 eventos sin plantilla seedeada** → el dispatcher hace `continue` y NO envía nada (regla NO‑07); 9 eventos más tienen plantilla solo IN_APP | catálogo `SeedNotificationTemplatesCommand` (94 entradas, 54 eventos; 53 de ellos manejados) | 🔴 Alta |
-| G‑03 | **Retry manual no reenvía**: `RetryNotificationHandler` resetea a PENDING pero no vuelve a despachar `SendNotificationMessage` → la notificación queda PENDING eternamente | `RetryNotificationHandler.php:37-39` | 🔴 Alta |
-| G‑04 | **Sin migraciones** para `notification_logs`, `notification_templates`, `notification_preferences` (30 migraciones, ninguna las crea) | grep `migrations/` | 🔴 Alta |
-| G‑05 | **Tests insuficientes**: 8 archivos / 81 tests; sin tests de Domain entities, resolvers, dispatcher, channels, 5/8 commands, 5 queries, cleanup, seed | `tests/Unit/Notification/` | 🟠 Media |
+| G‑01 | **Destinatarios incompletos**: 15 handlers usan `recipients: []` y 12 construyen la lista en runtime; la entrega depende de datos/resolvers. | `CrossBcDomainEventHandler.php` | 🔴 Alta |
+| G‑02 | **4/107 eventos sin plantilla**: `ClientSaleOrderCreated`, `RoleCreated`, `RoleDeleted`, `RolePermissionsUpdated`. | `SeedNotificationTemplatesCommand` | 🔴 Alta |
+| G‑03 | **Retry manual**: cerrado — `RetryNotificationHandler` resetea y despacha `SendNotificationMessage`. | `RetryNotificationHandler.php:44` | ✅ Cerrado |
+| G‑04 | **Migraciones**: cerrado — `Version20260807140000` crea las 3 tablas; el proyecto tiene 34 migraciones. | `migrations/` | ✅ Cerrado |
+| G‑05 | **Tests**: 12 archivos / 123 tests; faltan dispatcher, channels, cleanup y seed. | `tests/Unit/Notification/` | 🟠 Media |
 | G‑06 | **SMS stub** (log-only) — sin provider real | `SmsChannelSender` | 🟡 Media |
 | G‑07 | **Inbox por employeeId**: las notificaciones `RecipientType::USER` (Identity: seguridad, roles) no aparecen en el inbox web del usuario (filtra por employeeId) | `ListInboxNotifications` / `MarkAllNotificationsRead` | 🟡 Media |
 | G‑08 | **WhatsApp stub** (decisión MVP vigente — Twilio/WATI producción) | `WhatsAppChannelSender` | 🟡 Baja |
@@ -253,20 +249,24 @@ Frontend: templates Twig `templates/notification/` (admin.html.twig con tabs Pla
 
 ---
 
-## 12. Tests (8 archivos / 81 tests)
+## 12. Tests (12 archivos / 123 tests)
 
 | Archivo | Tests |
 |---------|-------|
-| `CrossBcDomainEventHandlerTest` | 29 (cubre 27% de los 107 eventos + caso unhandled) |
+| `CrossBcDomainEventHandlerTest` | 29 |
+| `NotificationLogTest` | 17 |
+| `NotificationTemplateTest` | 10 |
 | `TemplateVariableResolverTest` | 9 |
+| `NotificationPreferenceTest` | 9 |
 | `SendNotificationMessageHandlerTest` | 9 |
 | `ApiNotificationInboxControllerTest` | 9 |
 | `ApiNotificationPreferenceControllerTest` | 8 |
 | `ApiNotificationTemplateControllerTest` | 7 |
+| `UserContactResolverTest` | 6 |
 | `CreateNotificationTemplateHandlerTest` | 5 |
 | `ApiNotificationLogControllerTest` | 5 |
 
-Sin tests: entities del Domain, `NotificationDispatcher`, contact resolvers, channels, `SeedNotificationTemplatesCommand`, `CleanupNotificationsCommand`, handlers restantes.
+Sin tests: `NotificationDispatcher`, channels, contact resolvers restantes, `SeedNotificationTemplatesCommand` y `CleanupNotificationsCommand`.
 
 ---
 
@@ -276,12 +276,12 @@ Sin tests: entities del Domain, `NotificationDispatcher`, contact resolvers, cha
 |------------|--------|---------|
 | Domain (entities, enums, VOs, interfaces, exceptions) | ✅ 100% | completo |
 | Application (8 commands, 5 queries, handlers, responses) | ✅ 100% | completo |
-| Persistence (3 repos Doctrine, 3 mappings, 7 DBAL types) | ✅ 100% | completo (pero sin migraciones — G‑04) |
+| Persistence (3 repos Doctrine, 3 mappings, 7 DBAL types) | ✅ 100% | completo; migración `Version20260807140000` |
 | Channels | ⚠️ 50% | Email real + In-App; SMS y WhatsApp stubs |
 | Presentation (8 controllers + Twig + Stimulus) | ✅ 100% | completo |
-| Cross-BC wiring (handler + dispatcher + resolvers) | ⚠️ ~55% | 107 mapeados; 68 con destinatario; 53 con plantilla |
+| Cross-BC wiring (handler + dispatcher + resolvers) | ⚠️ ~90% | 107 mapeados; 103 con plantilla; 15 listas vacías + 12 condicionales |
 | Retención 3 meses | ✅ 100% | `orbis:notifications:cleanup` (requiere cron) |
-| Tests | ⚠️ ~35% | 81 tests, sin Domain coverage |
-| Migraciones | ❌ 0% | ninguna tabla versionada |
+| Tests | ⚠️ ~70% | 123 tests; faltan dispatcher, channels y seed |
+| Migraciones | ✅ 100% | 3 tablas versionadas |
 
-**Evaluación global: ~75%** (estructura 100%, cadena cross-BC funcional ~55%, tests/migraciones pendientes).
+**Evaluación global: ~85%** (estructura 100%, cadena cross-BC ~90%, tests de dispatcher/channels pendientes).

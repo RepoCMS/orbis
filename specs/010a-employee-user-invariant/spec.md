@@ -2,8 +2,8 @@
 
 **Spec path**: `specs/010a-employee-user-invariant/spec.md`
 **Created**: 2026-06-17
-**Updated**: 2026-07-30
-**Status**: Implementado (~95%)
+**Updated**: 2026-10-30
+**Status**: implemented (~95%)
 
 ---
 
@@ -19,7 +19,7 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 |---|-------|--------|
 | EI‑01 | Un Employee puede tener 0 o 1 User vinculado | ✅ |
 | EI‑02 | Un User puede tener 0 o 1 Employee vinculado | ✅ |
-| EI‑03 | Al desvincular, el User queda huérfano → detectar y notificar | ✅ |
+| EI‑03 | Al desvincular, el User queda huérfano → detectar y loguear (notificación real pendiente) | ⚠️ |
 | EI‑04 | Al eliminar Employee, desvincular User automáticamente | ✅ |
 | EI‑05 | Comando `identity:detect-orphan-users` con scheduler nocturno | ✅ |
 
@@ -39,16 +39,16 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 
 ### Scheduler / Console
 - `DetectOrphanUsersCommand` (CLI: `identity:detect-orphan-users`)
-- `DetectOrphanUsersMessage` + `DetectOrphanUsersMessageHandler` (async)
-- `OrphanUserChecker` — detecta empleados sin user y viceversa
+- `DetectOrphanUsersMessage` + `DetectOrphanUsersMessageHandler` (scheduled; no está ruteado como async en Messenger)
+- `OrphanUserChecker` — detecta **Users sin Employee/Contact**; no detecta empleados sin user
 - Schedule: `0 3 * * *` via Symfony Scheduler
 
 ### Web/API
 - `EmployeeController::linkUser()`, `unlinkUser()` — rutas web
-- `ApiOrganizationController::linkEmployeeUser()`, `unlinkEmployeeUser()` — rutas API
+- `ApiOrganizationController::provisionEmployeeAccess()`, `unlinkEmployeeUser()` — rutas API; no existe endpoint de link directo
 
 ### Tests
-- `EmployeeUserInvariantTest` (6 tests)
+- `EmployeeUserInvariantTest` (8 tests)
 - `LinkUserToEmployeeHandlerTest` (5 tests)
 - `UnlinkUserFromEmployeeHandlerTest` (4 tests)
 
@@ -56,5 +56,7 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 
 ## 4. Pendiente (~5%)
 
-- Stimulus modal para linking/unlinking desde UI de Employee
+- ~~Migrar el modal de linking/unlinking de `templates/employee/show.html.twig` a Stimulus~~ → diferido: UI Twig legacy fuera de alcance; el flujo se implementa en el frontend separado (ADR-012/spec 020)
 - Notificación cross-BC cuando se detectan huérfanos (actualmente solo log)
+- Detección bidireccional: hoy `OrphanUserChecker` solo encuentra Users sin Employee/Contact
+- No hay endpoint API de link directo; el alta se hace vía `provision-access`

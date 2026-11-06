@@ -92,7 +92,6 @@
 - [x] `EmployeeStatusCascadeHandler` — async
 
 ### 3.7 Event Listeners
-- [x] `UserStatusCascadeOnEmployeeChangeListener` — sync (dual con Messenger)
 
 ---
 

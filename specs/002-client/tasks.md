@@ -2,7 +2,7 @@
 
 **Spec**: `specs/002-client/spec.md`
 **Código**: `src/app/Client/`
-**Tests reales**: 84 archivos (79 Unit + 5 Functional) — verificado 2026-08-07
+**Tests reales**: 86 archivos (80 Unit + 1 Integration + 5 Functional) — verificado 2026-10-27
 **Estimado real**: ~92% implementado
 
 > ⚠️ Este checklist fue realineado con el código en disco el 2026-08-07 (revisión T03).
@@ -137,7 +137,7 @@
 
 ---
 
-## TASK-05: Tests (84 archivos reales — 79 Unit + 5 Functional)
+## TASK-05: Tests (86 archivos reales — 80 Unit + 1 Integration + 5 Functional)
 
 ### 5.1 Unit Tests — Domain (8)
 - [x] `ClientTest`, `ContactTest`, `ContractTest`, `SiteTest`, `TerminalAssignmentTest`, `TerminalModelTest`, `TerminalTest`, `TerminalWarrantyTest`
@@ -168,7 +168,7 @@
 | G‑03 | Template descargable para imports | ✅ **Resuelto** (API + web) |
 | G‑04 | Publicación inconsistente de Domain Events (16/29) — cascada Contact→User inerte | ⚠️ **Vigente — prioridad alta** |
 | G‑05 | Terminal.orm.xml `type="string"` + `enumType` | ✅ **Resuelto** (28 custom DBAL types) |
-| G‑06 | Cobertura de tests (faltan handlers de clientes/contactos) | ⚠️ **Vigente** (84 archivos reales ya) |
+| G‑06 | Cobertura de tests (faltan handlers de clientes/contactos) | ⚠️ **Parcial** (86 archivos reales; todos los handlers tienen test) |
 | G‑08 | `WarrantyExpired` sin publisher | ⚠️ **Vigente** |
 | G‑09 | Dead events (`ClientSaleOrderCreated`, `ClientSaleOrderCompleted`, `SlaPolicyCreated`) | ⚠️ **Vigente** |
 | G‑10 | Bug SQL dashboard: tabla `contacts` vs `client_contacts` | ⚠️ **Vigente** |

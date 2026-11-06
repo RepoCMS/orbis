@@ -50,6 +50,10 @@
 /.git.backup-*/
 ###< local junk ###
 
+###> legacy database dumps ###
+/db_cms-control-suite/
+###< legacy database dumps ###
+
 ###> deprecated ai entry points ###
 /.ai/
 /.codex/

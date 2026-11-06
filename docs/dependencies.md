@@ -1,6 +1,6 @@
 # Dependencias de Orbis
 
-> **Documento:** Inventario de dependencias backend, frontend e infraestructura (verificado 2026-08-06)
+> **Documento:** Inventario de dependencias backend, frontend e infraestructura (verificado 2026-10-27)
 > **Fuente primaria:** `composer.json`, `package.json`, `importmap.php`, `compose.yaml`, `.env.example`, `config/packages/doctrine.yaml`
 
 ---
@@ -38,7 +38,7 @@
 |----------|---------|-----------------|
 | `doctrine/doctrine-bundle` | ^3.2.4 | Integración Doctrine con Symfony (DBAL + ORM) |
 | `doctrine/orm` | ^3.6.7 | ORM (documentación previa decía "ORM 2.x" — desactualizado) |
-| `doctrine/doctrine-migrations-bundle` | >=4 | Migraciones (`migrations/`, 31 versiones) |
+| `doctrine/doctrine-migrations-bundle` | >=4 | Migraciones (`migrations/`, 34 versiones) |
 | `symfony/doctrine-messenger` | 8.0.* | Transporte Messenger sobre Doctrine (colas `events`/`notifications`/`failed`) |
 | `symfony/uid` | 8.0.* | Generación de ULIDs (IDs de 26 chars) |
 
@@ -47,6 +47,7 @@
 | Librería | Versión | Para qué se usa |
 |----------|---------|-----------------|
 | `symfony/security-bundle` | 8.0.* | Seguridad: firewalls `api_jwt`, `api_public`, `api`; `#[IsGranted]` |
+| `symfony/expression-language` | 8.0.* | Expresiones en `#[IsGranted(new Expression(...))]` (gate OR de tickets) |
 | `lexik/jwt-authentication-bundle` | >=3.2 | JWT API auth (RSA keys en `config/jwt/`) |
 | `spomky-labs/otphp` | ^11.5 | TOTP para MFA (2FA setup/check) |
 | `endroid/qr-code` | ^6.1.3 | Generación de QR (setup de MFA) |
@@ -68,7 +69,13 @@
 | `symfony/ux-turbo` | ^3.2 | Turbo Drive/Stream (navegación SPA-like sin JS custom) |
 | `symfonycasts/tailwind-bundle` | ^0.12.0 | Compilación Tailwind CSS |
 
-### 2.6 Messaging / Mailer
+### 2.6 API / Contratos
+
+| Librería | Versión | Para qué se usa |
+|----------|---------|-----------------|
+| `zircote/swagger-php` | ^6.18 | Generación del contrato OpenAPI 3.1 (`bin/openapi.php`, `public/openapi.json`) |
+
+### 2.7 Messaging / Mailer
 
 | Librería | Versión | Para qué se usa |
 |----------|---------|-----------------|
@@ -179,7 +186,7 @@ Verificado con `Get-ChildItem src/app/Shared/` (44 archivos PHP):
 | `DomainEventPublisherInterface` | `Domain/Event/` | → `SymfonyDomainEventPublisher` |
 | `DomainEvent` (abstracto) | `Domain/Event/` | publicado por entidades (pullDomainEvents) |
 | `DomainEventMessage` | `Infrastructure/Messenger/Message/` | envoltura Messenger → `async_events` |
-| `DomainEventBridgeSubscriber` | `Infrastructure/Messenger/EventListener/` | puente events → async (patrón ADR-012) |
+| `DomainEventBridgeSubscriber` | `Infrastructure/Messenger/EventListener/` | puente events → async (patrón ADR-010) |
 | `ProcessedCommandRepositoryInterface` | `Domain/Repositories/` | → `DoctrineProcessedCommandRepository` (idempotencia) |
 | `IdempotencyService` / `IdempotentHandlerTrait` | `Application/Service/` + `Application/` | deduplicación de commands |
 | `ReportGeneratorInterface` | `Application/Report/` | contrato de los 14 reportes |

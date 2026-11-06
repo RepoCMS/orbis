@@ -21,6 +21,11 @@
         <field name="purchaseOrderItemId" type="purchase_order_item_id" column="purchase_order_item_id" length="26" nullable="true" />
         <field name="serialNumber"        type="stock_serial_number"   column="serial_number"         length="100" nullable="true" />
         <field name="quantity"            type="integer"               column="quantity" />
+        <field name="unitCost"            type="decimal"               column="unit_cost"             precision="12" scale="2" nullable="true" />
+
+        <unique-constraints>
+            <unique-constraint name="uq_inventory_entry_items_entry_serial" columns="entry_id,serial_number" />
+        </unique-constraints>
 
         <indexes>
             <index name="idx_inventory_entry_items_entry_id"              columns="entry_id" />

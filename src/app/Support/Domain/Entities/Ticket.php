@@ -63,6 +63,7 @@ final class Ticket
         private string               $description,
         private TicketStatus         $status,
         private string               $createdBy,
+        private \DateTimeImmutable   $createdAt,
         private ?\DateTimeImmutable  $scheduledAt,
         private ?\DateTimeImmutable  $slaDeadlineAt,
         private ?\DateTimeImmutable  $inTransitOutAt,
@@ -118,6 +119,7 @@ final class Ticket
             description: $description,
             status: TicketStatus::CREATED,
             createdBy: $createdBy,
+            createdAt: $id->timestamp(),
             scheduledAt: null,
             slaDeadlineAt: null,
             inTransitOutAt: null,
@@ -504,6 +506,10 @@ final class Ticket
     public function createdBy(): string
     {
         return $this->createdBy;
+    }
+    public function createdAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
     }
     public function scheduledAt(): ?\DateTimeImmutable
     {

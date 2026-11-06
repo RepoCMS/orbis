@@ -1,6 +1,6 @@
 # tasks/DONE.md — Trabajo Completado
 
-> **Actualizado:** 2026-08-12
+> **Actualizado:** 2026-10-30
 > Tabla cronológica de tareas/hitos cerrados. Fuente = evidencia (git commit, CONTEXT.md, docs/history.md, CHANGELOG.md).
 
 ---
@@ -9,6 +9,7 @@
 
 | Fecha | Tarea | Fuente |
 |-------|-------|--------|
+| 2026-10-30 | **Spec 021 — Entrada de stock con/sin OC (API-first)**: `Entry` con `sourceType`, OC opcional, `originReference`, costos, seriales múltiples y unicidad global; `ConfirmEntry` transaccional con recálculo de OC; `RegisterDirectStock` eliminado; API `/api/v1/inventory/entries` + tests funcionales (21) y legacy (3); UI web Twig revertida por ADR-012/020 | `specs/021-inventory-stock-entry/spec.md`; `composer check` 2.165 tests / 5.867 assertions; PHPStan 0; CS 0/2.404; wiring 348/0; spec 22/22; migración `Version20261028120000` aplicada en dev/test |
 | 2026-08-12 | **T32 — Fix punto ciego `bin/wiring-check.php`**: stem-based matching (Query↔Handler, Command↔Handler) reemplaza `str_contains`; ahora detecta 22 orfanos correctamente (antes falsos negativos). Verificado local: `bin/wiring-check.php` exit 1, 22 orfanos listados | filesystem: `bin/wiring-check.php` líneas 122-144; wiring 22 orfanos detectados |
 | 2026-08-12 | **T33 — Notification G-03 (retry re-despacha)**: `RetryNotificationHandler` inyecta `MessageBusInterface` y despacha `SendNotificationMessage` tras `retry()`+`save()`. Tests actualizados (5/5 verdes): mock de bus + assert dispatch con `Envelope`. G-01/G-02/G-04/G-05 pendientes en T33 (backlog) | filesystem: `RetryNotificationHandler.php` + `ApiNotificationLogControllerTest.php`; phpunit 5/5 OK |
 | 2026-08-12 | **T34 — Organization G-07/G-08/G-09**: `EmploymentPeriod::start()` invocado en `CreateEmployeeHandler` (startedAt=hiredAt) y `ReactivateEmployeeHandler` (startedAt=now); `SpecialPeriodAutoProcessed` publicado desde cron `org:process-special-periods` (transiciones started/completed); 3 archivos basura `*-DESKTOP-GU1L412.php` eliminados de tests. G-10..G-14 pendientes | filesystem: `CreateEmployeeHandler.php`, `ReactivateEmployeeHandler.php`, `ProcessEmployeeSpecialPeriodsCommand.php`, `git rm` 3 archivos; spec 001 actualizado |

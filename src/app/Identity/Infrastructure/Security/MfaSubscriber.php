@@ -33,7 +33,7 @@ final class MfaSubscriber implements EventSubscriberInterface
         'mfa_recovery_submit',
         'verification_verify',
     ];
-    private const EXEMPT_PREFIXES = ['/_', '/css/', '/js/', '/images/'];
+    private const EXEMPT_PREFIXES = ['/_', '/api/', '/css/', '/js/', '/images/'];
 
     public function __construct(
         private readonly TokenStorageInterface $tokenStorage,

@@ -27,6 +27,15 @@ final class DoctrineTicketAssignmentRepository implements TicketAssignmentReposi
             ->findBy(['ticketId' => (string) $ticketId], ['assignedAt' => 'DESC']);
     }
 
+    public function findActiveByTicket(TicketIdValueObject $ticketId): array
+    {
+        return $this->entityManager->getRepository(TicketAssignment::class)
+            ->findBy(
+                ['ticketId' => (string) $ticketId, 'releasedAt' => null],
+                ['assignedAt' => 'DESC'],
+            );
+    }
+
     public function findByEmployee(string $employeeId): array
     {
         return $this->entityManager->getRepository(TicketAssignment::class)

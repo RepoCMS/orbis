@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Inventory\Domain\Entities;
 
 use App\Inventory\Domain\Exceptions\InsufficientStockException;
+use App\Inventory\Domain\Exceptions\InvalidPurchaseOrderReceiptException;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\PurchaseOrderIdValueObject;
 use App\Inventory\Domain\ValueObjects\PurchaseOrderItemIdValueObject;
@@ -75,7 +76,7 @@ final class PurchaseOrderItem
     public function receive(int $quantity): void
     {
         if ($quantity <= 0) {
-            throw new \InvalidArgumentException('La cantidad a recibir debe ser mayor a cero.');
+            throw InvalidPurchaseOrderReceiptException::mustBePositive();
         }
 
         if ($quantity > $this->quantityPending()) {

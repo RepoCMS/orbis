@@ -60,8 +60,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 /**
  * Tests for CrossBcDomainEventHandler.
  *
- * Verifica que cada evento de dominio del sistema dispare la notificaci�n
- * correspondiente a trav�s de NotificationDispatcher.
+ * Verifica que cada evento de dominio del sistema dispare la notificación
+ * correspondiente a través de NotificationDispatcher.
  *
  * Fase 5: Event Subscriber Tests
  *   - T5.1 TicketEventSubscriber (6 events)
@@ -77,7 +77,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
 
     /**
      * Crea un NotificationDispatcher listo para testing.
-     * Configura mocks para que cada dispatch cree una notificaci�n y la env�e.
+     * Configura mocks para que cada dispatch cree una notificación y la envíe.
      */
     private function createDispatcher(
         MessageBusInterface $messageBus,
@@ -122,7 +122,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
      * Crea los handlers reales de contacto con repositorios mockeados.
      * Como todos los handlers son final, no se pueden mockear/stub.
      * En su lugar, se crean instancias reales con dependencias stub que
-     * devuelven listas vac�as � as� los tests de eventos no-client son
+     * devuelven listas vacías — así los tests de eventos no-client son
      * seguros (los handlers nunca se invocan para esos eventos).
      */
     private function createDeactivateHandler(): DeactivateContactHandler
@@ -244,7 +244,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
             ticketId: '01ARZ3NDEKTSV4RRFFQ69G5FA1',
             previousScheduledAt: new \DateTimeImmutable('2024-06-14 10:00:00'),
             newScheduledAt: new \DateTimeImmutable('2024-06-15 14:00:00'),
-            reason: 'Cliente solicit� cambio de horario',
+            reason: 'Cliente solicitó cambio de horario',
             requestedBy: '01ARZ3NDEKTSV4RRFFQ69G5FB1',
             rescheduledBy: '01ARZ3NDEKTSV4RRFFQ69G5FD1',
         );
@@ -261,7 +261,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
         $event = new TicketCancelled(
             ticketId: '01ARZ3NDEKTSV4RRFFQ69G5FA1',
             cancelledBy: '01ARZ3NDEKTSV4RRFFQ69G5FB1',
-            reason: 'Cliente cancel� el servicio',
+            reason: 'Cliente canceló el servicio',
         );
 
         $messageBus = $this->createMessageBusExpectingDispatches(3);
@@ -294,7 +294,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
             expenseId: '01ARZ3NDEKTSV4RRFFQ69G5FG1',
             itemId: '01ARZ3NDEKTSV4RRFFQ69G5FL1',
             reviewedBy: '01ARZ3NDEKTSV4RRFFQ69G5FD1',
-            rejectionReason: 'Falta evidencia fotogr�fica',
+            rejectionReason: 'Falta evidencia fotográfica',
         );
 
         $messageBus = $this->createMessageBusExpectingDispatches(3);
@@ -476,7 +476,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
             sourceResponsibleUserId: '01ARZ3NDEKTSV4RRFFQ69G5FC1',
         );
 
-        // 2 recipients � 3 channels = 6 dispatches
+        // 2 recipients × 3 channels = 6 dispatches
         $messageBus = $this->createMessageBusExpectingDispatches(6);
         $dispatcher = $this->createDispatcher($messageBus);
         $handler = $this->createHandler($dispatcher);

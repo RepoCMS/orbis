@@ -11,6 +11,7 @@ final readonly class UpdateEntryCommand
         public string $reference,
         public ?string $notes,
         public ?string $totalCost,
+        public ?string $originReference = null,
     ) {
     }
 }

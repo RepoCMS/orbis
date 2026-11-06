@@ -14,6 +14,7 @@ use App\Inventory\Domain\Entities\NonserializedStock;
 use App\Inventory\Domain\Entities\PurchaseOrder;
 use App\Inventory\Domain\Entities\PurchaseOrderItem;
 use App\Inventory\Domain\Entities\SerializedStock;
+use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Enums\EntryStatus;
 use App\Inventory\Domain\Enums\MovementType;
 use App\Inventory\Domain\Enums\PurchaseOrderStatus;
@@ -32,6 +33,7 @@ use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\PurchaseOrderIdValueObject;
 use App\Inventory\Domain\ValueObjects\PurchaseOrderItemIdValueObject;
 use App\Inventory\Domain\ValueObjects\StockSerialNumberValueObject;
+use App\Shared\Application\Service\TransactionManagerInterface;
 use App\Shared\Domain\Service\IdGeneratorInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -55,6 +57,20 @@ final class ConfirmEntryHandlerTest extends TestCase
             reference: self::REFERENCE,
             notes: 'Entrada de prueba',
             createdBy: new \App\Identity\Domain\ValueObjects\UserIdValueObject(self::CREATED_BY),
+            sourceType: EntrySourceType::FOUND,
+            originReference: 'Prueba',
+        );
+    }
+
+    private function makeDraftPurchaseOrderEntry(): Entry
+    {
+        return Entry::create(
+            id: new EntryIdValueObject(self::ENTRY_ID),
+            reference: self::REFERENCE,
+            notes: 'Entrada de prueba',
+            createdBy: new \App\Identity\Domain\ValueObjects\UserIdValueObject(self::CREATED_BY),
+            sourceType: EntrySourceType::PURCHASE_ORDER,
+            purchaseOrderId: new PurchaseOrderIdValueObject(self::PO_ID),
         );
     }
 
@@ -128,6 +144,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -194,6 +211,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -251,6 +269,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -269,7 +288,7 @@ final class ConfirmEntryHandlerTest extends TestCase
 
     public function testConfirmsWithPurchaseOrderPartialFulfillment(): void
     {
-        $entry = $this->makeDraftEntry();
+        $entry = $this->makeDraftPurchaseOrderEntry();
         $item = EntryItem::createNonserialized(
             id: new EntryItemIdValueObject(self::ENTRY_ITEM_ID),
             entryId: new EntryIdValueObject(self::ENTRY_ID),
@@ -322,7 +341,7 @@ final class ConfirmEntryHandlerTest extends TestCase
 
         $poRepo = $this->createMock(PurchaseOrderRepositoryInterface::class);
         $poRepo->method('findById')->willReturn($po);
-        $poRepo->expects($this->never())->method('save');
+        $poRepo->expects($this->once())->method('save')->with($po);
 
         $idGenerator = $this->createMock(IdGeneratorInterface::class);
         $idGenerator->method('generate')->willReturn(self::MOVEMENT_ID);
@@ -335,6 +354,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -342,12 +362,12 @@ final class ConfirmEntryHandlerTest extends TestCase
 
         self::assertSame(3, $poItem->quantityReceived());
         self::assertFalse($poItem->isFullyReceived(), 'Item with 3/10 should not be fully received');
-        self::assertSame(PurchaseOrderStatus::OPEN, $po->status(), 'PO should remain open when not all items fulfilled');
+        self::assertSame(PurchaseOrderStatus::PARTIAL, $po->status(), 'PO should be partial when some units were received');
     }
 
     public function testConfirmsWithPurchaseOrderFullFulfillment(): void
     {
-        $entry = $this->makeDraftEntry();
+        $entry = $this->makeDraftPurchaseOrderEntry();
         $item = EntryItem::createNonserialized(
             id: new EntryItemIdValueObject(self::ENTRY_ITEM_ID),
             entryId: new EntryIdValueObject(self::ENTRY_ID),
@@ -405,6 +425,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -437,6 +458,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -449,12 +471,13 @@ final class ConfirmEntryHandlerTest extends TestCase
     public function testThrowsWhenEntryAlreadyConfirmed(): void
     {
         $entry = $this->makeDraftEntry();
-        $entry->confirm();
+        $entry->confirm(1);
 
         $entryRepo = $this->createMock(EntryRepositoryInterface::class);
         $entryRepo->method('findById')->willReturn($entry);
 
         $entryItemRepo = $this->createMock(EntryItemRepositoryInterface::class);
+        $entryItemRepo->method('findByEntry')->willReturn([]);
         $serializedRepo = $this->createMock(SerializedStockRepositoryInterface::class);
         $nonserializedRepo = $this->createMock(NonserializedStockRepositoryInterface::class);
         $movementRepo = $this->createMock(MovementRepositoryInterface::class);
@@ -470,6 +493,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 
@@ -521,6 +545,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             movementRepository: $movementRepo,
             purchaseOrderItemRepository: $poItemRepo,
             purchaseOrderRepository: $poRepo,
+            transactionManager: $this->createMock(TransactionManagerInterface::class),
             idGenerator: $idGenerator,
         );
 

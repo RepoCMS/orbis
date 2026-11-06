@@ -13,9 +13,19 @@ use App\Inventory\Application\Command\ConfirmEntry\ConfirmEntryCommand;
 use App\Inventory\Application\Command\ConfirmEntry\ConfirmEntryHandler;
 use App\Inventory\Application\Command\CreateEntry\CreateEntryCommand;
 use App\Inventory\Application\Command\CreateEntry\CreateEntryHandler;
+use App\Inventory\Application\Exception\DuplicateEntrySerialException;
 use App\Inventory\Application\Exception\EntryNotFoundException;
+use App\Inventory\Application\Exception\EntryReferenceAlreadyExistsException;
+use App\Inventory\Application\Exception\LocationNotFoundException;
+use App\Inventory\Application\Exception\ProductNotFoundException;
+use App\Inventory\Application\Exception\PurchaseOrderItemNotFoundException;
+use App\Inventory\Application\Exception\PurchaseOrderNotFoundException;
+use App\Inventory\Application\Exception\PurchaseOrderNotReceivableException;
+use App\Inventory\Application\Exception\SerializedStockAlreadyExistsException;
 use App\Inventory\Application\Query\FindEntryById\FindEntryByIdHandler;
 use App\Inventory\Application\Query\ListEntries\ListEntriesHandler;
+use App\Inventory\Domain\Enums\EntrySourceType;
+use App\Inventory\Domain\Enums\EntryStatus;
 use App\Shared\Exceptions\DomainException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -33,27 +43,20 @@ final class ApiInventoryEntryController extends AbstractController
         Request $request,
         ListEntriesHandler $handler,
     ): JsonResponse {
-        $status    = $request->query->get('status');
-        $reference = $request->query->get('reference');
+        $status     = $this->queryString($request, 'status');
+        $sourceType = $this->queryString($request, 'sourceType')
+            ?? $this->queryString($request, 'source_type');
+        $reference  = $this->queryString($request, 'reference');
 
-        $entries = $handler();
-
-        if ($status !== null) {
-            $entries = array_values(array_filter(
-                $entries,
-                static fn ($e) => $e->status === $status,
-            ));
+        if ($status !== null && EntryStatus::tryFrom($status) === null) {
+            return $this->json(['error' => 'Estado de entrada inválido.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        if ($reference !== null) {
-            $q = mb_strtolower($reference);
-            $entries = array_values(array_filter(
-                $entries,
-                static fn ($e) => str_contains(mb_strtolower($e->reference), $q),
-            ));
+        if ($sourceType !== null && EntrySourceType::tryFrom($sourceType) === null) {
+            return $this->json(['error' => 'Origen de entrada inválido.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        return $this->json(['data' => $entries]);
+        return $this->json(['data' => $handler($status, $sourceType, $reference)]);
     }
 
     #[IsGranted('inventory.create')]
@@ -68,13 +71,21 @@ final class ApiInventoryEntryController extends AbstractController
         $createdBy = $user instanceof SymfonySecurityUser ? (string) $user->getDomainUser()->id() : '';
 
         try {
-            ($handler)(new CreateEntryCommand(
-                reference: trim((string) ($payload['reference'] ?? '')),
-                notes:     isset($payload['notes']) ? trim((string) $payload['notes']) : null,
-                createdBy: $createdBy,
+            $entryId = ($handler)(new CreateEntryCommand(
+                reference:       trim((string) ($payload['reference'] ?? '')),
+                sourceType:      trim((string) ($payload['sourceType'] ?? '')),
+                purchaseOrderId: $this->payloadString($payload, 'purchaseOrderId'),
+                originReference: $this->payloadString($payload, 'originReference'),
+                notes:           $this->payloadString($payload, 'notes'),
+                totalCost:       $this->payloadString($payload, 'totalCost'),
+                createdBy:       $createdBy,
             ));
 
-            return $this->json(['data' => ['status' => 'created']], Response::HTTP_CREATED);
+            return $this->json(['data' => ['id' => (string) $entryId]], Response::HTTP_CREATED);
+        } catch (EntryReferenceAlreadyExistsException | PurchaseOrderNotReceivableException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
+        } catch (PurchaseOrderNotFoundException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
         } catch (DomainException | \InvalidArgumentException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -109,20 +120,39 @@ final class ApiInventoryEntryController extends AbstractController
     ): JsonResponse {
         $payload = $request->toArray();
 
+        $serialNumbers = $payload['serialNumbers'] ?? null;
+
+        if (!is_array($serialNumbers)) {
+            $serialNumbers = null;
+        }
+
         try {
-            ($handler)(new AddEntryItemCommand(
+            $itemIds = ($handler)(new AddEntryItemCommand(
                 entryId:             $id,
                 productId:           trim((string) ($payload['productId'] ?? '')),
                 locationId:          trim((string) ($payload['locationId'] ?? '')),
-                serialNumber:        isset($payload['serialNumber']) ? trim((string) $payload['serialNumber']) : null,
+                serialNumber:        $this->payloadString($payload, 'serialNumber'),
+                serialNumbers:       $serialNumbers,
                 quantity:            (int) ($payload['quantity'] ?? 1),
-                purchaseOrderItemId: isset($payload['purchaseOrderItemId']) ? trim((string) $payload['purchaseOrderItemId']) : null,
+                purchaseOrderItemId: $this->payloadString($payload, 'purchaseOrderItemId'),
+                unitCost:            $this->payloadString($payload, 'unitCost'),
             ));
 
-            return $this->json(['data' => ['status' => 'item_added']]);
-        } catch (EntryNotFoundException) {
-            return $this->json(['error' => 'Entrada de inventario no encontrada.'], Response::HTTP_NOT_FOUND);
-        } catch (DomainException $e) {
+            return $this->json([
+                'data' => ['itemIds' => array_map(static fn ($itemId) => (string) $itemId, $itemIds)],
+            ], Response::HTTP_CREATED);
+        } catch (EntryNotFoundException
+            | ProductNotFoundException
+            | LocationNotFoundException
+            | PurchaseOrderItemNotFoundException $e
+        ) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
+        } catch (SerializedStockAlreadyExistsException
+            | DuplicateEntrySerialException
+            | PurchaseOrderNotReceivableException $e
+        ) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
+        } catch (DomainException | \InvalidArgumentException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }
@@ -137,8 +167,10 @@ final class ApiInventoryEntryController extends AbstractController
             ($handler)(new ConfirmEntryCommand($id));
 
             return $this->json(['data' => ['id' => $id, 'status' => 'confirmed']]);
-        } catch (EntryNotFoundException) {
-            return $this->json(['error' => 'Entrada de inventario no encontrada.'], Response::HTTP_NOT_FOUND);
+        } catch (EntryNotFoundException | PurchaseOrderNotReceivableException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
+        } catch (SerializedStockAlreadyExistsException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
         } catch (DomainException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -154,10 +186,31 @@ final class ApiInventoryEntryController extends AbstractController
             ($handler)(new CancelEntryCommand($id));
 
             return $this->json(['data' => ['id' => $id, 'status' => 'cancelled']]);
-        } catch (EntryNotFoundException) {
-            return $this->json(['error' => 'Entrada de inventario no encontrada.'], Response::HTTP_NOT_FOUND);
+        } catch (EntryNotFoundException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
         } catch (DomainException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
+    }
+
+    private function queryString(Request $request, string $key): ?string
+    {
+        $value = trim((string) $request->query->get($key, ''));
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function payloadString(array $payload, string $key): ?string
+    {
+        if (!isset($payload[$key])) {
+            return null;
+        }
+
+        $value = trim((string) $payload[$key]);
+
+        return $value === '' ? null : $value;
     }
 }

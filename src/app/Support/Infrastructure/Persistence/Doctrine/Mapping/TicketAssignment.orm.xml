@@ -14,10 +14,12 @@
         <field name="isInCharge"      type="boolean"   column="is_in_charge" />
         <field name="assignedAt"      type="datetime_immutable" column="assigned_at" />
         <field name="reassignedFrom"  type="string"    column="reassigned_from"   length="26" nullable="true" />
+        <field name="releasedAt"      type="datetime_immutable" column="released_at" nullable="true" />
 
         <indexes>
             <index name="idx_ticket_assignments_ticket_id"   columns="ticket_id" />
             <index name="idx_ticket_assignments_employee_id" columns="employee_id" />
+            <index name="idx_ticket_assignments_ticket_released" columns="ticket_id,released_at" />
         </indexes>
 
     </entity>

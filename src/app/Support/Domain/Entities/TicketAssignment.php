@@ -16,6 +16,7 @@ final class TicketAssignment
         private bool                          $isInCharge,
         private \DateTimeImmutable            $assignedAt,
         private ?string                       $reassignedFrom = null,
+        private ?\DateTimeImmutable           $releasedAt = null,
     ) {
     }
 
@@ -63,5 +64,24 @@ final class TicketAssignment
     public function reassignedFrom(): ?string
     {
         return $this->reassignedFrom;
+    }
+
+    public function releasedAt(): ?\DateTimeImmutable
+    {
+        return $this->releasedAt;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->releasedAt === null;
+    }
+
+    public function release(?\DateTimeImmutable $releasedAt = null): void
+    {
+        if (!$this->isActive()) {
+            throw new \LogicException('La asignación ya fue liberada.');
+        }
+
+        $this->releasedAt = $releasedAt ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     }
 }

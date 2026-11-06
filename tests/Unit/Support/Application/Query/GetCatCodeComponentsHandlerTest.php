@@ -57,4 +57,33 @@ final class GetCatCodeComponentsHandlerTest extends TestCase
 
         ($handler)(new GetCatCodeComponentsQuery(ticketId: self::TICKET_ID));
     }
+
+    public function testUsesClientTablesAndClientName(): void
+    {
+        $dbal = $this->createMock(Connection::class);
+        $dbal->expects(self::once())->method('fetchAssociative')
+            ->with(self::callback(static function (string $sql): bool {
+                return str_contains($sql, 'FROM tickets tk')
+                    && str_contains($sql, 'JOIN client_terminal_assignments ta')
+                    && str_contains($sql, 'JOIN client_sites s')
+                    && str_contains($sql, 'JOIN client_terminals t')
+                    && str_contains($sql, 'JOIN client_clients c')
+                    && str_contains($sql, 'ta.id COLLATE utf8mb4_unicode_ci = tk.terminal_assignment_id')
+                    && str_contains($sql, 's.city_id COLLATE utf8mb4_unicode_ci = ci.id')
+                    && str_contains($sql, 'SUBSTRING(c.name, 1, 3)')
+                    && !str_contains($sql, 'support_tickets')
+                    && !str_contains($sql, 'trade_name')
+                    && !str_contains($sql, 'FROM terminal_assignments ta');
+            }))
+            ->willReturn([
+                'client_code'   => 'TES',
+                'city_code'     => 'PTY',
+                'terminal_code' => 'TERM001',
+            ]);
+
+        $handler = new GetCatCodeComponentsHandler($dbal);
+        $result = ($handler)(new GetCatCodeComponentsQuery(ticketId: self::TICKET_ID));
+
+        self::assertSame('TES', $result['clientCode']);
+    }
 }

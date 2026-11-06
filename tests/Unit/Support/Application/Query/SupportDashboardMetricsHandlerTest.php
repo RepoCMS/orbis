@@ -134,6 +134,37 @@ final class SupportDashboardMetricsHandlerTest extends TestCase
         self::assertSame(20.0, $metrics->cancellationRate);
     }
 
+    public function testUsesCanonicalSupportTablesAndTechnicianProfile(): void
+    {
+        $queries = [];
+        $dbal = $this->createMock(Connection::class);
+        $dbal->method('fetchAllAssociative')->willReturnCallback(
+            static function (string $sql) use (&$queries): array {
+                $queries[] = $sql;
+
+                return [];
+            },
+        );
+        $dbal->method('fetchOne')->willReturnCallback(
+            static function (string $sql) use (&$queries): string {
+                $queries[] = $sql;
+
+                return '0';
+            },
+        );
+
+        $handler = new SupportDashboardMetricsHandler($dbal);
+        $handler();
+
+        $allQueries = implode("\n", $queries);
+
+        self::assertStringNotContainsString('support_tickets', $allQueries);
+        self::assertStringNotContainsString('support_ticket_assignments', $allQueries);
+        self::assertStringContainsString('FROM tickets', $allQueries);
+        self::assertStringContainsString('FROM ticket_assignments', $allQueries);
+        self::assertStringContainsString("profile IN ('technician')", $allQueries);
+    }
+
     public function testCalculatesAvgResolutionHours(): void
     {
         $dbal = $this->createMock(Connection::class);

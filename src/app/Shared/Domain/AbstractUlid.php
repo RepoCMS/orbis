@@ -38,5 +38,13 @@ abstract readonly class AbstractUlid
         return $other instanceof static && (string) $other === $this->id;
     }
 
+    public function timestamp(): \DateTimeImmutable
+    {
+        $milliseconds = (int) hexdec(substr($this->id, 0, 10));
+
+        return (new \DateTimeImmutable('@' . intdiv($milliseconds, 1000)))
+            ->setTimezone(new \DateTimeZone('UTC'));
+    }
+
     abstract protected static function invalidIdException(): DomainException;
 }

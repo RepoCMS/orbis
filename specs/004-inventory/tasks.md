@@ -2,8 +2,8 @@
 
 **Spec**: `specs/004-inventory/spec.md`
 **Código**: `src/app/Inventory/`
-**Tests**: 39 test files (Unit) — ~400 tests
-**Estimado**: ~65% implementado
+**Tests**: 98 archivos (96 Unit + 2 Integration) — 449 unit tests
+**Estimado**: ~95% implementado (persistencia completa; quedan G-01/G-03/G-06)
 
 ---
 
@@ -52,7 +52,7 @@
 - [ ] **PhysicalCount**: Start, Submit, Approve, Reject (4)
 - [ ] **Location**: Create, CreateSubLocation, Update, UpdateSubLocation, Delete, DeleteSubLocation (6)
 - [ ] **Product**: Add, Update, Delete (3)
-- [ ] **Stock**: RegisterDirectStock, WriteOffNonserialized, RegisterConsumable, RemoveConsumable, RegisterEmergencyPartUsage (5)
+- [ ] **Stock**: WriteOffNonserialized, RegisterConsumable, RemoveConsumable, RegisterEmergencyPartUsage (4; `RegisterDirectStock` eliminado por spec 021)
 - [ ] **Other**: RecordTransformation, CreateCustodyAssignment, ReturnFromCustody, AttachEvidence, RemoveEvidence, DefineStockMinimum, DeleteStockMinimum (7)
 
 ### 2.2 Query Handlers (29 total)
@@ -69,7 +69,7 @@
 - [x] Todas las implementaciones de repositorios
 
 ### 3.2 ORM Mappings
-- [x] Todos los .orm.xml para entidades del dominio
+- [x] Todos los .orm.xml para entidades del dominio (incluye las 6 entidades de G-07)
 
 ### 3.3 Custom DBAL Types
 - [x] Todos los tipos ULID + Enum implementados
@@ -82,13 +82,13 @@
 - [ ] Api controllers para todos los recursos
 
 ### 4.2 Web Controllers
-- [ ] Web controllers + Twig templates
+- [x] ~~Web controllers + Twig templates~~ → fuera de alcance: frontend separado (ADR-012/spec 020); el backend expone solo API
 
 ---
 
 ## TASK-05: Tests
 
-### 5.1 Unit Tests (39 test files, ~400 tests)
+### 5.1 Unit Tests (96 test files, 449 tests)
 
 **Command Handler Tests (17 files):**
 - [x] `AddEntryItemHandlerTest`
@@ -135,8 +135,9 @@
 **Domain Tests (6 files):**
 - [x] `EntryTest`, `LocationTest`, `NonserializedStockTest`, `ProductTest`, `RepairTest`, `SerializedStockTest`, `StockMinimumTest`
 
-**Integration Tests (1 file):**
+**Integration Tests (2 files):**
 - [x] `TransferLifecycleTest`
+- [x] `InventoryPersistenceTest` — persistencia/recarga de Consumable, PhysicalCount(+items), RepairEvidence, SubLocation y TechnicianLoan
 
 ---
 
@@ -145,8 +146,9 @@
 | # | Gap | Estado |
 |---|-----|--------|
 | G‑01 | Scoping: ViewScopeResolvers implementados, falta en algunos endpoints | ❌ Pendiente |
-| G‑02 | Préstamos (TechnicianLoan): UI parcial, faltan flujos completos | ❌ Pendiente |
-| G‑03 | Conteos físicos (PhysicalCount): CRUD básico, falta conciliación automática | ❌ Pendiente |
+| G‑02 | Préstamos (TechnicianLoan): persistencia, API, web y handlers completos | ✅ Cerrado |
+| G‑03 | Conteos físicos (PhysicalCount): persistencia OK, falta aplicar cantidad al stock | ⏳ En progreso |
 | G‑04 | Custodia: Implementación inicial vía controller, sin aggregate root formal | ❌ Pendiente |
 | G‑05 | Dashboard KPIs: Solo InventoryDashboardMetrics. Faltan stock por ubicación, valor estimado | ❌ Pendiente |
-| G‑06 | Tests: 39 archivos para ~438 PHP. ~49/57 command handlers y ~16/29 query handlers sin test | ⏳ En progreso (de 17 a 39 archivos en última ronda) |
+| G‑06 | Tests: 98 archivos (96 Unit + 2 Integration); 449 unit tests. Cobertura de integración mínima | ⏳ En progreso |
+| G‑07 | Persistencia: 6 entidades sin ORM/tabla | ✅ Cerrado |

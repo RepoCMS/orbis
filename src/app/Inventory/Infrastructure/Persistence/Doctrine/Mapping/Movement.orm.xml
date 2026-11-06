@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <doctrine-mapping
     xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -20,9 +20,11 @@
         <field name="sourceLocationId"      type="location_id"         column="source_location_id"      length="26"  nullable="true" />
         <field name="destinationLocationId" type="location_id"         column="destination_location_id" length="26"  nullable="true" />
         <field name="serializedStockId"     type="serialized_stock_id" column="serialized_stock_id"     length="26"  nullable="true" />
+        <field name="sourceEntryItemId"     type="entry_item_id"       column="source_entry_item_id"     length="26"  nullable="true" />
         <field name="quantity"              type="integer"             column="quantity" />
         <field name="status"                type="inventory_movement_status" column="status" length="20" />
         <field name="notes"                 type="text"                column="notes"                   nullable="true" />
+        <field name="createdByUserId"       type="string"              column="created_by_user_id"       length="26"  nullable="true" />
         <field name="createdAt"             type="datetime_immutable"  column="created_at" />
         <field name="completedAt"           type="datetime_immutable"  column="completed_at"            nullable="true" />
 
@@ -31,6 +33,7 @@
             <index name="idx_stock_movements_status"                 columns="status" />
             <index name="idx_stock_movements_source_location_id"     columns="source_location_id" />
             <index name="idx_stock_movements_destination_location_id" columns="destination_location_id" />
+            <index name="idx_stock_movements_source_entry_item_id"     columns="source_entry_item_id" />
         </indexes>
 
     </entity>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\TechnicianLoan" table="inventory_technician_loans">
+
+        <id name="id" type="technician_loan_id" column="id" length="26" />
+
+        <field name="serializedStockId" type="string"                            column="serialized_stock_id" length="26" />
+        <field name="fromTechnicianId"  type="string"                            column="from_technician_id"  length="26" />
+        <field name="toTechnicianId"    type="string"                            column="to_technician_id"    length="26" />
+        <field name="ticketId"          type="string"                            column="ticket_id"           length="26" nullable="true" />
+        <field name="status"            type="inventory_technician_loan_status"  column="status"              length="20" />
+        <field name="notes"             type="text"                              column="notes"               nullable="true" />
+        <field name="createdAt"         type="datetime_immutable"                column="created_at" />
+        <field name="updatedAt"         type="datetime_immutable"                column="updated_at"          nullable="true" />
+        <field name="deletedAt"         type="datetime_immutable"                column="deleted_at"          nullable="true" />
+        <field name="approvedBy"        type="string"                            column="approved_by"         length="26" nullable="true" />
+        <field name="approvedAt"        type="datetime_immutable"                column="approved_at"         nullable="true" />
+        <field name="rejectedBy"        type="string"                            column="rejected_by"         length="26" nullable="true" />
+        <field name="rejectedAt"        type="datetime_immutable"                column="rejected_at"         nullable="true" />
+        <field name="rejectionReason"   type="text"                              column="rejection_reason"    nullable="true" />
+        <field name="cancelledBy"       type="string"                            column="cancelled_by"        length="26" nullable="true" />
+
+        <indexes>
+            <index name="idx_inventory_technician_loans_stock_id" columns="serialized_stock_id" />
+            <index name="idx_inventory_technician_loans_from"     columns="from_technician_id" />
+            <index name="idx_inventory_technician_loans_to"       columns="to_technician_id" />
+            <index name="idx_inventory_technician_loans_status"   columns="status" />
+            <index name="idx_inventory_technician_loans_deleted"  columns="deleted_at" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

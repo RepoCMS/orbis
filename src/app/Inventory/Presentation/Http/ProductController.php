@@ -4,18 +4,14 @@ declare(strict_types=1);
 
 namespace App\Inventory\Presentation\Http;
 
-use App\Identity\Infrastructure\Security\SymfonySecurityUser;
 use App\Inventory\Application\Command\AddProduct\AddProductCommand;
 use App\Inventory\Application\Command\AddProduct\AddProductHandler;
 use App\Inventory\Application\Command\DeleteProduct\DeleteProductCommand;
 use App\Inventory\Application\Command\DeleteProduct\DeleteProductHandler;
-use App\Inventory\Application\Command\RegisterDirectStock\RegisterDirectStockCommand;
-use App\Inventory\Application\Command\RegisterDirectStock\RegisterDirectStockHandler;
 use App\Inventory\Application\Command\UpdateProduct\UpdateProductCommand;
 use App\Inventory\Application\Command\UpdateProduct\UpdateProductHandler;
 use App\Inventory\Application\Command\WriteOffNonserializedStock\WriteOffNonserializedStockCommand;
 use App\Inventory\Application\Command\WriteOffNonserializedStock\WriteOffNonserializedStockHandler;
-use App\Inventory\Application\Exception\LocationNotFoundException;
 use App\Inventory\Application\Exception\ProductCodeAlreadyExistsException;
 use App\Inventory\Application\Exception\ProductHasStockException;
 use App\Inventory\Application\Exception\ProductNotFoundException;
@@ -96,43 +92,6 @@ final class ProductController extends AbstractController
             'nonserializedStock'  => $stock['nonserialized'],
             'locations'           => $listLocations(),
         ]);
-    }
-
-    #[IsGranted('inventory.create')]
-    #[Route('/{id}/stock', name: 'inventory_product_register_stock', methods: ['POST'])]
-    public function registerStock(
-        string $id,
-        Request $request,
-        RegisterDirectStockHandler $handler,
-    ): Response {
-        $locationId   = trim((string) $request->request->get('location_id', ''));
-        $serialNumber = trim((string) $request->request->get('serial_number', '')) ?: null;
-        $quantity     = max(1, (int) $request->request->get('quantity', 1));
-
-        /** @var SymfonySecurityUser $user */
-        $user = $this->getUser();
-
-        try {
-            ($handler)(new RegisterDirectStockCommand(
-                productId:      $id,
-                locationId:     $locationId,
-                serialNumber:   $serialNumber,
-                quantity:       $quantity,
-                registeredById: (string) $user->getDomainUser()->id(),
-            ));
-
-            $label = $serialNumber !== null
-                ? sprintf('Stock serializado "%s" registrado.', $serialNumber)
-                : sprintf('%d unidades cargadas al stock.', $quantity);
-
-            $this->addFlash('success', $label);
-        } catch (ProductNotFoundException | LocationNotFoundException $e) {
-            $this->addFlash('error', $e->getMessage());
-        } catch (\Throwable $e) {
-            $this->addFlash('error', 'Error al registrar el stock: ' . $e->getMessage());
-        }
-
-        return $this->redirectToRoute('inventory_product_show', ['id' => $id]);
     }
 
     #[IsGranted('inventory.update')]
@@ -221,6 +180,26 @@ final class ProductController extends AbstractController
         }
 
         return $this->redirectToRoute('inventory_product_list');
+    }
+
+    #[IsGranted('inventory.create')]
+    #[Route('/{id}/stock', name: 'inventory_product_register_stock', methods: ['POST'])]
+    public function registerStock(string $id, Request $request): Response
+    {
+        $params = [
+            'sourceType' => 'found',
+            'productId'  => $id,
+        ];
+
+        $locationId = trim((string) $request->request->get('location_id', ''));
+
+        if ($locationId !== '') {
+            $params['locationId'] = $locationId;
+        }
+
+        $this->addFlash('info', 'El registro de stock ahora se realiza mediante una entrada.');
+
+        return $this->redirectToRoute('inventory_entry_new', $params);
     }
 
     #[IsGranted('inventory.update')]

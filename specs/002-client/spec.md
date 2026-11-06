@@ -4,9 +4,9 @@
 
 **Created**: 2026-06-17
 
-**Última actualización**: 2026-08-12 (T35 — G-10/G-11 resueltos, verificado en disco + CodeGraph + `php bin/wiring-check.php`)
+**Última actualización**: 2026-10-27 (auditoría de specs base: conteos, wiring y campos target)
 
-**Status**: In Development (~95% implementado)
+**Status**: implemented (base CRUD; SLA/cobertura/criticidad/logística/custodia son target)
 
 ---
 
@@ -39,10 +39,24 @@ Responsabilidades:
 | CL‑04 | **Ciclo de vida cliente** | ACTIVE → INACTIVE. Desactivar un cliente inactiva sus terminales y cascada a contactos (vía handlers). |
 | CL‑05 | **Vinculación contacto-usuario** | Un contacto puede vincularse a un User de Identity BC (`LinkUserToContact` / `UnlinkUserFromContact`). La desvinculación desactiva el User. |
 | CL‑06 | **Asignación de terminal** | Un terminal puede asignarse a un sitio de un cliente. La asignación puede ser OPERATIVE o INOPERATIVE. |
-| CL‑07 | **Warranty** | Garantía de fabricante (manufacturer) o extendida (extended). `CheckExpiringWarrantiesCommand` verifica vencimiento a 30 días. |
+| CL‑07 | **Warranty** | Garantía de fabricante (manufacturer) o extendida (extended). `CheckExpiringWarrantiesCommand` verifica vencimiento a 30/15/5 días (configurable). El comando actual solo mira 30; el resto es target. |
 | CL‑08 | **Importación masiva** | Clientes y terminales se importan vía CSV (sync <100 filas; mensajes async registrados para volúmenes grandes). Por cada fila importada se publica un Domain Event (ClientCreated). |
 | CL‑09 | **Contrato con SLA** | Los contratos definen alcance del servicio y SLAs (evaluados por Support BC). |
 | CL‑10 | **Cascada desactivación** | Desactivar un cliente → contactos INACTIVE → users de Identity desactivados (⚠️ parcial — ver G‑04). |
+| CL‑11 | **SLA por contrato** | El contrato define una o más `SlaPolicy` por cliente, zona y criticidad. Support copia la política aplicable al crear el ticket; Client no calcula deadlines. |
+| CL‑12 | **Criticidad del ATM** | `TerminalAssignment` lleva `criticality` (`vip`, `critical`, `standard`, `low`). Si no se define, hereda la del contrato/cliente. |
+| CL‑13 | **Cobertura de contrato** | `ContractServiceCoverage` define servicios cubiertos, eventos excluidos, umbral de espera facturable, cobertura de repuestos y fuera de horario. Support la usa para clasificar facturación. |
+| CL‑14 | **Inicio de garantía** | La garantía inicia en la fecha de activación; si no existe, en la instalación. El fin sale del contrato/orden de compra. Se notifica a 30/15/5 días del vencimiento. |
+| CL‑15 | **Identidad lógica del ATM** | `TerminalAssignment` es la identidad lógica (dirección, IP, aplicación, fechas de instalación/activación, criticidad). `Site` es la ubicación física. `Site.terminalId` queda legacy: no debe usarse y se elimina en la migración de identidad lógica. |
+| CL‑16 | **Contrato de datos con Support** | Client es dueño de SLA y cobertura; Support los consume por ID/snapshot. No se importan entidades ni enums de Support en Client: los códigos de servicio y motivo de cobro viajan como `string[]`. |
+| CL‑17 | **Imágenes de catálogo** | `TerminalModel` y `ModelPart` pueden tener imagen/thumbnail con fuente y licencia. Se almacenan localmente u object storage; no hotlink a e-partner. |
+| CL‑18 | **Tipo de sitio y custodia son ortogonales** | `SiteType` describe dónde está el ATM (`agency`, `island`, `shopping_center`, `virtual_center`, `laboratory`, `warehouse`, `corporate`, `other`). `CustodyType` describe quién lo resguarda (`bank_operator`, `tdv`, `client_staff`, `acs`, `unknown`). No se mezclan en un solo campo. |
+| CL‑19 | **Perfil logístico del sitio** | `Site` lleva `SiteLogisticsProfile` (transporte, escolta, ventana de acceso, lead time, seguridad, notas). Es la base para planificar viajes a islas, centros comerciales y agencias; no reemplaza la dirección. |
+| CL‑20 | **Custodia por terminal o grupo** | Cada `TerminalAssignment` tiene custodia individual (`custodyType`) o pertenece a un `TerminalCustodyGroup` (`custodyGroupId`). No se hereda del sitio. Un assignment no puede tener ambas a la vez; si no tiene ninguna, queda `unknown`. |
+| CL‑21 | **Custodia ≠ asignación de servicio** | La custodia dice quién resguarda el ATM (TDV, banco, cliente, ACS). La asignación de servicio dice qué técnico/equipo atiende el ATM en su zona/ciudad. Son grupos distintos y no se mezclan. |
+| CL‑22 | **Grupos operativos pueden cruzar clientes** | `TerminalCustodyGroup` y `TerminalServiceGroup` no pertenecen a un cliente: agrupan `TerminalAssignment` de uno o varios clientes según el escenario (TDV, zona, ciudad, técnico). Un assignment puede tener un grupo de custodia y uno de servicio activos; no dos del mismo tipo. |
+| CL‑23 | **Servicio: técnico XOR equipo** | Un `TerminalServiceGroup` activo se asigna a **un técnico** (`assignedTechnicianUserId`) **o a un equipo** (`assignedTeamId`), nunca a ambos. El equipo es una entidad `ServiceTeam` de Organization BC (nombre, miembros, supervisor **opcional**); no es un grupo de custodia. |
+| CL‑24 | **Supervisión opcional por portafolio** | Un `ServiceTeam` puede tener 0 o 1 supervisor directo. Si no lo tiene, la supervisión se resuelve por `SupervisorPortfolio` en Organization BC: responsabilidad `primary`/`secondary`/`backup` por cliente (y ciudad opcional). El portafolio no restringe la validación global del parque que otorga el rol de supervisor. |
 
 ---
 
@@ -101,6 +115,8 @@ Responsabilidades:
 
 ### 3.4 TerminalAssignment — `client_terminal_assignments`
 
+**Implementado (verificado 2026-10-27):**
+
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
 | `id` | `TerminalAssignmentIdValueObject` (ULID) | Identificador único |
@@ -111,18 +127,59 @@ Responsabilidades:
 | `status` | `TerminalAssignmentStatus` | OPERATIVE / INOPERATIVE |
 | `deletedAt` | `?DateTimeImmutable` | Soft delete |
 
+**Target (no existe aún en la entidad ni en el ORM):** `address`, `ipAddress`, `application`, `installedAt`, `activatedAt`, `deactivatedAt`, `criticality`, `custodyGroupId`, `serviceGroupId`, `custodyType`, `custodianName`. Ver G‑15 y G‑18.
+
+> `TerminalAssignment` es la **identidad lógica** del ATM. El ticket referencia esta entidad, no un terminal físico suelto. La custodia y criticidad son target: hoy no pueden usarse para clasificar tickets.
+
 ### 3.5 Site — `client_sites`
+
+**Implementado (verificado 2026-10-27):**
 
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
 | `id` | `SiteIdValueObject` (ULID) | Identificador único |
 | `clientId` | `ClientIdValueObject` | Cliente |
 | `cityId` | `string` | Ciudad (Location BC) |
-| `terminalId` | `?TerminalIdValueObject` | Terminal asociado |
+| `terminalId` | `TerminalIdValueObject` | **Legacy**: duplica la relación terminal-sitio; se elimina con G‑16 |
 | `name` | `string` | Nombre del sitio |
 | `status` | `SiteStatus` | ACTIVE / INACTIVE |
-| `serviceZoneId` | `?string` | Zona de servicio (Organization BC) |
+| `serviceZoneId` | `?ServiceZoneIdValueObject` | Zona de servicio (Organization BC) |
 | `deletedAt` | `?DateTimeImmutable` | Soft delete |
+
+**Target (no existe aún):** `siteType`, `address`, `latitude`, `longitude` y el perfil logístico (`SiteLogisticsProfile`). Ver G‑15/G‑16.
+
+### 3.5.1 TerminalCustodyGroup — `client_terminal_custody_groups`
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `id` | `TerminalCustodyGroupIdValueObject` (ULID) | Identificador único |
+| `name` | `string` | Ej. “TDV Islas”, “Operadores Banco X” |
+| `custodyType` | `CustodyType` | bank_operator / tdv / client_staff / acs / unknown |
+| `custodianName` | `?string` | Empresa/operador/contacto custodio |
+| `contactName` | `?string` | Contacto operativo |
+| `contactPhone` | `?string` | Teléfono operativo |
+| `status` | `CustodyGroupStatus` | ACTIVE / INACTIVE |
+| `notes` | `?string` | Condiciones/horarios |
+| `deletedAt` | `?DateTimeImmutable` | Soft delete |
+
+**Reglas:** un grupo puede agrupar terminales de distintos sitios y de distintos clientes; la pertenencia se guarda en `TerminalAssignment.custodyGroupId`. No se permite un assignment en dos grupos de custodia a la vez. Cambiar de grupo es explícito y auditado.
+
+### 3.5.2 TerminalServiceGroup — `client_terminal_service_groups`
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `id` | `TerminalServiceGroupIdValueObject` (ULID) | Identificador único |
+| `name` | `string` | Ej. “Ruta Norte”, “Técnico Juan - Quito” |
+| `serviceZoneId` | `?string` | Zona de servicio (Organization BC) |
+| `cityId` | `?string` | Ciudad (Location BC) |
+| `assignedTechnicianUserId` | `?string` | Técnico responsable (Identity BC); null si es equipo |
+| `assignedTeamId` | `?string` | Equipo `ServiceTeam` (Organization BC); null si es técnico |
+| `supervisorUserId` | `?string` | Supervisor |
+| `status` | `ServiceGroupStatus` | ACTIVE / INACTIVE |
+| `notes` | `?string` | Condiciones/horarios |
+| `deletedAt` | `?DateTimeImmutable` | Soft delete |
+
+**Reglas:** agrupa ATMs lógicos de uno o varios clientes para asignarlos a un técnico **o** a un equipo por zona o ciudad (XOR). No cambia la custodia ni la propiedad del cliente; solo la responsabilidad de atención. Un assignment puede tener un solo grupo de servicio activo. El grupo alimenta el scoping de tickets y rutas, no la facturación. El equipo se modela como `ServiceTeam` en Organization BC; su supervisor es opcional. Si el equipo no tiene supervisor, se usa `SupervisorPortfolio` (cliente/ciudad, primary/secondary/backup) para escalamiento y seguimiento; el rol de supervisor mantiene validación global.
 
 ### 3.6 Contract — `client_contracts`
 
@@ -143,18 +200,29 @@ Responsabilidades:
 | `id` | `TerminalModelIdValueObject` (ULID) | Identificador único |
 | `name` | `TerminalModelNameValueObject` | Nombre del modelo |
 | `description` | `?string` | Descripción |
+| `imagePath` | `?string` | Imagen del modelo (target) |
+| `thumbnailPath` | `?string` | Thumbnail (target) |
+| `imageSource` | `?string` | `e_partner`, `manual`, `own_photo` (target) |
+| `imageLicense` | `?string` | Licencia/autorización (target) |
+| `imageAttribution` | `?string` | Crédito/atribución (target) |
 | `createdAt` | `DateTimeImmutable` | Fecha creación |
 
 ### 3.8 TerminalWarranty — `client_terminal_warranties`
+
+**Implementado (verificado 2026-10-27):**
 
 | Campo | Tipo | Descripción |
 |-------|------|-------------|
 | `id` | `TerminalWarrantyIdValueObject` (ULID) | Identificador único |
 | `terminalId` | `TerminalIdValueObject` | Terminal |
 | `type` | `WarrantyType` | manufacturer / extended |
-| `startDate` | `DateTimeImmutable` | Inicio |
+| `startDate` | `DateTimeImmutable` | Inicio efectivo |
 | `endDate` | `DateTimeImmutable` | Fin |
 | `terms` | `?string` | Términos |
+| `createdAt` | `DateTimeImmutable` | Alta |
+| `updatedAt` | `?DateTimeImmutable` | Última modificación |
+
+**Target (no existe aún):** `startBasis`, `purchaseOrderId`, `notifyDaysBefore`. `isAboutToExpire()` solo evalúa 30 días. Ver G‑17.
 
 ### 3.9 ModelPart — `client_model_parts`
 
@@ -166,7 +234,64 @@ Responsabilidades:
 | `partNumber` | `string` | Número de parte |
 | `level` | `?string` | Nivel en el árbol de partes |
 | `parentId` | `?ModelPartIdValueObject` | Parte padre (árbol jerárquico) |
+| `imagePath` | `?string` | Imagen de la parte (target) |
+| `thumbnailPath` | `?string` | Thumbnail (target) |
+| `imageSource` | `?string` | `e_partner`, `manual`, `own_photo` (target) |
+| `imageLicense` | `?string` | Licencia/autorización (target) |
+| `imageAttribution` | `?string` | Crédito/atribución (target) |
 | `createdAt` | `DateTimeImmutable` | Fecha creación |
+
+> `partNumber` es el número de referencia del catálogo del modelo. El historial canónico de cambios de número de parte y su relación con stock/reparaciones vive en [`specs/015-parts-lifecycle/spec.md`](../015-parts-lifecycle/spec.md); si se vincula a Inventory, guardar `productId`/`revisionId` por ID.
+
+### 3.10 SlaPolicy — `client_sla_policies`
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `id` | ULID | Identificador único |
+| `contractId` | `ContractIdValueObject` | Contrato que la define |
+| `clientId` | `ClientIdValueObject` | Cliente |
+| `name` | `string` | Nombre de la política |
+| `criticality` | `Criticality` | Criticidad a la que aplica |
+| `serviceZoneId` | ?string | Zona de servicio (null = todas) |
+| `responseMinutes` | int | Objetivo de respuesta |
+| `resolutionMinutes` | int | Objetivo de resolución |
+| `calendar` | `SlaCalendar` | `24x7` / `business_hours` |
+| `pauseOnCustomerWait` | bool | Si la espera del cliente pausa el reloj |
+| `serviceTypeCodes` | `string[]` | Códigos de servicio cubiertos (catálogo Support); sin importar el enum |
+| `activeFrom` | `DateTimeImmutable` | Vigencia desde |
+| `activeTo` | `?DateTimeImmutable` | Vigencia hasta |
+| `status` | `SlaPolicyStatus` | active / inactive |
+
+### 3.11 ContractServiceCoverage — `client_contract_service_coverages`
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `id` | ULID | Identificador único |
+| `contractId` | `ContractIdValueObject` | Contrato |
+| `coveredServiceTypeCodes` | `string[]` | Códigos de servicio incluidos (catálogo Support); sin importar el enum |
+| `excludedBillingReasonCodes` | `string[]` | Códigos de motivo de cobro excluidos (catálogo Support); sin importar el enum |
+| `waitingTimeThresholdMinutes` | ?int | Umbral de espera que vuelve facturable |
+| `partsCovered` | bool | Si los repuestos están cubiertos |
+| `afterHoursCovered` | bool | Si fuera de horario está cubierto |
+| `billingRules` | ?string | Reglas específicas de cobro |
+| `activeFrom` | `DateTimeImmutable` | Vigencia desde |
+| `activeTo` | `?DateTimeImmutable` | Vigencia hasta |
+| `status` | `CoverageStatus` | active / inactive |
+
+> Estas entidades son **target separado**: no se implementan en esta fase. El código actual de `Contract` no las tiene. Client almacena códigos `string`, no enums de Support, para evitar acoplamiento cross-BC.
+
+### 3.12 Contrato de datos SLA/cobertura con Support (target)
+
+| Snapshot | Entrada | Salida | Dueño |
+|---|---|---|---|
+| `SlaPolicySnapshot` | `contractId`, `serviceZoneId`, `criticality`, `serviceTypeCode` | `policyId`, `responseMinutes`, `resolutionMinutes`, `calendar`, `pauseOnCustomerWait`, `activeFrom`, `activeTo` | Client |
+| `ContractServiceCoverageSnapshot` | `contractId`, `serviceTypeCode`, `billingReasonCode` | `coverageId`, `covered`, `waitingTimeThresholdMinutes`, `partsCovered`, `afterHoursCovered` | Client |
+
+**Reglas del contrato:**
+- Support consulta por ID o recibe el snapshot; no instancia entidades de Client.
+- Support copia los valores al ticket al crearlo; el ticket no depende del contrato vivo.
+- Los códigos son strings; Support los interpreta con sus propios enums.
+- Si no hay política/cobertura aplicable, Support usa el default documentado en 003; no se inventa un SLA.
 
 ---
 
@@ -218,7 +343,7 @@ Responsabilidades:
 
 ## 5. Queries
 
-**Total real: 16** (14 con caller en producción + 1 solo en tests ⚠️ + dashboard).
+**Total real: 16** (todos con caller en producción; Q‑16 es el dashboard).
 
 | ID | Query | Handler | Response | Caller (ver §8) |
 |----|-------|---------|----------|-----------------|
@@ -259,7 +384,7 @@ Responsabilidades:
 
 ## 6. Domain Events
 
-**Total definidos: 29.** Todos consumidos por `Notification/Infrastructure/Messenger/Handler/CrossBcDomainEventHandler.php` (vía `DomainEventMessage` async). **Solo 16 se publican realmente desde handlers** (ver columna "Publisher").
+**Total definidos: 29.** Todos consumidos por `Notification/Infrastructure/Messenger/Handler/CrossBcDomainEventHandler.php` (vía `DomainEventMessage` async). **Solo 19 se publican realmente desde handlers** (ver columna "Publisher").
 
 | Evento | Publisher real (handler) | Consumidores |
 |--------|--------------------------|--------------|
@@ -315,7 +440,7 @@ Responsabilidades:
 
 ## 8. Wiring (verificado 2026-08-12)
 
-> Verificación: `php bin/wiring-check.php` → **346 targets, 0 huérfanos** (exit 0) tras fix T32 (stem-based matching). G‑11 resuelto: `ListContactsByClientQuery` reparada y detectada correctamente. Excepciones restantes: G‑08/G‑09 (dead events `WarrantyExpired`, `ClientSaleOrderCreated`, `ClientSaleOrderCompleted`, `SlaPolicyCreated`).
+> Verificación 2026-10-27: `php bin/wiring-check.php` → **349 targets, 0 huérfanos**. G‑11 sigue abierto: `ListContactsByClientQuery` tiene handler y test, pero ningún caller de producción. Excepciones restantes: G‑08/G‑09 (dead events `WarrantyExpired`, `ClientSaleOrderCreated`, `ClientSaleOrderCompleted`, `SlaPolicyCreated`).
 
 ### 8.1 Commands → Callers
 
@@ -384,7 +509,7 @@ Responsabilidades:
 
 | Evento/Subscriber | Caller real |
 |-------------------|-------------|
-| 29 Domain Events | Publisher: handlers de §6 (16 reales). Consumidor: `Notification/.../CrossBcDomainEventHandler.php` (routing async_events en `messenger.yaml`) |
+| 29 Domain Events | Publisher: handlers de §6 (19 reales). Consumidor: `Notification/.../CrossBcDomainEventHandler.php` (routing async_events en `messenger.yaml`) |
 | `ContactStatusCascadeHandler` | `#[AsMessageHandler]` (Messenger) — escucha `ContactDeactivated`/`ContactReactivated` (publicados por C‑08/C‑09, T31) |
 
 ### 8.4 Reportes → Callers
@@ -509,7 +634,7 @@ Responsabilidades:
 
 | Comando | Clase | Propósito |
 |---------|-------|-----------|
-| `client:check-expiring-warranties` | `CheckExpiringWarrantiesCommand` | Verifica warranties próximas a vencer (30 días) e imprime alertas. ⚠️ No publica `WarrantyExpired` (G‑08) |
+| `client:check-expiring-warranties` | `CheckExpiringWarrantiesCommand` | Verifica warranties próximas a vencer (actual 30 días; target 30/15/5 configurable) e imprime alertas. ⚠️ No publica `WarrantyExpired` (G‑08) |
 | `client:import:clients` | `ClientImportClientsCliCommand` | Importa clientes desde CSV |
 | `client:import:terminals` | `ClientImportTerminalsCliCommand` | Importa terminales desde CSV |
 | `client:import:terminal-models` | `ClientImportTerminalModelsCliCommand` | Importa modelos de terminal desde CSV (P2) |
@@ -517,7 +642,7 @@ Responsabilidades:
 
 ---
 
-## 11. Known Gaps / Próximos Pasos (estado REAL 2026-08-07)
+## 11. Known Gaps / Próximos Pasos (estado real 2026-10-22)
 
 ### Resueltos desde la última versión del spec
 
@@ -527,6 +652,7 @@ Responsabilidades:
 | G‑02 | Dashboard KPIs incompletos | ✅ **Resuelto** — 11 KPIs implementados en `GetClientDashboardSummaryHandler` (DBAL) |
 | G‑03 | Importers sin UI ni template | ✅ **Resuelto** — endpoints `/import/{clients\|terminals}/template` + UI web `/client/import` |
 | G‑05 | Terminal.orm.xml usaba `type="string"` + `enumType` | ✅ **Resuelto** — 28 custom DBAL types (`terminal_vendor`, `terminal_functionality`, `terminal_type`, `terminal_status`, `atm_model_code`, `model_part_id`, etc.) |
+| G‑10 | Bug SQL en KPIs de contactos | ✅ **Resuelto** — `GetClientDashboardSummaryHandler` consulta `client_contacts` |
 
 ### Gaps vigentes
 
@@ -535,35 +661,41 @@ Responsabilidades:
 | G‑04 | **Publicación inconsistente de Domain Events** | 🟡 Media | **Cascada Contact→User ✅ resuelta (T31)** — `DeactivateContact`/`ReactivateContact`/`LinkUserToContact` publican sus eventos (CL‑05/CL‑10 operativas). Pendiente (19/29 publicados): `RegisterClient`, `UpdateClient`, `Activate/DeactivateClient`, `DeleteClient`, `AddContact`, `RegisterTerminal` aún no publican |
 | G‑08 | **`WarrantyExpired` sin publisher** | 🟡 Media | `CheckExpiringWarrantiesCommand` detecta garantías próximas a vencer pero solo imprime; el evento `WarrantyExpired` (consumido por Notification) nunca se publica |
 | G‑09 | **Dead events** | 🟡 Media | `ClientSaleOrderCreated`, `ClientSaleOrderCompleted`, `SlaPolicyCreated` definidos y consumidos por Notification pero sin ningún publisher en todo el código |
-| G‑10 | **Bug SQL en dashboard (KPIs de contactos)** | 🟢 Resuelto | ✅ Corregido: `GetClientDashboardSummaryHandler` ahora consulta `client_contacts` (tabla real mapeada en `Contact.orm.xml`) |
-| G‑11 | **`ListContactsByClientQuery` sin caller** | 🟢 Resuelto | ✅ Query reparada: ahora acepta `clientId` y filtra via `findByClientId`. El `bin/wiring-check.php` fix (T32) ahora detecta correctamente el patrón Query↔Handler. `FindContactsByClient` sigue siendo el caller principal en controllers. |
 | G‑12 | **Importers async sin dispatcher** | 🟢 Baja | `ImportClientsMessage`/`ImportTerminalsMessage` registrados en `messenger.yaml` (async_events) con su `MessageHandler`, pero ningún código los despacha (los controllers y CLI usan el handler sync directo) |
 | G‑13 | **UI de modelos/partes solo CLI** | 🟢 Baja | `ImportTerminalModels` e `ImportModelParts` (P2) solo tienen CLI; sin endpoint API/web ni template descargable (a diferencia de clientes/terminales) |
-| G‑06 | **Cobertura de tests** | 🟡 Media | Real: **84 archivos** (79 Unit + 5 Functional) — ya no "11+1". Faltan tests para: `RegisterClientHandler`, `UpdateClientHandler`, `ActivateClientHandler`, `DeactivateClientHandler`, `DeleteClientHandler`, `AddContactHandler`, `ReactivateContactHandler`, `DeactivateContactHandler`, `RegisterTerminalHandler`, `ActivateTerminalAssignmentHandler`, `DeactivateTerminalAssignmentHandler`, `ImportModelPartsHandler` y handlers de sitios (parcial) |
+| G‑14 | **SLA y cobertura de contrato no modelados** | 🟡 Alta | `Contract` no tiene `SlaPolicy` ni `ContractServiceCoverage`; Support calcula SLA manual y no puede clasificar cobertura por contrato |
+| G‑15 | **Identidad lógica incompleta** | 🟡 Alta | `TerminalAssignment` no tiene dirección, IP, aplicación, fechas de instalación/activación ni criticidad |
+| G‑16 | **`Site.terminalId` duplica la relación** | 🟡 Media | La fuente de verdad debe ser `TerminalAssignment`; eliminar la columna y migrar datos |
+| G‑17 | **Garantía sin base de inicio ni avisos** | 🟡 Media | `TerminalWarranty` no distingue activación/instalación/contrato ni configura avisos 30/15/5 |
+| G‑18 | **Criticidad/VIP no modelada** | 🟡 Alta | No existe `Criticality` en `TerminalAssignment`; el SLA no puede segmentar por criticidad |
+| G‑06 | **Cobertura de tests** | 🟡 Media | Real: **86 archivos** (80 Unit + 1 Integration + 5 Functional). Todos los command/query handlers tienen test; queda poca cobertura funcional end-to-end. |
+| G‑11 | **`ListContactsByClientQuery` sin caller de producción** | 🟢 Baja | Handler y test existen, pero ningún controller la usa; `FindContactsByClient` cubre el caso. Mantener o eliminar. |
 
 ---
 
 ## 12. Estado real por capa (resumen verificado)
 
+> Los conteos reflejan el código actual. `SlaPolicy`, `ContractServiceCoverage`, los campos nuevos de `TerminalAssignment` y `Criticality` son **target** y aún no existen.
+
 | Capa | Componente | Conteo real | Estado |
 |------|-----------|-------------|--------|
 | **Domain** | Entities | 9 (Client, Contact, Terminal, TerminalAssignment, Site, Contract, TerminalModel, TerminalWarranty, ModelPart) | ✅ |
-| **Domain** | ValueObjects | 17 | ✅ |
+| **Domain** | ValueObjects | 18 | ✅ |
 | **Domain** | Enums | 10 | ✅ |
 | **Domain** | Domain Events | 29 definidos (19 publicados) | ⚠️ G‑04 (parcial)/G‑08/G‑09 |
-| **Domain** | Repository interfaces | 8 | ✅ |
-| **Domain** | Exceptions | 22 | ✅ |
+| **Domain** | Repository interfaces | 9 | ✅ |
+| **Domain** | Exceptions | 24 | ✅ |
 | **Application** | Commands | 37 (35 sync + 2 async) | ✅ |
-| **Application** | Queries | 16 | ⚠️ G‑11 |
+| **Application** | Queries | 16 | ✅ |
 | **Application** | Response DTOs | 7 | ✅ |
 | **Application** | Reportes | 2 (ContractsExpiring, TerminalsByClient) | ✅ |
 | **Application** | Exceptions | 9 | ✅ |
-| **Infrastructure** | Doctrine repos | 8 | ✅ |
+| **Infrastructure** | Doctrine repos | 9 | ✅ |
 | **Infrastructure** | ORM mappings | 8 | ✅ |
 | **Infrastructure** | DBAL types | 28 | ✅ |
-| **Infrastructure** | Import parsers/validators | 6 (Client, Terminal, TerminalModel, ModelPart + 2 validators) | ✅ |
+| **Infrastructure** | Import parsers/validators | 8 | ✅ |
 | **Infrastructure** | Messenger handlers | 1 (ContactStatusCascadeHandler) | ⚠️ G‑04 |
 | **Infrastructure** | Console commands | 5 | ✅ |
 | **Presentation** | API controllers | 8 (43 rutas) | ✅ |
 | **Presentation** | Web controllers | 10 (47 rutas) | ✅ |
-| **Tests** | Unit + Functional | 84 (79 + 5) | ⚠️ G‑06 |
+| **Tests** | Unit + Integration + Functional | 86 (80 + 1 + 5) | ⚠️ G‑06 |

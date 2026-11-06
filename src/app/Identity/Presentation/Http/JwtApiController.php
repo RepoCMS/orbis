@@ -20,6 +20,7 @@ use App\Identity\Infrastructure\Security\SymfonySecurityUser;
 use App\Identity\Infrastructure\Security\SymfonyUserProvider;
 use App\Identity\Infrastructure\Security\TotpService;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
+use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -50,6 +51,48 @@ final class JwtApiController extends AbstractController
     ) {
     }
 
+    #[OA\Post(
+        path: '/api/v1/auth/jwt/login',
+        operationId: 'authLogin',
+        tags: ['Auth'],
+        summary: 'Iniciar sesión y emitir tokens JWT',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                type: 'object',
+                required: ['username', 'password'],
+                properties: [
+                    new OA\Property(property: 'username', type: 'string'),
+                    new OA\Property(property: 'password', type: 'string', format: 'password'),
+                    new OA\Property(property: 'totpCode', type: 'string', description: 'Código TOTP si MFA está habilitado'),
+                    new OA\Property(property: 'backupCode', type: 'string', description: 'Código de respaldo si MFA está habilitado'),
+                ],
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Tokens emitidos',
+                content: new OA\JsonContent(ref: '#/components/schemas/TokenResponse'),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'Payload inválido',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+            new OA\Response(
+                response: 401,
+                description: 'Credenciales inválidas o MFA requerido',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+            new OA\Response(
+                response: 429,
+                description: 'Demasiados intentos fallidos',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+        ],
+        security: [],
+    )]
     #[Route('/login', name: 'api_jwt_login', methods: ['POST'])]
     public function login(Request $request): JsonResponse
     {
@@ -154,6 +197,40 @@ final class JwtApiController extends AbstractController
         ]);
     }
 
+    #[OA\Post(
+        path: '/api/v1/auth/jwt/refresh',
+        operationId: 'authRefresh',
+        tags: ['Auth'],
+        summary: 'Rotar refresh token y emitir un nuevo access token',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                type: 'object',
+                required: ['refresh_token'],
+                properties: [
+                    new OA\Property(property: 'refresh_token', type: 'string'),
+                ],
+            ),
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Tokens rotados',
+                content: new OA\JsonContent(ref: '#/components/schemas/TokenResponse'),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'Refresh token faltante',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+            new OA\Response(
+                response: 401,
+                description: 'Refresh token inválido o expirado',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
+            ),
+        ],
+        security: [],
+    )]
     #[Route('/refresh', name: 'api_jwt_refresh', methods: ['POST'])]
     public function refresh(Request $request): JsonResponse
     {

@@ -98,6 +98,7 @@ doctrine:
             inventory_movement_type:             App\Inventory\Infrastructure\Doctrine\Types\MovementTypeEnumType
             inventory_movement_status:           App\Inventory\Infrastructure\Doctrine\Types\MovementStatusEnumType
             inventory_entry_status:              App\Inventory\Infrastructure\Doctrine\Types\EntryStatusEnumType
+            inventory_entry_source_type:        App\Inventory\Infrastructure\Doctrine\Types\EntrySourceTypeEnumType
             inventory_request_status:            App\Inventory\Infrastructure\Doctrine\Types\RequestStatusEnumType
             request_item_status:                 App\Inventory\Infrastructure\Doctrine\Types\RequestItemStatusEnumType
             inventory_purchase_order_status:     App\Inventory\Infrastructure\Doctrine\Types\PurchaseOrderStatusEnumType

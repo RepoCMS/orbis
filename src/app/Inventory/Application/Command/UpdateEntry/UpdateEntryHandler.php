@@ -29,7 +29,7 @@ final readonly class UpdateEntryHandler
             }
         }
 
-        $entry->update($command->reference, $command->notes, $command->totalCost);
+        $entry->update($command->reference, $command->notes, $command->totalCost, $command->originReference);
         $this->entryRepository->save($entry);
     }
 }

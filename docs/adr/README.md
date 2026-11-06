@@ -17,6 +17,8 @@ This directory contains Architecture Decision Records (ADRs) for the Orbis proje
 | ADR-009 | TransactionManagerInterface for Application Layer Transactions | Accepted | 2026-08-06 |
 | ADR-010 | Cross-BC Event-Driven Cascade | Accepted | 2026-08-06 |
 | ADR-011 | Table Prefixes per Bounded Context | Accepted | 2026-08-06 |
+| ADR-012 | API-first, front universal React/Expo y retiro progresivo de Twig | Accepted | 2026-10-23 |
+| ADR-013 | Entry como recepción canónica de stock y relación con GoodsReceipt (016) | Accepted | 2026-10-28 |
 
 ---
 

@@ -9,6 +9,7 @@ use App\Inventory\Application\Command\CancelEntry\CancelEntryCommand;
 use App\Inventory\Application\Command\CancelEntry\CancelEntryHandler;
 use App\Inventory\Application\Exception\EntryNotFoundException;
 use App\Inventory\Domain\Entities\Entry;
+use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Enums\EntryStatus;
 use App\Inventory\Domain\Exceptions\EntryAlreadyConfirmedException;
 use App\Inventory\Domain\Repositories\EntryRepositoryInterface;
@@ -28,13 +29,15 @@ final class CancelEntryHandlerTest extends TestCase
             reference: self::REFERENCE,
             notes: 'Entrada de prueba',
             createdBy: new UserIdValueObject(self::CREATED_BY),
+            sourceType: EntrySourceType::FOUND,
+            originReference: 'Prueba',
         );
     }
 
     private function makeConfirmedEntry(): Entry
     {
         $entry = $this->makeDraftEntry();
-        $entry->confirm();
+        $entry->confirm(1);
 
         return $entry;
     }

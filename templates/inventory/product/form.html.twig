@@ -1,4 +1,4 @@
-﻿{% extends 'base.html.twig' %}
+{% extends 'base.html.twig' %}
 
 {% set isEdit = product is defined %}
 {% block title %}{{ isEdit ? 'Editar producto' : 'Nuevo producto' }}{% endblock %}
@@ -20,7 +20,7 @@
             {% if errors is not empty %}
                 <div class="mb-5 bg-red-50 border border-red-200 rounded-lg p-4 space-y-1">
                     {% for error in errors %}
-                        <p class="text-sm text-red-700">â€¢ {{ error }}</p>
+                        <p class="text-sm text-red-700">• {{ error }}</p>
                     {% endfor %}
                 </div>
             {% endif %}

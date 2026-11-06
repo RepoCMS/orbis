@@ -2,7 +2,7 @@
 
 **Spec path**: `specs/009-cross-bc/spec.md`
 **Created**: 2026-06-17
-**Status**: Completado ~90%
+**Status**: implemented (~85%; cascada Client→Identity aún sync)
 
 ---
 
@@ -27,10 +27,10 @@ Las interacciones entre Bounded Contexts en Orbis siguen reglas estrictas de DDD
 
 | BC Origen | BC Destino | Tipo | Mecanismo |
 |-----------|-----------|------|-----------|
-| Client | Identity | Escritura | `ContactStatusCascadeHandler` (Messenger async) |
-| Organization | Identity | Escritura | `EmployeeStatusCascadeHandler` (Messenger async) + `UserStatusCascadeOnEmployeeChangeListener` (sync) |
+| Client | Identity | Escritura | `ContactStatusCascadeHandler` (Messenger async) para `ContactDeactivated/Reactivated`; `DeactivateClientHandler` desactiva contactos y users en **sync** (viola X‑02). |
+| Organization | Identity | Escritura | `EmployeeStatusCascadeHandler` (Messenger async). No existe listener sync. |
 | Identity | Organization | Lectura | `CrossBcUserEmailResolver` busca Employee por userId |
-| Identity | Client | Lectura | `CrossBcContactFinder` busca Contact por userId |
+| Identity | Client | Lectura | `CrossBcContactFinder::findById()` busca Contact por `contactId` (no por userId). |
 | Organization | Support | Lectura | `TerminationVerificationService` consulta tickets activos |
 | Inventory | Organization | Lectura | `StockViewScopeResolver` consulta Employee.profile |
 | Location | Client | Lectura | `cityId` en Site referencia Location |
@@ -42,15 +42,15 @@ Las interacciones entre Bounded Contexts en Orbis siguen reglas estrictas de DDD
 
 | Evento | BC Origen | Suscriptor | BC Destino | Sync/Async |
 |--------|-----------|------------|-----------|------------|
-| `ClientDeactivated` | Client | `ContactStatusCascadeHandler` | Identity | Async |
-| `ClientReactivated` | Client | `ContactStatusCascadeHandler` | Identity | Async |
+| `ClientDeactivated` | Client | `CrossBcDomainEventHandler` | Notification | Async |
+| `ClientReactivated` | Client | `CrossBcDomainEventHandler` | Notification | Async (evento sin publisher actual) |
 | `ContactDeactivated` | Client | `ContactStatusCascadeHandler` | Identity | Async |
 | `ContactReactivated` | Client | `ContactStatusCascadeHandler` | Identity | Async |
 | `EmployeeDeactivated` | Organization | `EmployeeStatusCascadeHandler` | Identity | Async |
 | `EmployeeReactivated` | Organization | `EmployeeStatusCascadeHandler` | Identity | Async |
 | `EmployeeDeleted` | Organization | `EmployeeStatusCascadeHandler` | Identity | Async |
-| `SlaAboutToExpire` | Support | Pendiente | Notification | Async (futuro) |
-| `SlaBreached` | Support | Pendiente | Notification | Async (futuro) |
+| `SlaAboutToExpire` | Support | `CrossBcDomainEventHandler` | Notification | Async |
+| `SlaBreached` | Support | `CrossBcDomainEventHandler` | Notification | Async |
 
 ---
 
@@ -58,6 +58,8 @@ Las interacciones entre Bounded Contexts en Orbis siguen reglas estrictas de DDD
 
 | # | Gap | Prioridad |
 |---|-----|-----------|
-| G‑01 | **Dual cascade**: Organization usa sync listener + async Messenger. Unificar a solo async. | Media |
-| G‑02 | **SLA → Notification**: Eventos definidos pero sin subscriber en Notification BC | Media |
-| G‑03 | **Tests de integración cross-BC**: Solo existe `ClientContactCascadeTest` | Alta |
+| G‑01 | **Cascada Client→Identity sync**: `DeactivateClientHandler` llama directamente a `DeactivateUserHandler`; no usa eventos async. `ContactStatusCascadeHandler` sí es async. | Alta |
+| G‑02 | **SLA → Notification**: cerrado; `CrossBcDomainEventHandler` maneja `SlaAboutToExpire` y `SlaBreached`. | ✅ Cerrado |
+| G‑03 | **Tests de integración cross-BC**: 6 archivos cross-BC, pero solo `tests/Integration/Client/ClientContactCascadeTest.php` es integración real; el resto usa mocks. | Alta |
+| G‑04 | **Cascada de terminales**: X‑03 exige desactivar terminales al desactivar cliente; `DeactivateClientHandler` solo toca contactos/users. | Alta |
+| G‑05 | **Reactivación de cliente**: no existe `ReactivateClient`; `ClientReactivated` no tiene publisher y la cascada de reactivación no está implementada. | Media |

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Domain\Repositories;
 
+use App\Support\Domain\Criteria\TicketSearchCriteria;
 use App\Support\Domain\Entities\Ticket;
 use App\Support\Domain\Enums\TicketStatus;
 use App\Support\Domain\ValueObjects\TicketIdValueObject;
@@ -34,6 +35,13 @@ interface TicketRepositoryInterface
      * @return Ticket[]
      */
     public function findAll(): array;
+
+    /**
+     * @return Ticket[]
+     */
+    public function search(TicketSearchCriteria $criteria): array;
+
+    public function count(TicketSearchCriteria $criteria): int;
 
     public function nextTicketSequence(int $year): int;
 

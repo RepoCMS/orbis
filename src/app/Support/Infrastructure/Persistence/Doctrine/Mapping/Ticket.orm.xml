@@ -21,6 +21,7 @@
         <field name="description"          type="text"     column="description" />
         <field name="status"               type="support_ticket_status" column="status" length="30" />
         <field name="createdBy"            type="string"   column="created_by"             length="26" />
+        <field name="createdAt"            type="datetime_immutable" column="created_at" />
         <field name="scheduledAt"          type="datetime_immutable" column="scheduled_at"        nullable="true" />
         <field name="slaDeadlineAt"        type="datetime_immutable" column="sla_deadline_at"      nullable="true" />
         <field name="inTransitOutAt"       type="datetime_immutable" column="in_transit_out_at"    nullable="true" />
@@ -39,6 +40,7 @@
             <index name="idx_tickets_terminal_assignment_id" columns="terminal_assignment_id" />
             <index name="idx_tickets_status"                 columns="status" />
             <index name="idx_tickets_created_by"             columns="created_by" />
+            <index name="idx_tickets_created_at"             columns="created_at" />
             <index name="idx_tickets_scheduled_at"           columns="scheduled_at" />
             <index name="idx_tickets_deleted_at"             columns="deleted_at" />
         </indexes>

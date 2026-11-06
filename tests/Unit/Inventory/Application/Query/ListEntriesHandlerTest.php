@@ -8,6 +8,7 @@ use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Inventory\Application\Query\ListEntries\ListEntriesHandler;
 use App\Inventory\Application\Query\Response\EntryResponse;
 use App\Inventory\Domain\Entities\Entry;
+use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Enums\EntryStatus;
 use App\Inventory\Domain\Repositories\EntryRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\EntryIdValueObject;
@@ -28,7 +29,7 @@ final class ListEntriesHandlerTest extends TestCase
         ?string $notes = null,
         ?DateTimeImmutable $confirmedAt = null,
     ): Entry {
-        $entry = new Entry(
+        return Entry::reconstitute(
             new EntryIdValueObject($id),
             $reference,
             $status,
@@ -36,9 +37,11 @@ final class ListEntriesHandlerTest extends TestCase
             new UserIdValueObject(self::USER_ID),
             new DateTimeImmutable('2025-01-15 10:00:00'),
             $confirmedAt,
+            EntrySourceType::FOUND,
+            null,
+            'Prueba',
+            null,
         );
-
-        return $entry;
     }
 
     public function testReturnsAllEntries(): void
