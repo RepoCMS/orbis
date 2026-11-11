@@ -20,7 +20,7 @@
 | 8 | QA inicial | Con observaciones | 014/015/016/019 rechazados y corregidos; 017/018 aprobados con observaciones; re-QA final pendiente |
 | 9 | Commit | OK | `79023d1` — 192 archivos; working tree limpio |
 
-**Próximo paso:** re-ejecutar QA-Reviewer 014–019; resolver colisión ADR-014 (Tracking BC vs migración de partes); después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020; definir visión ERP/CRM solicitada por el usuario.
+**Próximo paso:** re-ejecutar QA-Reviewer 014–019; resolver colisión ADR-014 (Tracking BC vs migración de partes); después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 **Bloqueos de implementación:** 017 B-01..B-04; 018 B-01..B-03; 014 DD-3/T29; 016 seeds/ADR redondeo; 019 QA/seed permisos; colisión ADR-014.
 

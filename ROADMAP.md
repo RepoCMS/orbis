@@ -1,9 +1,9 @@
 # ROADMAP.md — Hoja de Ruta del Proyecto Orbis
 
 > **Propósito:** Visión de fases, estado real por BC y objetivos por horizonte de tiempo.
-> **Fuente de verdad de estado:** `CONTEXT.md` (2026-08-05) — toda cifra de % proviene de allí.
-> **Actualizado:** 2026-08-06
-> **Último commit referenciado:** `4cc2c35` (CONTEXT.md) / `26d84d0` (ADR-004..008)
+> **Fuente de verdad de estado:** `CONTEXT.md` (2026-11-06) — toda cifra de % proviene de allí.
+> **Actualizado:** 2026-11-06
+> **Último commit referenciado:** `8fe890d` (estado post-cierre 014–019)
 
 ---
 
@@ -17,6 +17,25 @@
 | **3** | Cerrar specs con discrepancia | próximos meses | ⬜ Pendiente | `docs/history.md` §4 |
 | **4** | Reportes / importers / deuda técnica | fase media | ⬜ Pendiente | Reportes P2/P3 restantes, Location tests, prefijos de tablas (ADR-013) |
 | **5** | Seguridad e infraestructura | fase media/larga | ⬜ Pendiente | Decisión bcrypt vs argon2 (#42), provider email real |
+| **6** | **ERP/CRM completo + capa agentica (ARP)** | 2026-11 → 2027 | ⬜ Pendiente | Visión 2026-11-06; orden ERP core → frontend/analytics → CRM (no urgente) → agentic read-only |
+
+### 1.1 Visión ERP/CRM + ARP (2026-11-06)
+
+**Objetivo:** evolucionar Orbis a un ERP/CRM completo con capa agentica, sin romper DDD/Hexagonal/CQRS.
+
+| Fase | Alcance | Estado |
+|---|---|---|
+| **ERP core** | 016 compras/costos, 018 migración legacy, 019 analytics sobre datos limpios | Pendiente |
+| **Frontend/analytics** | 020 frontend separado sobre `/api/v1`; Twig legacy | Pendiente |
+| **CRM (no urgente)** | `specs/022-crm-core`: leads, oportunidades, pipeline, actividades, cotizaciones; extiende Client/Support | Planificado |
+| **Agentic (ARP)** | BC de soporte `Agent`: tool registry, permisos, auditoría, aprobación humana; read-only primero | Planificado |
+
+**Reglas:**
+- El CRM no se implementa hasta cerrar ERP core + frontend/analytics.
+- El CRM extiende `Client`/`Support`; no duplica cuentas, contactos ni tickets.
+- Los agentes solo invocan Commands/Queries de la capa Application; no acceden a Domain, repositorios ni BD.
+- Escritura de agentes: autorización + auditoría + aprobación humana. Autonomía total no aprobada.
+- “Completo” se define por matriz de capacidades y releases.
 
 ---
 

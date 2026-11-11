@@ -41,6 +41,21 @@
 | Gates CI | test, stan, cs, wiring, spec, openapi, validate + security |
 | Contrato de calidad | [`specs/014-governance/spec.md`](./specs/014-governance/spec.md) |
 
+### 1.1 Visión de producto (2026-11-06)
+
+Orbis evoluciona a un **ERP/CRM completo con capa agentica (ARP: Agentic Resource Planning)**. Orden recomendado:
+
+1. **ERP core:** cerrar 016 (compras/costos), 018 (migración legacy) y 019 (analytics) sobre datos limpios.
+2. **Frontend/analytics:** 020 sobre `/api/v1`; Twig queda como legacy.
+3. **CRM (no urgente, planificado):** `specs/022-crm-core`; extiende `Client`/`Support`, no duplica cuentas ni contactos.
+4. **Capa agentica:** BC de soporte `Agent` que invoca Commands/Queries existentes con permisos, auditoría y aprobación humana; empieza read-only.
+
+Reglas de la visión:
+- El CRM no se implementa hasta cerrar el ERP core y el frontend/analytics.
+- Los agentes no acceden al Domain ni a repositorios/BD; solo a la capa Application vía herramientas.
+- Toda acción de escritura de un agente requiere autorización y auditoría; autonomía total no está aprobada.
+- “Completo” se define por matriz de capacidades y releases, no por un único entregable.
+
 ---
 
 ## 2. Estado por BC

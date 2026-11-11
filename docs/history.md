@@ -37,6 +37,7 @@
 - Spec 019: 10 preguntas resueltas, `client_portal` sin analytics, unique key `dimension_id` NOT NULL + centinela, export POST + download GET, importadores a `migration:stock-opening` (018), `ProcessImportMessage` async, `SeedAnalyticsPermissionsCommand`.
 - `spec-check`: 22/22 OK, baseline 9; QA inicial con 4 rechazos corregidos y 2 aprobaciones con observaciones; re-QA final pendiente.
 - Commit `79023d1` (192 archivos); working tree limpio. Colisión ADR-014 detectada (Tracking BC vs migración de partes).
+- Visión ERP/CRM + capa agentica (ARP) registrada en `CONTEXT.md` §1.1 y `ROADMAP.md` §1.1; CRM planificado como `specs/022-crm-core` (no urgente), después de ERP core + frontend/analytics.
 
 **2026-10-30 — Spec 021 implementado (API-first):**
 - `Entry`/`EntryItem` con `sourceType`, `purchaseOrderId`, `originReference`, costos y seriales múltiples; `ConfirmEntry` transaccional con recálculo de OC (`PARTIAL`/`COMPLETED`) y `Movement.sourceEntryItemId`.
