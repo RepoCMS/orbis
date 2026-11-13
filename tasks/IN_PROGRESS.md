@@ -19,7 +19,7 @@
 | 7 | ADR-014..018 | Creados | Tracking, Parts migration, ARP, CRM y Analytics; índice ADR y `docs/architecture.md` actualizados |
 | 8 | Gates | OK | `composer check` verde (2026-11-12): 2.165 tests / 5.867 assertions; PHPStan 0; CS 0/2.404; wiring 348/0; spec 22/22; OpenAPI OK; validate 28 OK/6 baseline |
 | 9 | Re-QA | Aprobado | 014–019 aprobados por QA (2026-11-12); 016/017/018/019 con observaciones no bloqueantes resueltas |
-| 10 | Commit | Pendiente | Working tree con cambios intencionales del Sprint 0 |
+| 10 | Commit | OK | `30eebe4` — cierre Sprint 0 + ADR-014..018; working tree limpio |
 
 **Próximo paso:** commit del Sprint 0 (gates finales verdes y re-QA aprobado); después implementar ERP core 016+018 y desbloquear 018 con dump legacy/plantilla Excel. Luego cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 

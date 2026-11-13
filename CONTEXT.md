@@ -11,10 +11,10 @@
 | Campo | Valor |
 |---|---|
 | Rama | `main` (origin: `https://github.com/RepoCMS/orbis.git`) |
-| Último commit | `e3aaa33` — visión ERP/CRM + ARP (2026-11-06) |
-| Working tree | Cambios del Sprint 0 sin commit: specs 014-019 aprobados por QA, ADR-014..018 y `docs/architecture.md` actualizados; observaciones documentales de 016/017/018/019 resueltas; `composer check` verde; commit pendiente. |
-| Tarea activa | Sprint 0: re-QA aprobó 014–019 (2026-11-12); ADR-014 (Tracking), ADR-015 (Parts migration), ADR-016 (ARP), ADR-017 (CRM) y ADR-018 (Analytics) creados; observaciones no bloqueantes resueltas en specs/docs; `composer check` verde (2.165 tests / 5.867 assertions; PHPStan 0; CS 0; wiring 348/0; spec 22/22; OpenAPI OK; validate 28 OK/6 baseline); commit pendiente. Spec 021 cerrado API-first. |
-| Próximo paso | Commit del Sprint 0 (gates finales verdes); luego implementar ERP core 016+018 y desbloquear 018 con dump legacy/plantilla Excel. Después frontend 020, analytics 019 y CRM 022. |
+| Último commit | `30eebe4` — cierre Sprint 0 + ADR-014..018 (2026-11-13) |
+| Working tree | Limpio (sin cambios pendientes) |
+| Tarea activa | Sprint 0 cerrado y commiteado (`30eebe4`): specs 014-019 aprobados por QA, ADR-014..018 formalizados y documentación alineada. Spec 021 cerrado API-first. |
+| Próximo paso | Implementar ERP core 016+018; desbloquear 018 con dump legacy/plantilla Excel. Después frontend 020, analytics 019 y CRM 022. |
 | Blockers | 017 B-02..B-04 (`ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 016 seeds/ADR redondeo; 019 seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
 | BD local | `cmscomec_orbis` y `cmscomec_orbis_test` migradas a `Version20261028120000`; 6 tablas `inventory_*` nuevas; columnas `source_type`/`origin_reference`/costos y unicidad global de serial aplicadas; 11 roles + 105 permisos sembrados en dev; `ticket.view_own` activo en `client_portal`; admin y usuarios demo (`coordinador`, `tecnico`, `supervisor`) creados; `cmscomec_legacy` staging importado |
 | Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado) |
