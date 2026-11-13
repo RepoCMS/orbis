@@ -1,7 +1,7 @@
 # Spec: Tracking diferido de técnicos, jornadas y privacidad
 
 **Spec path**: `specs/017-field-tracking/spec.md`
-**Status**: draft
+**Status**: approved by QA (2026-11-12; implementación pendiente; B-02..B-04 abiertos)
 **Owner**: Jael Parrales
 **Requirements**: `REQ-TRK-001` a `REQ-TRK-026` (IDs locales; `docs/requirements.md` no existe — ver §12)
 **Created**: 2026-10-23
@@ -88,7 +88,7 @@ Los criterios de aceptación visuales (mapa, polyline, marcadores, responsive, e
 
 ### 1.6 Dependencias y supuestos
 
-- **BC propuesto:** `Tracking` como BC nuevo (`App\Tracking`). La ubicación definitiva requiere ADR-014 (OQ-01). Hasta aprobarlo, este spec no se implementa.
+- **BC aprobado:** `Tracking` como BC nuevo (`App\Tracking`), según ADR-014 (aceptado 2026-11-11). B-01 resuelto.
 - **Modelo de equipo:** `tracking.view_team` requiere una relación supervisor→zona/técnico que hoy no existe en Organization. Se propone `ServiceZone.supervisorEmployeeId` (OQ-02). Sin esa decisión, solo se implementan `tracking.view_own` y `tracking.view_all`; `tracking.view_team` responde 403.
 - **Organization:** `Employee.profile = TECHNICIAN`, `Employee.serviceZoneId` y `ServiceZoneAssignment` existen; `Employee` no tiene `supervisorId`.
 - **Support:** `Ticket`, `TicketAssignment` (`releasedAt`), `Journey` y los hitos de asistencia existen. Tracking no los modifica.
@@ -163,7 +163,7 @@ Los criterios de aceptación visuales (mapa, polyline, marcadores, responsive, e
 | CA-03 | Jornada activa con `shiftId` X | Reintenta start con el mismo `shiftId` X | 200 idempotente con la misma jornada; no duplica. |
 | CA-04 | Jornada activa con `shiftId` X | Intenta start con otro `shiftId` Y | 409 `shift_already_open` con el `shiftId` activo. |
 | CA-05 | Jornada activa | Finaliza con `endedAt` válido | 200 `ended`; publica `TechnicianShiftEnded`; un segundo end devuelve 200 sin cambios. |
-| CA-06 | Jornada activa | Pausa con motivo y luego reanuda | `paused` y después `active`; publica `TrackingPaused` y `TrackingResumed`; no cierra la jornada. |
+| CA-06 | Jornada activa | Pausa con motivo y luego reanuda | `paused` y después `active`; publica `TechnicianShiftPaused` y `TechnicianShiftResumed`; no cierra la jornada. |
 | CA-07 | Jornada pausada | Envía un punto con `recordedAt` durante la pausa | El punto se rechaza con `paused`; los demás puntos válidos del lote se aceptan. |
 | CA-08 | App sin red capturó 500 puntos | Sube el lote al recuperar red | 200; 500 filas; `LocationUpload` con `acceptedCount=500`; publica `LocationBatchUploaded`. |
 | CA-09 | Lote ya procesado con `batchId` B | Reenvía el mismo lote B | 200 con los mismos contadores y resultados; no crea filas ni otro upload. |
@@ -186,7 +186,7 @@ Los criterios de aceptación visuales (mapa, polyline, marcadores, responsive, e
 | CA-26 | Técnico consultando su propia ruta | Consulta ruta | `privacyBlurred=true`; extremos con radio 500 m y horas redondeadas a 15 min. |
 | CA-27 | Resumen de un día con 2 paradas | Consulta summary | Devuelve distancia, duración, paradas, tiempos y gaps; no inventa datos de días sin puntos. |
 | CA-28 | Rango de 7 días con 2 jornadas | Consulta coverage | 2 días con datos y 5 `no_data`. |
-| CA-29 | Consentimiento activo | Revoca el consentimiento | 204; jornada activa pasa a `paused` con motivo `consent_revoked`; histórico intacto; publica `TrackingConsentRevoked` y `TrackingPaused`. |
+| CA-29 | Consentimiento activo | Revoca el consentimiento | 204; jornada activa pasa a `paused` con motivo `consent_revoked`; histórico intacto; publica `TrackingConsentRevoked` y `TechnicianShiftPaused`. |
 | CA-30 | Puntos de hace 100 días | Ejecuta `tracking:purge-retention --resource=locations` | Borra solo los puntos >90 días; conserva summaries y consentimientos; `--dry-run` no borra. |
 | CA-31 | Consulta de ruta | Se ejecuta | Se crea un `TrackingAccessLog` con usuario, técnico, recurso y rango; no hay endpoint de lectura. |
 | CA-32 | App inicia | Llama `GET /api/v1/tracking/config` | Recibe intervalos, batch máximo, retención y difuminado; los usa en la captura. |
@@ -201,15 +201,21 @@ Los criterios de aceptación visuales (mapa, polyline, marcadores, responsive, e
 
 | Aggregate / Entity | Invariantes |
 |---|---|
-| `TechnicianShift` (root) | `technicianId` obligatorio; una sola jornada `active`/`paused` por técnico (índice único parcial); `endedAt >= startedAt`; pausa exige motivo de 1..255; no se aceptan puntos fuera de `[startedAt - 5 min, endedAt + 5 min]`; `cancelled` no se cierra; `autoClosed` solo lo pone el comando de stale shifts; `consentId`/`consentVersion` se guardan al iniciar. |
+| `TechnicianShift` (root) | `technicianId` obligatorio; una sola jornada `active`/`paused` por técnico (columna generada `active_shift_key` + índice único); `endedAt >= startedAt`; pausa exige motivo de 1..255; no se aceptan puntos fuera de `[startedAt - 5 min, endedAt + 5 min]`; `cancelled` no se cierra; `autoClosed` solo lo pone el comando de stale shifts; `consentId`/`consentVersion` se guardan al iniciar. |
 | `TechnicianLocation` (append-only) | `clientEventId` único por técnico; `recordedAt` y `receivedAt` inmutables en UTC; latitud [-90,90], longitud [-180,180], accuracy >= 0, speed >= 0, heading [0,360), battery [0,100]; `ticketId` opcional y solo si el técnico tiene asignación activa; no se edita ni borra por API. |
 | `LocationUpload` | `batchId` único por técnico; guarda contadores `accepted`/`duplicate`/`rejected`, `pointCount`, `payloadHash`, `receivedAt`; reenviar el mismo lote devuelve el resultado original; un error de persistencia revierte todo el lote. |
-| `TrackingConsent` | Solo un consentimiento activo por técnico; `version` y `textHash` obligatorios; `acceptedAt` inmutable; `revokedAt` cierra la vigencia; un nuevo consentimiento exige versión nueva; se conserva 5 años. |
+| `TrackingConsent` | Solo un consentimiento activo por técnico (columna generada `active_consent_key` + índice único); `version` y `textHash` obligatorios; `acceptedAt` inmutable; `revokedAt` cierra la vigencia; un nuevo consentimiento exige versión nueva; se conserva 5 años. |
 | `TrackingAccessLog` | Append-only; registra `userId`, `technicianIds`, `resource`, rango, `accessedAt`, IP y user-agent; sin endpoint de lectura en v1. |
 | `DailyTrackingSummary` | Único por `(technicianId, date)`; agrega distancia, tiempos, paradas, velocidades, gaps y puntos; se recalcula desde puntos, no se edita a mano; fecha en zona de negocio configurable. |
 | `TrackingConfig` (VO de configuración) | Intervalos, distancia, batch máximo, retención, difuminado y máximo de jornada; el servidor es la fuente de verdad; valores validados y versionados. |
 
 **Límite de consistencia:** `TechnicianShift` es la raíz de la jornada. `TechnicianLocation`, `LocationUpload` y `TrackingConsent` se validan contra la jornada/consentimiento vigente en el handler; no se aceptan escrituras directas desde controllers.
+
+**Columnas generadas (MySQL 8):**
+- `technician_shifts.active_shift_key`: `VARCHAR(26) GENERATED ALWAYS AS (CASE WHEN status IN ('active','paused') THEN technician_id ELSE NULL END) STORED`, unique `(active_shift_key)`.
+- `tracking_consents.active_consent_key`: `VARCHAR(26) GENERATED ALWAYS AS (CASE WHEN revoked_at IS NULL THEN technician_id ELSE NULL END) STORED`, unique `(active_consent_key)`.
+
+MySQL 8 no soporta índices parciales: las filas cerradas generan `NULL` y el unique permite múltiples `NULL`.
 
 ---
 
@@ -224,9 +230,9 @@ Los criterios de aceptación visuales (mapa, polyline, marcadores, responsive, e
 | `UploadLocationBatchCommand` | `UploadLocationBatchHandler` | BR-03..BR-08, BR-21, BR-22 | `ApiTrackingLocationController::uploadBatch()` |
 | `RecordTrackingConsentCommand` | `RecordTrackingConsentHandler` | BR-09 | `ApiTrackingConsentController::record()` |
 | `RevokeTrackingConsentCommand` | `RevokeTrackingConsentHandler` | BR-09, BR-18 | `ApiTrackingConsentController::revoke()` |
-| `CloseStaleShiftsCommand` | `CloseStaleShiftsHandler` | BR-11 | `tracking:close-stale-shifts` (cron) |
-| `PurgeTrackingRetentionCommand` | `PurgeTrackingRetentionHandler` | BR-18 | `tracking:purge-retention` (cron/manual) |
-| `GenerateDailyTrackingSummariesCommand` | `GenerateDailyTrackingSummariesHandler` | BR-15, BR-25 | `tracking:generate-summaries` (cron) |
+| `CloseStaleShiftsCommand` | `CloseStaleShiftsHandler` | BR-11 | `CloseStaleShiftsMessageHandler` (scheduler) / `tracking:close-stale-shifts` (manual) |
+| `PurgeTrackingRetentionCommand` | `PurgeTrackingRetentionHandler` | BR-18 | `PurgeTrackingRetentionMessageHandler` (scheduler) / `tracking:purge-retention` (manual) |
+| `GenerateDailyTrackingSummariesCommand` | `GenerateDailyTrackingSummariesHandler` | BR-15, BR-25 | `GenerateDailyTrackingSummariesMessageHandler` (scheduler) / `tracking:generate-summaries` (manual) |
 
 **Contratos:**
 
@@ -253,22 +259,24 @@ Los criterios de aceptación visuales (mapa, polyline, marcadores, responsive, e
 
 **Reglas de lectura:** rango máximo 31 días; límite por defecto 2000 y máximo 5000 con `truncated`; orden por `recordedAt`, `receivedAt`, `id`; gap si delta temporal > 600 s o distancia > 1000 m; scoping por permiso; `TrackingAccessLog` se crea en cada query; el cliente nunca accede.
 
+**Auditoría de lectura:** los Query Handlers escriben `TrackingAccessLog` vía `TrackingAccessLogWriter` (puerto de Application, implementado en Infrastructure). Es una excepción CQS deliberada y auditada: la query no muta datos de negocio, solo agrega el log append-only. El Domain no conoce el writer.
+
 ---
 
 ## 7. Domain Events
 
 | Evento | Cuándo | Consumidor |
 |---|---|---|
-| `TechnicianShiftStarted` | Se inicia una jornada | Notification (async) |
-| `TechnicianShiftPaused` | Se pausa una jornada | Notification (async) |
-| `TechnicianShiftResumed` | Se reanuda una jornada | Notification (async) |
-| `TechnicianShiftEnded` | Se cierra una jornada (manual o auto) | Notification (async) |
-| `LocationBatchUploaded` | Se procesa un lote | `CrossBcDomainEventHandler::onLocationBatchUploaded()` (Notification, async) |
-| `TrackingConsentRecorded` | Se registra consentimiento | Notification/audit (async) |
-| `TrackingConsentRevoked` | Se revoca consentimiento | Notification (async) |
-| `TrackingRetentionPurged` | Se ejecuta la purga | Audit/log (async o log) |
+| `TechnicianShiftStarted` | Se inicia una jornada | `TrackingAuditSubscriber::onTechnicianShiftStarted()` (auditoría, async) |
+| `TechnicianShiftPaused` | Se pausa una jornada | `CrossBcDomainEventHandler::onTechnicianShiftPaused()` (Notification, async) + `TrackingAuditSubscriber::onTechnicianShiftPaused()` (auditoría) |
+| `TechnicianShiftResumed` | Se reanuda una jornada | `CrossBcDomainEventHandler::onTechnicianShiftResumed()` (Notification, async) + `TrackingAuditSubscriber::onTechnicianShiftResumed()` (auditoría) |
+| `TechnicianShiftEnded` | Se cierra una jornada (manual o auto) | `TrackingAuditSubscriber::onTechnicianShiftEnded()` (auditoría, async) |
+| `LocationBatchUploaded` | Se procesa un lote | `TrackingAuditSubscriber::onLocationBatchUploaded()` (auditoría, async) |
+| `TrackingConsentRecorded` | Se registra consentimiento | `TrackingAuditSubscriber::onTrackingConsentRecorded()` (auditoría, async) |
+| `TrackingConsentRevoked` | Se revoca consentimiento | `CrossBcDomainEventHandler::onTrackingConsentRevoked()` (Notification, async) + `TrackingAuditSubscriber::onTrackingConsentRevoked()` (auditoría) |
+| `TrackingRetentionPurged` | Se ejecuta la purga | `TrackingAuditSubscriber::onTrackingRetentionPurged()` (auditoría, async) |
 
-Los eventos se publican desde los handlers con `DomainEventPublisher`; los cross-BC usan `DomainEventMessage` -> `async_events`. No se publican eventos con datos personales completos: solo IDs y metadatos mínimos.
+Los eventos se publican desde los handlers con `DomainEventPublisher`; los cross-BC usan `DomainEventMessage` -> `async_events`. BR-23 se mantiene: solo pausa, reanudación y revocación generan notificación; inicio, fin, lote, consentimiento registrado y purga solo van a auditoría. No se publican eventos con datos personales completos: solo IDs y metadatos mínimos.
 
 ---
 
@@ -282,7 +290,7 @@ Los eventos se publican desde los handlers con `DomainEventPublisher`; los cross
 | Tracking | Client | `siteId`/`terminalAssignmentId` para marcadores (target) | sync, lectura |
 | Tracking | Notification | eventos de jornada/consentimiento | async |
 
-Tracking no escribe tickets, stock, movimientos, empleados, clientes ni contratos.
+Tracking no escribe tickets, stock, movimientos, empleados, clientes ni contratos. Las lecturas cross-BC usan DBAL/read models o Queries de Application; Tracking no inyecta repositorios de dominio ajenos.
 
 ---
 
@@ -303,10 +311,14 @@ Tracking no escribe tickets, stock, movimientos, empleados, clientes ni contrato
 | `GET /api/v1/tracking/technicians/{id}/last-location` | Query | `ApiTrackingRouteController::lastLocation()` -> `GetTechnicianLastLocationHandler` |
 | `GET /api/v1/tracking/team/last-locations` | Query | `ApiTrackingTeamController::lastLocations()` -> `GetTeamLastLocationsHandler` |
 | `GET /api/v1/tracking/technicians/{id}/coverage` | Query | `ApiTrackingRouteController::coverage()` -> `GetTrackingCoverageHandler` |
-| `tracking:close-stale-shifts` | Command | cron `src/Schedule.php` -> `CloseStaleShiftsHandler` |
-| `tracking:purge-retention` | Command | cron/manual -> `PurgeTrackingRetentionHandler` |
-| `tracking:generate-summaries` | Command | cron `src/Schedule.php` -> `GenerateDailyTrackingSummariesHandler` |
-| `TechnicianShiftStarted` / `Paused` / `Resumed` / `Ended` / `TrackingConsentRevoked` | Event | handlers -> `DomainEventPublisher` -> Notification async |
+| `tracking:close-stale-shifts` | Command | `CloseStaleShiftsMessageHandler` (scheduler) / CLI manual -> `CloseStaleShiftsHandler` |
+| `tracking:purge-retention` | Command | `PurgeTrackingRetentionMessageHandler` (scheduler) / CLI manual -> `PurgeTrackingRetentionHandler` |
+| `tracking:generate-summaries` | Command | `GenerateDailyTrackingSummariesMessageHandler` (scheduler) / CLI manual -> `GenerateDailyTrackingSummariesHandler` |
+| `TechnicianShiftStarted` / `Ended` / `LocationBatchUploaded` / `TrackingConsentRecorded` / `TrackingRetentionPurged` | Event | handlers -> `DomainEventPublisher` -> `TrackingAuditSubscriber` (audit, async) |
+| `TechnicianShiftPaused` / `Resumed` / `TrackingConsentRevoked` | Event | handlers -> `DomainEventPublisher` -> `CrossBcDomainEventHandler` (Notification, async) + `TrackingAuditSubscriber` (audit) |
+| `TrackingAccessLogWriter` | Service | Query Handlers de ruta/summary/last/team/coverage -> `TrackingAccessLogWriter` (audit) |
+
+**Cadena de scheduler (única):** `src/Schedule.php` -> `RecurringMessage(new CloseStaleShiftsMessage())` -> `CloseStaleShiftsMessageHandler` -> `CloseStaleShiftsHandler`. Igual para `PurgeTrackingRetentionMessage` y `GenerateDailyTrackingSummariesMessage`. Los comandos CLI son adaptadores manuales que invocan el mismo handler; el scheduler nunca llama al handler directamente.
 
 Los controllers son `Target` hasta implementar 017; deben crearse en `src/app/Tracking/Presentation/Http/` y verificar wiring con `composer wiring`.
 
@@ -338,11 +350,11 @@ Los controllers son `Target` hasta implementar 017; deben crearse en `src/app/Tr
 
 | Comando | Propósito | Caller |
 |---|---|---|
-| `tracking:close-stale-shifts` | Cierra jornadas abiertas >16 h con `autoClosed=true` | `src/Schedule.php`, cada 15 min |
-| `tracking:purge-retention --resource=locations|summaries|consents|uploads|access-logs [--dry-run]` | Purga según retención; nunca consentimientos activos | `src/Schedule.php`, diario |
-| `tracking:generate-summaries --date=YYYY-MM-DD [--dry-run]` | Recalcula summaries diarios desde puntos | `src/Schedule.php`, diario |
+| `tracking:close-stale-shifts` | Cierra jornadas abiertas >16 h con `autoClosed=true` | CLI manual; scheduler vía `CloseStaleShiftsMessageHandler`, cada 15 min |
+| `tracking:purge-retention --resource=locations|summaries|consents|uploads|access-logs [--dry-run]` | Purga según retención; nunca consentimientos activos | CLI manual; scheduler vía `PurgeTrackingRetentionMessageHandler`, diario |
+| `tracking:generate-summaries --date=YYYY-MM-DD [--dry-run]` | Recalcula summaries diarios desde puntos | CLI manual; scheduler vía `GenerateDailyTrackingSummariesMessageHandler`, diario |
 
-Los comandos son idempotentes, registran conteos y no exponen API/web.
+Los comandos son idempotentes, registran conteos y no exponen API/web. Los mensajes del scheduler viven en `src/app/Tracking/Infrastructure/Messenger/` (`CloseStaleShiftsMessage`, `PurgeTrackingRetentionMessage`, `GenerateDailyTrackingSummariesMessage`) y sus handlers delegan en los `*Handler` de Application.
 
 ---
 
@@ -350,7 +362,7 @@ Los comandos son idempotentes, registran conteos y no exponen API/web.
 
 | # | Pregunta / pendiente | Decisión | Dueño | Estado |
 |---|---|---|---|---|
-| OQ-01 | ¿Dónde vive Tracking: BC nuevo o dentro de Organization? | BC nuevo `App\Tracking`; requiere ADR-014 antes de implementar | Arquitectura | blocker B-01 |
+| OQ-01 | ¿Dónde vive Tracking: BC nuevo o dentro de Organization? | BC nuevo `App\Tracking`; ADR-014 aceptado (2026-11-11) | Arquitectura | resuelta; B-01 cerrado |
 | OQ-02 | ¿Cómo se modela el equipo para `tracking.view_team`? | `ServiceZone.supervisorEmployeeId` (target Organization); v1 sin team devuelve 403 hasta implementarlo | Arquitectura/Organization | resuelta para contrato; blocker B-02 para team |
 | OQ-03 | ¿Geofence en v1? | Fuera de v1; target 020 | Negocio | resuelta |
 | OQ-04 | ¿Retención exacta? | Puntos 90 días; summaries/uploads/access logs 12 meses; consentimientos 5 años | Negocio/Seguridad | resuelta |
@@ -361,7 +373,7 @@ Los comandos son idempotentes, registran conteos y no exponen API/web.
 | OQ-09 | ¿Permisos nuevos? | `tracking.capture`, `tracking.view_own`, `tracking.view_team`, `tracking.view_all`; seed en Identity | Seguridad | resuelta |
 | OQ-10 | ¿UI de mapas? | Frontend separado 020/Expo; este spec solo API | Arquitectura | resuelta |
 
-**Blockers:** B-01 ADR-014 (BC Tracking); B-02 `ServiceZone.supervisorEmployeeId` para team; B-03 seed de permisos; B-04 app nativa/020 para captura real. Los blockers no cambian el contrato API ni las reglas de privacidad.
+**Blockers:** B-01 resuelto (ADR-014 aceptado); B-02 `ServiceZone.supervisorEmployeeId` para team; B-03 seed de permisos; B-04 app nativa/020 para captura real. Los blockers no cambian el contrato API ni las reglas de privacidad.
 
 ---
 
@@ -374,4 +386,4 @@ Los comandos son idempotentes, registran conteos y no exponen API/web.
 - Eventos publicados y consumidos por Notification; sin datos personales innecesarios.
 - No se crean templates Twig ni controllers Stimulus; las CA visuales se validan en 020.
 - `composer check` verde y `php bin/spec-check.php` sin errores.
-- ADR-014 y seed de permisos resueltos antes de implementar; blockers B-01..B-04 documentados y aceptados.
+- ADR-014 aceptado y seed de permisos resuelto antes de implementar; blockers B-02..B-04 documentados y aceptados.

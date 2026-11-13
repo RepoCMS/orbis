@@ -1,7 +1,7 @@
 # Spec: Migración de datos legacy a Orbis
 
 **Spec path**: `specs/018-legacy-migration/spec.md`
-**Status**: draft
+**Status**: approved by QA (2026-11-12; implementación pendiente; B-01..B-03 abiertos)
 **Owner**: Jael Parrales (Operaciones + TI firman la conciliación)
 **Requirements**: `REQ-MIG-018-01` a `REQ-MIG-018-21` (propuestos; `docs/requirements.md` no existe — ver §12.4)
 **Created**: 2026-10-23
@@ -44,7 +44,7 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 - `PartNumberRevision`, categorías de producto y capas de costo; dependen de 015/016.
 - `address`/`siteType`/`custodyType` en `Client.Site`; el modelo actual no los representa (ver §1.6).
 - Refactor de los importers legacy a `Entry`; queda registrado como deuda explícita (§12.3).
-- API HTTP, pantallas, templates Twig o controllers Stimulus. La migración es solo CLI; no se agrega UI (ADR-012).
+- API HTTP, pantallas, templates Twig o controllers Stimulus. La migración no expone ruta/UI propia (ADR-012); el import center de 019 puede invocar `ImportStockOpeningCommand` como caller de Application (ver BR-LM18).
 
 ### 1.3 Perfil real del legacy (2026-10-23)
 
@@ -143,9 +143,9 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 | ID | Regla | Criterio de aceptación |
 |---|---|---|
 | **BR-LM01** | **Staging como única fuente de carga**: `migration:stage` lee el legacy una vez y escribe `migration_staging_rows`. Los loaders leen solo staging; ningún loader consulta la conexión legacy. | Revisión de código y test: `Load*Handler`/adapters no inyectan la conexión `legacy`; dry-run y load usan las mismas filas de staging. |
-| **BR-LM02** | **Trazabilidad obligatoria**: cada fila migrada tiene un `MigrationIdMap` con `source`, `entityType`, `legacyId`, `newId` y `checksum`. | `migration:validate` reporta 0 filas target sin map; el unique `(source, entity_type, legacy_id)` está aplicado; `newId` existe en la tabla destino. |
+| **BR-LM02** | **Trazabilidad obligatoria**: cada fila migrada tiene un `MigrationIdMap` con `source`, `entityType`, `legacyId`, `newId`, `checksum`, `runId`, `status` (`active`/`rolled_back`) y `rolledBackAt?`. | `migration:validate` reporta 0 filas target sin map activo; el unique sobre `active_id_map_key` (columna generada; NULL si no es `active`) está aplicado; `newId` existe en la tabla destino. |
 | **BR-LM03** | **IDs nuevos ULID**: los IDs destino se generan con `IdGeneratorInterface`; ningún ID legacy se usa como PK. | Todos los `newId` cumplen el patrón ULID de 26 caracteres; no hay PK destino igual a un ID numérico legacy. |
-| **BR-LM04** | **Idempotencia**: reejecutar la misma fuente/checksum no duplica. Si el map existe con el mismo checksum, la fila se omite; si el checksum difiere, se registra `LEGACY_ID_CHECKSUM_MISMATCH` y no se sobrescribe. | Dos ejecuciones idénticas: la segunda inserta 0 filas, los conteos target no cambian y `skipped` es igual al `inserted` de la primera. Una segunda ejecución concurrente falla con `MIGRATION_RUN_ALREADY_RUNNING`. |
+| **BR-LM04** | **Idempotencia**: reejecutar la misma fuente/checksum no duplica. Si existe un map `active` con el mismo checksum, la fila se omite; si el map está `rolled_back`, se crea uno nuevo `active`; si el checksum difiere en un map `active`, se registra `LEGACY_ID_CHECKSUM_MISMATCH` y no se sobrescribe. | Dos ejecuciones idénticas: la segunda inserta 0 filas, los conteos target no cambian y `skipped` es igual al `inserted` de la primera. Tras un rollback, un re-load inserta filas y crea nuevos maps `active` sin violar el unique de `active_id_map_key`. Una segunda ejecución concurrente falla con `MIGRATION_RUN_ALREADY_RUNNING`. |
 | **BR-LM05** | **Todo rechazo es explícito**: cada fila rechazada o entidad omitida genera `MigrationIssue` con severidad, código, tabla/fila de origen y mensaje. Prohibido el rechazo silencioso. | `rejected` por entidad es igual al número de issues de severidad `error`; el reporte lista todas; cada issue tiene `resolvedAt`/`resolution` cuando se cierra. |
 | **BR-LM06** | **Sin huérfanos**: un hijo no se carga si su padre no existe o no está mapeado; se registra `ORPHAN_PARENT` y no se crea la fila hija. | Consulta de validación: 0 hijos target con FK inexistente; los huérfanos de origen aparecen como issues. |
 | **BR-LM07** | **Calidad de datos**: se rechazan seriales duplicados (en archivo o target), múltiples assignments vigentes por terminal, enums/modelos inválidos, campos obligatorios vacíos y tracking incompatible. | Códigos `SERIAL_DUPLICATE`, `SERIAL_ALREADY_EXISTS`, `ASSIGNMENT_MULTIPLE_ACTIVE`, `ENUM_NOT_MAPPED`, `REQUIRED_FIELD_MISSING`, `TRACKING_MISMATCH`; el target no gana filas inválidas. |
@@ -158,8 +158,8 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 | **BR-LM14** | **Stock opening vía Entry**: el saldo inicial crea una `Entry` con `sourceType = opening`, `originReference` obligatoria, `purchaseOrderId = null`; agrega `EntryItem` con `AddEntryItemCommand` y confirma con `ConfirmEntryCommand`. Prohibido crear stock directo. | Cada fila aceptada tiene `EntryItem`; el stock resultante tiene `Movement ENTRY` con `sourceEntryItemId`; no existe `SerializedStock`/`NonserializedStock` sin `EntryItem`; `sourceType` no es `unknown`. |
 | **BR-LM15** | **Atomicidad e idempotencia del opening**: un archivo es un lote; dry-run primero; carga todo-o-nada; `Entry.reference` determinística; el mismo archivo reejecutado es no-op; un archivo distinto después de cargar solo se acepta si no colisiona producto/ubicación/serial. Correcciones posteriores son ajustes, no recargas. | Cualquier fila con error aborta el lote sin `Entry` ni stock; el mismo archivo dos veces crea una sola `Entry`; duplicado `(producto, ubicación)` no serializado se rechaza; serial duplicado se rechaza. |
 | **BR-LM16** | **Costo y moneda del opening**: `EntryItem.unitCost` viene del Excel, nullable, `0` válido y 2 decimales; `Entry.totalCost` queda `null`; solo se acepta moneda base USD. | `0.00` se conserva como `0.00`; costo ausente queda `null`; fila en EUR se rechaza con `CURRENCY_NOT_SUPPORTED`; `Entry.totalCost` es `null`. |
-| **BR-LM17** | **Rollback controlado**: antes del cutover se puede deshacer una carga borrando solo filas target mapeadas por `MigrationIdMap`, en orden inverso de dependencias; staging/issues/auditoría se conservan. El stock opening solo se revierte restaurando el backup verificado. Después del cutover no hay rollback por comando. | Rollback de maestros deja 0 filas target del run y el run en `rolled_back`; rollback de stock falla con `STOCK_OPENING_ROLLBACK_REQUIRES_RESTORE`; rollback post-cutover falla con `CUTOVER_ALREADY_DONE`. |
-| **BR-LM18** | **CLI seguro**: todos los comandos son CLI, sin ruta HTTP ni Twig. Las escrituras exigen `--actor`; cutover/rollback exigen `--confirm`; cada ejecución registra `executedBy`. | No existe controller/ruta de migración; comando sin `--actor` falla; cutover/rollback sin `--confirm` falla; `MigrationRun.executedBy` siempre está poblado. |
+| **BR-LM17** | **Rollback controlado**: antes del cutover se puede deshacer una carga borrando solo filas target mapeadas por `MigrationIdMap`, en orden inverso de dependencias, y marcando esos maps como `rolled_back`; los maps no se eliminan. Staging/issues/auditoría se conservan. El stock opening solo se revierte restaurando el backup verificado. Después del cutover no hay rollback por comando. | Rollback de maestros deja 0 filas target del run, los maps del run en `rolled_back` y el run en `rolled_back`; un re-load posterior crea nuevos maps `active`. Rollback de stock falla con `STOCK_OPENING_ROLLBACK_REQUIRES_RESTORE`; rollback post-cutover falla con `CUTOVER_ALREADY_DONE`. |
+| **BR-LM18** | **CLI seguro**: los comandos de migración son CLI, sin ruta HTTP ni Twig propios. Las escrituras exigen `--actor`; cutover/rollback exigen `--confirm`; cada ejecución registra `executedBy`. Excepción de reutilización: el import center de 019 invoca `ImportStockOpeningCommand` (Application) con actor autenticado y permiso `analytics.import`; no es una ruta de migración. | No existe controller/ruta de migración; comando sin `--actor` falla; cutover/rollback sin `--confirm` falla; `MigrationRun.executedBy` siempre está poblado; 019 solo reutiliza el command, no crea endpoints 018. |
 | **BR-LM19** | **Assignments vigentes**: solo se cargan filas vigentes; las retiradas quedan en staging y se reportan. Si hay más de una fila vigente para el mismo terminal, se rechazan todas las de ese terminal. | Conteo cargado igual a vigentes re-verificados; retiradas generan `ASSIGNMENT_RETIRED_NOT_MIGRATED`; múltiples vigentes generan `ASSIGNMENT_MULTIPLE_ACTIVE` y 0 assignments para ese terminal. |
 | **BR-LM20** | **Sin historial de soporte/stock**: no se migran tickets, hallazgos, evidencias ni movimientos históricos de stock/transferencias/conteos. | Conteos target de esas tablas permanecen en 0 o sin cambios; el reporte declara 0 migrados y lo justifica. |
 | **BR-LM21** | **Sitios soportados**: se crea un `Site` por terminal vigente con los campos que el modelo soporta; `address`/`siteType`/`custodyType` no se inventan. | `Site` creado con `clientId`, `cityId`, `terminalId`, `name`, `serviceZoneId`; `address`/`siteType`/`custodyType` solo en staging con warning `FIELD_NOT_MAPPED`. |
@@ -169,8 +169,8 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 | Operación | Clave única | Comportamiento en reejecución |
 |---|---|---|
 | Staging | `(source, entity_type, legacy_id)` | Upsert; actualiza `payload`/`row_hash` si cambió el checksum y registra diff |
-| IdMap | `(source, entity_type, legacy_id)` | Si checksum coincide: skip; si difiere: issue error y no update |
-| Run activo | `(source, mode, domain)` con `status = running` | Rechaza inicio concurrente con `MIGRATION_RUN_ALREADY_RUNNING` |
+| IdMap | `active_id_map_key` generada: `source:entity_type:legacy_id` si `status='active'`, NULL si `rolled_back` | Si existe `active` con mismo checksum: skip; si está `rolled_back`: crea map nuevo; si difiere en `active`: issue error y no update |
+| Run activo | `active_run_key` generada: `source:mode:domain` (`domain` vacío si NULL) cuando `status='running'`; `NULL` en estados terminales | Rechaza inicio concurrente con `MIGRATION_RUN_ALREADY_RUNNING`; el unique permite múltiples `NULL` |
 | Stock batch | `(source, file_sha256)` | Reutiliza el batch; si `loaded`, no-op |
 | Stock row | `(batch_id, source_row)` y `(batch_id, row_fingerprint)` | No duplica fila; fingerprint repetido es error |
 | Entry opening | `reference = OPEN-{file_sha256[:16]}-{batch_short_id}` | Si existe y está confirmada, no-op; si existe draft, se reintenta el confirm solo si el lote es el mismo |
@@ -226,12 +226,13 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 | CA-LM23 | Load de todos los dominios y stock opening cargados | Se ejecuta `migration:validate` | Conteos de maestros coinciden; seriales y cantidades por producto/ubicación coinciden; exit 0; cualquier diferencia produce `MIGRATION_RECONCILIATION_MISMATCH` y exit 1 |
 | CA-LM24 | Gates incompletos (sin backup, sin legacy read-only o con errores) | Se ejecuta `migration:cutover` | Falla con el código del gate faltante; no marca cutover; no se permite operar |
 | CA-LM25 | Cutover completado | Se intenta `migration:load` o `migration:stock-opening` | Ambos fallan con `CUTOVER_ALREADY_DONE`; `migration:report` sigue funcionando |
-| CA-LM26 | Load de maestros pre-cutover | Se ejecuta `migration:rollback --run-id=<id> --confirm=ROLLBACK` | Se borran solo filas target mapeadas por el run, en orden inverso; el run queda `rolled_back`; staging, issues e IdMap histórico se conservan |
+| CA-LM26 | Load de maestros pre-cutover | Se ejecuta `migration:rollback --run-id=<id> --confirm=ROLLBACK` | Se borran solo filas target mapeadas por el run, en orden inverso; los maps del run quedan `rolled_back`; el run queda `rolled_back`; staging, issues e IdMap histórico se conservan |
 | CA-LM27 | Stock opening cargado pre-cutover | Se intenta `migration:rollback` sobre ese run | Falla con `STOCK_OPENING_ROLLBACK_REQUIRES_RESTORE`; no se borra stock ni `Entry`; se exige restore del backup verificado |
 | CA-LM28 | Cutover completado | Se intenta rollback | Falla con `CUTOVER_ALREADY_DONE`; el procedimiento es restore/DR, no comando |
 | CA-LM29 | Sitio legacy con `address`/`siteType`/`custodyType` | Se carga `Client` | El `Site` se crea con los campos soportados; los no soportados generan `FIELD_NOT_MAPPED` warning y quedan en staging |
-| CA-LM30 | Cambio implementado | Se ejecuta `composer check` | Pasan test, PHPStan, CS, wiring, spec, OpenAPI y validate; no hay rutas/controllers/Twig nuevos de migración |
+| CA-LM30 | Cambio implementado | Se ejecuta `composer check` | Pasan test, PHPStan, CS, wiring, spec, OpenAPI y validate; no hay rutas/controllers/Twig nuevos de migración 018; el controller de import de 019 es de Analytics |
 | CA-LM31 | Importers legacy de stock | Se revisa el pipeline 018 | `inventory:import:serialized-stock` y `inventory:import:nonserialized-stock` no se usan; la deuda queda registrada en `docs/history.md` y §12.3 |
+| CA-LM32 | Rollback de maestros y re-load | Se ejecuta rollback y luego `migration:load` del mismo dominio | El re-load no omite filas por maps `rolled_back`; crea nuevos maps `active` y filas target nuevas; el unique de `active_id_map_key` no colisiona; el historial de maps anterior permanece |
 
 ---
 
@@ -241,8 +242,8 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 
 | Aggregate / Entity | Invariantes |
 |---|---|
-| `MigrationRun` (aggregate root) | `id` ULID; `source`, `mode`, `domain` inmutables; `dryRun` inmutable; solo un run `running` por `(source, mode, domain)`; `finishedAt` solo en `completed`, `failed`, `cutover`, `rolled_back`; `counts` no se edita después de finalizar; no se puede cutover sin un run `validate` completado y 0 issues `error`; `cutover` es terminal; `rolled_back` solo antes de cutover y nunca para stock opening. |
-| `MigrationIdMap` (entity) | `(source, entityType, legacyId)` único; `newId` ULID inmutable; `checksum` inmutable; no se actualiza un map existente; solo se elimina en rollback de maestros. |
+| `MigrationRun` (aggregate root) | `id` ULID; `source`, `mode`, `domain` inmutables; `dryRun` inmutable; `activeRunKey` único (columna generada; `NULL` fuera de `running`) para un solo run `running` por `(source, mode, domain)`; `finishedAt` solo en `completed`, `failed`, `cutover`, `rolled_back`; `counts` no se edita después de finalizar; no se puede cutover sin un run `validate` completado y 0 issues `error`; `cutover` es terminal; `rolled_back` solo antes de cutover y nunca para stock opening. |
+| `MigrationIdMap` (entity) | `activeIdMapKey` único (columna generada; NULL si el map no está `active`); `newId` ULID y `checksum` inmutables; `runId` identifica la carga; rollback marca `status = rolled_back` y `rolledBackAt`, nunca borra el map; un re-load crea un map `active` nuevo. |
 | `MigrationIssue` (entity) | Append-only; `severity` `error`/`warning`; `code` de catálogo; `sourceTable`/`sourceRow`/`legacyId` presentes cuando aplique; `message` sin PII completa; `resolvedAt`/`resolution` solo manual; los `error` bloquean load y cutover. |
 | `StockOpeningBatch` (aggregate root) | `(source, fileSha256)` único; `status` `staged`/`validated`/`loaded`/`failed`; `totalRows = acceptedRows + rejectedRows`; `entryId` solo se setea en `loaded`; `loaded` es terminal para ese archivo; un batch `failed` se puede revalidar, pero no cargar parcialmente. |
 | `StockOpeningRow` (entity hija) | Pertenece a un batch; `sourceRow` y `rowFingerprint` inmutables; `status` `pending`/`accepted`/`rejected`/`loaded`; una fila `accepted` produce exactamente un `EntryItem` al cargar; una fila `rejected` tiene `issueCode`; una fila `loaded` tiene `entryItemId`. |
@@ -259,8 +260,8 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 
 ### 4.2 Persistencia de tooling
 
-- `migration_runs`: `id`, `source`, `mode`, `domain`, `status`, `dry_run`, `source_checksum`, `started_at`, `finished_at`, `executed_by`, `counts` JSON, `report_path`, `cutover_at`, `rolled_back_at`, `notes`.
-- `migration_id_maps`: `id`, `source`, `entity_type`, `legacy_id`, `new_id`, `checksum`, `run_id`, `migrated_at`; unique `(source, entity_type, legacy_id)`.
+- `migration_runs`: `id`, `source`, `mode`, `domain`, `status`, `dry_run`, `source_checksum`, `started_at`, `finished_at`, `executed_by`, `counts` JSON, `report_path`, `cutover_at`, `rolled_back_at`, `notes`; `active_run_key` `VARCHAR(512) GENERATED ALWAYS AS (CASE WHEN status = 'running' THEN CONCAT(source, ':', mode, ':', COALESCE(domain, '')) ELSE NULL END) STORED`, unique `(active_run_key)`.
+- `migration_id_maps`: `id`, `source`, `entity_type`, `legacy_id`, `new_id`, `checksum`, `run_id`, `status`, `migrated_at`, `rolled_back_at`; `active_id_map_key` `VARCHAR(512) GENERATED ALWAYS AS (CASE WHEN status = 'active' THEN CONCAT(source, ':', entity_type, ':', legacy_id) ELSE NULL END) STORED`, unique `(active_id_map_key)`; índice por `run_id` y `status`. MySQL 8 no soporta índices parciales: la columna generada deja `NULL` en maps `rolled_back` y el unique permite múltiples `NULL`.
 - `migration_issues`: `id`, `run_id`, `entity_type`, `legacy_id`, `severity`, `code`, `message`, `source_table`, `source_row`, `payload_hash`, `resolved_at`, `resolution`, `resolved_by`; índices por `run_id`, `severity`, `code`.
 - `migration_stock_opening_batches`: `id`, `run_id`, `source`, `file_name`, `file_sha256`, `uploaded_at`, `uploaded_by`, `total_rows`, `accepted_rows`, `rejected_rows`, `status`, `entry_id`, `notes`; unique `(source, file_sha256)`.
 - `migration_stock_opening_rows`: `id`, `batch_id`, `source_row`, `raw_payload` JSON, `sku`, `serial`, `quantity`, `location_name`, `condition`, `unit_cost`, `currency`, `notes`, `row_fingerprint`, `status`, `issue_code`, `entry_item_id`; unique `(batch_id, source_row)` y `(batch_id, row_fingerprint)`.
@@ -271,7 +272,7 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 
 **Value Objects:** `MigrationRunIdValueObject`, `MigrationSourceValueObject`, `LegacyIdValueObject`, `ChecksumValueObject`, `StockOpeningBatchIdValueObject`, `StockOpeningRowIdValueObject`.
 
-**Enums:** `MigrationMode` (`stage`, `profile`, `dry_run`, `load`, `validate`, `stock_opening`, `cutover`, `rollback`), `MigrationRunStatus` (`running`, `completed`, `failed`, `cutover`, `rolled_back`), `MigrationDomain` (`location`, `organization`, `identity`, `client`, `inventory`, `inventory_locations`, `stock_opening`), `MigrationEntityType`, `MigrationIssueSeverity` (`error`, `warning`), `MigrationIssueCode`, `StockOpeningBatchStatus` (`staged`, `validated`, `loaded`, `failed`), `StockOpeningRowStatus` (`pending`, `accepted`, `rejected`, `loaded`).
+**Enums:** `MigrationMode` (`stage`, `profile`, `dry_run`, `load`, `validate`, `stock_opening`, `cutover`, `rollback`), `MigrationRunStatus` (`running`, `completed`, `failed`, `cutover`, `rolled_back`), `MigrationDomain` (`location`, `organization`, `identity`, `client`, `inventory`, `inventory_locations`, `stock_opening`), `MigrationEntityType`, `MigrationIssueSeverity` (`error`, `warning`), `MigrationIssueCode`, `MigrationIdMapStatus` (`active`, `rolled_back`), `StockOpeningBatchStatus` (`staged`, `validated`, `loaded`, `failed`), `StockOpeningRowStatus` (`pending`, `accepted`, `rejected`, `loaded`).
 
 ---
 
@@ -298,7 +299,7 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 - `ImportStockOpeningCommand`: `filePath`, `actor`, `dryRun`, `batchId?`. Parsea y valida el Excel; en dry-run solo escribe staging/issues; en load real crea `Entry` `opening`, agrega `EntryItem` con `AddEntryItemCommand` y confirma con `ConfirmEntryCommand`; todo-o-nada.
 - `ValidateMigrationCommand`: `source`, `runId?`. Compara conteos/checksums fuente vs target; escribe `MigrationReconciliationResult`; exit 1 si hay diferencias o issues `error`.
 - `CutoverMigrationCommand`: `source`, `runId`, `confirm`, `backupVerified`, `legacyReadOnly`, `signedBy`. Valida gates; marca cutover; escribe reporte final; después bloquea load/stock.
-- `RollbackMigrationCommand`: `runId`, `confirm`, `reason`. Borra filas target mapeadas en orden inverso; rechaza stock opening y post-cutover; conserva auditoría.
+- `RollbackMigrationCommand`: `runId`, `confirm`, `reason`. Borra filas target mapeadas en orden inverso y marca los maps del run como `rolled_back`; rechaza stock opening y post-cutover; conserva auditoría e historial de maps.
 - `ResolveMigrationIssueCommand`: `issueId`, `resolution`, `actor`. Solo permite aceptar `warning`; los `error` exigen corregir y reejecutar.
 
 **Regla de capa:** los handlers de migración solo orquestan y persisten tooling. Las reglas de negocio de cada BC se aplican en sus command handlers (por ejemplo `ConfirmEntryHandler`), no se reimplementan en el módulo de migración.
@@ -356,7 +357,7 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 
 ## 9. Wiring
 
-> Regla: cada Command/Query/Event debe tener caller real. Los comandos nuevos son `Target` hasta implementarse; los existentes se marcan `Existente`. No hay Twig ni rutas HTTP nuevas.
+> Regla: cada Command/Query/Event debe tener caller real. Los comandos nuevos son `Target` hasta implementarse; los existentes se marcan `Existente`. No hay Twig ni rutas HTTP nuevas de migración; 019 reutiliza `ImportStockOpeningCommand` desde su import center.
 
 ### 9.1 Comandos CLI de migración
 
@@ -433,11 +434,11 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 
 ## 10. API Endpoints
 
-**N/A.** La migración es una operación one-off de consola. No se exponen endpoints HTTP, no se crean controllers, no se agregan pantallas ni templates Twig. La consulta de estado se hace con `migration:report` y `migration:stock-opening:preview`; la UI nueva, si se necesita, vive en el frontend separado (ADR-012/spec 020) y no forma parte de este spec.
+**N/A para 018.** La migración es una operación one-off de consola. No se exponen endpoints HTTP propios, no se crean controllers de migración, no se agregan pantallas ni templates Twig. La consulta de estado se hace con `migration:report` y `migration:stock-opening:preview`. Excepción de reutilización: el import center de 019 invoca `ImportStockOpeningCommand` con actor autenticado y permiso `analytics.import`; ese controller pertenece a 019, no a 018. La UI nueva, si se necesita, vive en el frontend separado (ADR-012/spec 020) y no forma parte de este spec.
 
 | Método | Ruta | Permiso | Request | Response |
 |---|---|---|---|---|
-| — | — | — | — | N/A: sin API |
+| — | — | — | — | N/A: 018 no expone API; 019 invoca `ImportStockOpeningCommand` |
 
 ---
 
@@ -485,6 +486,7 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 | Q-LM08 | ¿Cómo mapear `condition` repaired/refurbished? | v1 solo acepta `new`; `repaired`/`refurbished` se rechazan. El mapeo real requiere `PartInstance` de 015 o un ADR de alineación. | Arquitectura + Negocio | **abierta (blocker B-02)** |
 | Q-LM09 | ¿Dónde vive el código de migración? | Tooling transversal en `src/app/Shared/Migration/`, no es un BC; adapters en cada BC. | Arquitectura | resuelta |
 | Q-LM10 | ¿Cómo se revierte el stock opening? | Solo con restore del backup verificado; no se borran `Entry`/stock confirmados ni se inventan ajustes compensatorios. | Operaciones + TI | resuelta |
+| Q-LM11 | ¿El rollback borra o marca los `MigrationIdMap`? | Marca los maps del run como `rolled_back` y conserva el historial; el target se borra. Un re-load crea maps `active` nuevos; el unique es sobre `active_id_map_key`, que es NULL cuando el map no está `active`. | Arquitectura | resuelta |
 
 ### 12.2 Blockers
 

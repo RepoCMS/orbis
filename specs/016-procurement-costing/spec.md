@@ -2,7 +2,7 @@
 
 **Feature Branch**: `016-procurement-costing`
 
-**Status**: Draft (target; pendiente QA)
+**Status**: approved by QA (2026-11-12; target; implementación pendiente)
 
 **Owner**: Jael Parrales
 
@@ -50,10 +50,11 @@ En CMS-control-suite el ingreso de pedidos se registra de forma diferida porque 
 | **PC16** | La recepción es atómica: `Entry` + `EntryItem` + stock + `CostLayer` + auditoría se confirman en una transacción; si falla una parte no se confirma nada. |
 | **PC17** | `Entry` y `EntryItem` son la única fuente de la recepción física; `EntryProcurement` es extensión 1:1 sin ciclo de vida propio. |
 | **PC18** | Un `EntryItem` de compra debe tener `purchaseOrderItemId` de la misma OC y producto; la suma de recepciones no puede superar lo pendiente salvo PC14. |
-| **PC19** | El costo unitario de `EntryItem.unitCost` y `Entry.totalCost` está en moneda base (USD v1); la moneda original y el TC viven en `EntryProcurement`. |
+| **PC19** | El costo unitario de `EntryItem.unitCost` y `Entry.totalCost` está en moneda base (USD v1). `CostLayer.unitCost` es el costo unitario de la línea de factura/OC en moneda original y **no se copia** de `EntryItem.unitCost`; la moneda original y el TC viven en `EntryProcurement`. |
 | **PC20** | `CostLayer.remainingQuantity` nunca es negativo; el consumo es FIFO y deja auditoría por capa. |
 | **PC21** | Un `PriceSnapshot` es inmutable; corrige con uno nuevo, nunca con update. |
 | **PC22** | Una OC `cancelled` o `closed` no admite nuevas recepciones. |
+| **PC23** | Cadena única de costo: `CostLayer.unitCost` (moneda original) → `baseUnitCost = unitCost * exchangeRate` → `EntryItem.unitCost = baseUnitCost` (moneda base, antes de landed cost) → `landedUnitCost = (baseUnitCost * receivedQuantity + allocatedLandedCost) / receivedQuantity`. `Entry.totalCost` suma `EntryItem.unitCost * quantity` y no incluye landed cost; el costo real se consulta en `CostLayer.landedUnitCost`. |
 
 ---
 
@@ -79,6 +80,11 @@ En CMS-control-suite el ingreso de pedidos se registra de forma diferida porque 
 | CA-16 | Landed cost registrado después de consumir parte de la capa | Se asigna | Solo se ajusta la cantidad remanente; la parte consumida genera `CostLayerAdjustment` auditado y no reprecifica tickets. |
 | CA-17 | OC `cancelled` | Se intenta recibir | 409; no se crea `Entry` ni stock. |
 | CA-18 | Recepción de compra | Se confirma | Se crea `Movement ENTRY` con `sourceEntryItemId`; trazabilidad OC -> `EntryItem` -> `Movement` -> stock. |
+| CA-19 | Recepción EUR 100 con TC 1.10 | Se confirma | `CostLayer.unitCost=100 EUR`; `baseUnitCost=110 USD`; `EntryItem.unitCost=110 USD`; no hay doble conversión; el landed cost se suma aparte en `landedUnitCost`. |
+| CA-20 | Baja de 3 unidades no serializadas | Se ejecuta `WriteOffNonserializedStockHandler` | Se consume la capa FIFO más antigua; `remainingQuantity` baja 3; se publica `CostLayerConsumed`; el total de capas no cambia. |
+| CA-21 | Transferencia interna de 3 unidades | Se confirma `ConfirmTransfer` | No se publica `CostLayerConsumed`; la capa sigue en el producto y solo cambia la ubicación del stock. |
+| CA-22 | Transformación de parte | Se ejecuta `TransformPartHandler` (015) | Se consume la capa origen y se crea una capa target con el mismo costo base; no queda costo huérfano ni doble consumo. |
+| CA-23 | Reparación completada | Se ejecuta `CompleteRepairHandler` | No consume FIFO; el release de stock (`DAMAGED` → `AVAILABLE`) y el incremento de `reconditionCount` (con `repairCount` legacy sincronizado) son responsabilidad de 015. El consumo de repuestos ocurre en `RegisterConsumableHandler` cuando 015 reduzca stock. |
 
 ---
 
@@ -138,7 +144,7 @@ Aggregate root de recepción física. Para compras: `sourceType = purchase_order
 
 ### 4.6 `EntryItem` - `inventory_entry_items` (extensión)
 
-Campos 021 + target: `condition` (`good`, `damaged`, `incomplete`; default `good`), `notes?`. `unitCost` sigue en moneda base. `purchaseOrderItemId` obligatorio y de la misma OC para compras. **No se crea `GoodsReceiptLine`.**
+Campos 021 + target: `condition` (`good`, `damaged`, `incomplete`; default `good`), `notes?`. `unitCost` sigue en moneda base y se calcula desde `CostLayer.baseUnitCost`; no se copia del `unitCost` original de factura/OC. `purchaseOrderItemId` obligatorio y de la misma OC para compras. **No se crea `GoodsReceiptLine`.**
 
 ### 4.7 `LandedCost` - `inventory_landed_costs` (nuevo)
 
@@ -181,9 +187,21 @@ Campos 021 + target: `condition` (`good`, `damaged`, `incomplete`; default `good
 | `source` | `CostLayerSource` | `receipt`, `opening`, `adjustment`, `manual` |
 | `createdAt` | datetime | Auditoría |
 
-**Fórmula:** `baseUnitCost = unitCost * exchangeRate`; `landedUnitCost = (baseUnitCost * receivedQuantity + allocatedLandedCost) / receivedQuantity`, redondeado a 2 decimales; `allocatedLandedCost` está en moneda base y el residuo de redondeo se ajusta en la última capa de la asignación.
+**Fórmula:** `baseUnitCost = unitCost * exchangeRate`; `landedUnitCost = (baseUnitCost * receivedQuantity + allocatedLandedCost) / receivedQuantity`, redondeado a 2 decimales; `allocatedLandedCost` está en moneda base y el residuo de redondeo se ajusta en la última capa de la asignación. `unitCost` es siempre el costo de la línea de factura/OC en moneda original; **nunca** se copia desde `EntryItem.unitCost` (que ya está en moneda base). Si `EntryItem.unitCost` se deriva de la capa, se usa `baseUnitCost`, no `unitCost`.
 
 **Invariantes:** una capa por `EntryItem` cuando `source=receipt`; `opening`/`manual` exigen `entryId`/`entryItemId` nulos y evidencia; serializado exige `partInstanceId`; no serializado lo prohíbe; `remainingQuantity` se descuenta FIFO; `consumed` cuando llega a 0; no se borra.
+
+**Punto canónico de consumo FIFO:** `CostLayerAllocationService` (Application/Service) es el único componente que descuenta `remainingQuantity` y publica `CostLayerConsumed`. Expone `consume(productId, quantity, reference, occurredAt)` y `transform(sourceLayerId, targetProductId, targetPartInstanceId, reference, occurredAt)`. Callers reales:
+
+| Flujo | Handler | Operación |
+|---|---|---|
+| Baja de stock no serializado | `WriteOffNonserializedStockHandler` (`damage`/`decommission`) | `consume()` |
+| Ajuste negativo de conteo físico | `ApprovePhysicalCountHandler` | `consume()` |
+| Baja de parte (015) | `ScrapPartHandler` (Target 015) | `consume()` |
+| Transformación de parte (015) | `TransformPartHandler` (Target 015) | `transform()`: consume capa origen y crea capa target con el mismo costo base |
+| Consumible de reparación | `RegisterConsumableHandler` | **No consume stock en v1**; no es caller FIFO hasta que 015 lo haga reducir stock |
+
+No consumen FIFO: `ConfirmTransferHandler`, `FulfillRequestItemHandler`, `CancelTransferHandler` y `RejectTransferHandler` (transferencias/reservas internas), `CompleteRepairHandler` (release de stock), `CreateCustodyAssignmentHandler`/`ApproveTechnicianLoanHandler` (reservas) ni los importadores (opening/018). Un ajuste positivo de conteo no consume FIFO: requiere `RegisterPartCostLayerHandler` con evidencia (`source=adjustment`).
 
 ### 4.9 `CostLayerAdjustment` - `inventory_cost_layer_adjustments` (nuevo)
 
@@ -268,8 +286,8 @@ Campos 021 + target: `condition` (`good`, `damaged`, `incomplete`; default `good
 | `PurchaseOrderBalanceClosed` | `ClosePurchaseOrderBalanceHandler` | `CrossBcDomainEventHandler::onPurchaseOrderBalanceClosed()` (Notification, async) |
 | `LandedCostRegistered` | `RegisterLandedCostHandler` | `ProcurementAuditSubscriber::onLandedCostRegistered()` (auditoría, async) |
 | `LandedCostAllocated` | `AllocateLandedCostHandler` | `CrossBcDomainEventHandler::onLandedCostAllocated()` (Notification, async) |
-| `CostLayerCreated` | `ConfirmEntryHandler` / `RegisterPartCostLayerHandler` | `ProcurementAuditSubscriber::onCostLayerCreated()` (auditoría, async) |
-| `CostLayerConsumed` | `CostLayerAllocationService` | `ProcurementAuditSubscriber::onCostLayerConsumed()` (auditoría, async) |
+| `CostLayerCreated` | `ConfirmEntryHandler` / `RegisterPartCostLayerHandler` / `CostLayerAllocationService::transform()` | `ProcurementAuditSubscriber::onCostLayerCreated()` (auditoría, async) |
+| `CostLayerConsumed` | `CostLayerAllocationService` (callers: write-off, conteo negativo, scrap, transformación) | `ProcurementAuditSubscriber::onCostLayerConsumed()` (auditoría, async) |
 | `PartCostUpdated` | `AllocateLandedCostHandler` / `RegisterPartCostLayerHandler` | `ProcurementAuditSubscriber::onPartCostUpdated()` (auditoría, async) |
 | `PricePolicyChanged` | `SetPricePolicyHandler` / `SetPriceListItemHandler` | `ProcurementAuditSubscriber::onPricePolicyChanged()` (auditoría, async) |
 | `PriceSnapshotCreated` | `SnapshotPriceHandler` | `ProcurementAuditSubscriber::onPriceSnapshotCreated()` (auditoría, async) |
@@ -322,9 +340,14 @@ Regla: solo IDs entre BCs; nunca instanciar entidades de otro BC.
 | `GET /api/v1/inventory/price-snapshots/{id}` | Query | `ApiInventoryPriceController::snapshotById()` -> `GetPriceSnapshotHandler` |
 | `GET /api/v1/inventory/margin-report` | Query | `ApiInventoryCostController::marginReport()` -> `GetMarginReportHandler` |
 | `GET /api/v1/inventory/cost-layers/{id}` | Query | `ApiInventoryCostLayerController::show()` -> `GetCostLayerHandler` |
-| `RecordConsumableHandler` / `CompleteRepairHandler` | Service | `CostLayerAllocationService::consume()` (FIFO) |
+| `WriteOffNonserializedStockHandler` | Service | `CostLayerAllocationService::consume()` (FIFO) |
+| `ApprovePhysicalCountHandler` (ajuste negativo) | Service | `CostLayerAllocationService::consume()` (FIFO) |
+| `ScrapPartHandler` (Target 015) | Service | `CostLayerAllocationService::consume()` (FIFO) |
+| `TransformPartHandler` (Target 015) | Service | `CostLayerAllocationService::transform()` (consume origen + crea target) |
 
-**Wiring de eventos:** `PurchaseOrderReceived` se publica en `ConfirmEntryHandler` solo si `Entry.sourceType = purchase_order`; `LandedCostAllocated` en `AllocateLandedCostHandler`; `PriceSnapshotCreated` en `SnapshotPriceHandler`; los eventos de auditoría los consume `ProcurementAuditSubscriber`; los de notificación, `CrossBcDomainEventHandler`. Todos vía `DomainEventBridgeSubscriber` -> `async_events`.
+**No callers FIFO:** `ConfirmTransferHandler`, `FulfillRequestItemHandler`, `CancelTransferHandler`, `RejectTransferHandler`, `CompleteRepairHandler`, `CreateCustodyAssignmentHandler`, `ApproveTechnicianLoanHandler` e importadores. Las transferencias/reservas no consumen costo; el release de reparación no consume; los importadores crean capas de opening (018). `RegisterConsumableHandler` no reduce stock en v1 y no es caller hasta que 015 lo cambie.
+
+**Wiring de eventos:** `PurchaseOrderReceived` se publica en `ConfirmEntryHandler` solo si `Entry.sourceType = purchase_order`; `LandedCostAllocated` en `AllocateLandedCostHandler`; `PriceSnapshotCreated` en `SnapshotPriceHandler`; `CostLayerConsumed` y `CostLayerCreated` (target de transformación) en `CostLayerAllocationService`; los eventos de auditoría los consume `ProcurementAuditSubscriber`; los de notificación, `CrossBcDomainEventHandler`. Todos vía `DomainEventBridgeSubscriber` -> `async_events`.
 
 **Compatibilidad legacy:** las rutas web existentes de OC/entradas pueden redirigir a la API o quedar como legacy de solo lectura. No se agregan templates Twig ni controllers Stimulus; la UI nueva vive en 020.
 

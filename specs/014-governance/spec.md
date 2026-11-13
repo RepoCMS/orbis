@@ -30,7 +30,7 @@ Definir el **contrato de calidad** del proyecto Orbis y el **enforcement de máq
 | Regla | Descripción |
 |---|---|
 | **GOV-01** | Un cambio solo entra a `main` por PR con CI verde; el merge manual con CI rojo está prohibido salvo hotfix documentado. |
-| **GOV-02** | Los gates bloqueantes son `test`, `stan`, `cs`, `wiring`, `validate`, `spec`, `openapi:check` y `audit`; cualquier job rojo bloquea el merge. |
+| **GOV-02** | Los gates bloqueantes son `test`, `stan`, `cs`, `wiring`, `spec`, `openapi:check` y `validate` (los 7 de `composer check`); cualquier job rojo bloquea el merge. `composer audit` es un chequeo de seguridad recomendado, todavía sin job bloqueante en CI. |
 | **GOV-03** | Todo Command, Query, Domain Event, Subscriber y comando CLI debe tener al menos un caller real; el wiring check falla si hay huérfanos. |
 | **GOV-04** | Todo spec debe declarar `Status`, `Business Rules` y `Wiring`; un spec sin esas secciones falla `composer spec`. |
 | **GOV-05** | El baseline de `spec-check` solo acepta violaciones preexistentes; no se agregan claves nuevas y cada spec revisado elimina su línea del baseline. |
@@ -106,10 +106,10 @@ Definir el **contrato de calidad** del proyecto Orbis y el **enforcement de máq
 | `cs` | `composer cs` | ✅ | PHP-CS-Fixer dry-run, reglas PSR-12 + custom |
 | `wiring` | `composer wiring` | ✅ | `bin/wiring-check.php`: 0 huérfanos |
 | `spec` | `composer spec` | ✅ | `bin/spec-check.php`: estructura + Wiring declarado |
-| `openapi` | `composer openapi:check` | ✅ | `bin/openapi.php --check`: contrato `public/openapi.json` actualizado |
+| `openapi` (step de `validate`) | `composer openapi:check` | ✅ | `bin/openapi.php --check`: contrato `public/openapi.json` actualizado; no es un job separado |
 | `validate` | `composer validate:project` | ✅ | `bin/validate-project.php` ampliado: estructura, Apéndice A automatizable, secrets, tablero |
 
-Todos los jobs corren con PHP 8.4. El workflow se dispara en `pull_request` y `push` a `main`.
+Todos los jobs corren con PHP 8.4. El workflow se dispara en `pull_request` y `push` a `main`. El workflow tiene **6 jobs** (`test`, `stan`, `cs`, `wiring`, `spec`, `validate`); `openapi:check` corre como step dentro de `validate`. `composer check` agrupa los **7 gates**; `composer audit` se ejecuta localmente o en un job `security` futuro, pero no forma parte del gate actual.
 
 ---
 
@@ -154,7 +154,7 @@ Script PHP standalone (sin framework) que verifica la regla 11 del Apéndice A:
 | Secrets en código (tokens, passwords, DSNs reales, RSA keys) | ✅ | validate (grep patrones: `sk-`, `AKIA`, `BEGIN RSA`, `.env` reales, DSNs con credenciales) |
 | `#[IsGranted]` en todo controller nuevo | ⚠️ Parcial | validate (regex: todo `class Api*Controller` debe tener `#[IsGranted]`) |
 | Input validation en Commands (Request DTOs) | ❌ No automatizable | QA-Reviewer + security-reviewer |
-| Dependencias vulnerables | ✅ | `composer audit` (job CI `security`) |
+| Dependencias vulnerables | ✅ | `composer audit` (local/recomendado; job CI `security` pendiente) |
 
 **Base de seguridad pendiente (prerequisitos, ya en backlog):** T06 (bcrypt vs argon2), T18 (rate limiting login), T17 (refresh token cleanup).
 
@@ -169,8 +169,9 @@ Script PHP standalone (sin framework) que verifica la regla 11 del Apéndice A:
 | `composer cs` | CI `cs` | `.github/workflows/ci.yml` |
 | `composer wiring` (`bin/wiring-check.php`) | CI `wiring` + QA-Reviewer | `.github/workflows/ci.yml`, checklist de QA |
 | `composer spec` (`bin/spec-check.php`) | CI `spec` + QA-Reviewer | `.github/workflows/ci.yml`, checklist de QA |
+| `composer openapi:check` (`bin/openapi.php --check`) | CI `validate` (step openapi) + QA-Reviewer | `.github/workflows/ci.yml`, checklist de QA |
 | `composer validate:project` (`bin/validate-project.php`) | CI `validate` + docs agent | `.github/workflows/ci.yml`, agente docs |
-| `composer audit` | CI `security` | `.github/workflows/ci.yml` |
+| `composer audit` | Local/recomendado; job CI `security` pendiente | `composer.json` |
 | `php bin/spec-check.php` | Agente docs al cerrar ciclo | tasks/DONE.md protocolo |
 
 ---
@@ -216,7 +217,7 @@ N/A — no expone endpoints de negocio.
 
 ## 18. Console Commands
 
-Los disparadores son scripts de calidad (`composer test`, `stan`, `cs`, `wiring`, `spec`, `openapi:check`, `validate:project`, `audit`) y se ejecutan desde CI o localmente; ver §10.
+Los disparadores son scripts de calidad (`composer test`, `stan`, `cs`, `wiring`, `spec`, `openapi:check`, `validate:project`) y se ejecutan desde CI o localmente; `composer audit` es un chequeo de seguridad recomendado, fuera del gate actual. Ver §10.
 
 ## 19. Preguntas abiertas / pendientes
 

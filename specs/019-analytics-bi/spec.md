@@ -1,11 +1,13 @@
 # Spec: Analytics, Cockpit Gerencial y Centro de Exportación/Importación
 
 **Spec path**: `specs/019-analytics-bi/spec.md`
-**Status**: Draft (corregido 2026-10-30; pendiente QA)
+**Status**: approved by QA (2026-11-12; implementación pendiente; observaciones no bloqueantes resueltas)
 **Owner**: Jael Parrales
 **Requirements**: `REQ-AN-001` a `REQ-AN-012`
 **Created**: 2026-10-26
-**Updated**: 2026-10-30
+**Updated**: 2026-11-12
+
+> **Decisión arquitectónica:** Analytics es un módulo transversal read-only sobre los BCs, con proyecciones/DBAL, catálogo de KPIs, puerto de almacenamiento de exports y ruteo de importaciones a los commands dueños. Ver `ADR-018`.
 
 > **Correcciones QA 2026-10-30:** se resolvieron las 6 preguntas abiertas, se alineó la UI con el frontend separado (ADR-012/spec 020), se agregó Definition of Done, se definió el worker async de importaciones y se cerraron permisos, SLA, MTTR, PDF y política de importación. No se agregan templates Twig ni Stimulus.
 
@@ -75,8 +77,8 @@ Este spec define una capa transversal de **inteligencia operativa** y un **centr
 | BR-04 | Todo acceso aplica permisos y scoping. Un usuario de cliente solo ve su cliente; un técnico solo su alcance operativo; gerencias ven según su rol. | Tests de autorización por rol y por cliente; un cliente no puede obtener datos de otro alterando filtros. |
 | BR-05 | Los KPIs operativos se calculan casi en tiempo real con cache máximo de 30 segundos. Las tendencias usan snapshots diarios. | Repetir la consulta dentro de 30 s no ejecuta la query; pasados 30 s refleja cambios. |
 | BR-06 | El snapshot diario es idempotente y se ejecuta una vez por día y dimensión. | Re-ejecutar el comando del mismo día actualiza el registro, no duplica. |
-| BR-07 | Toda exportación se audita con usuario, reporte, filtros, formato, cantidad de filas y hash del archivo. | Cada descarga genera un registro append-only en `analytics_export_run`. |
-| BR-08 | Toda importación exige dry-run previo. El commit solo acepta un archivo validado con el mismo hash y vigencia. | Un commit sin validación vigente devuelve error; un archivo alterado invalida la validación. |
+| BR-07 | Toda exportación y toda descarga se auditan. La generación registra usuario, reporte, filtros, formato, cantidad de filas y hash en `analytics_export_run`; la descarga registra usuario, fecha, IP/user-agent y hash en `analytics_export_download`. | Cada generación crea un `analytics_export_run`; cada descarga crea un `analytics_export_download` append-only; descargar no modifica el run. |
+| BR-08 | Toda importación exige dry-run previo. El commit solo acepta un archivo validado con el mismo hash y vigencia. El dry-run persiste el run de validación, issues y staging del stock cuando aplique, pero no escribe datos de negocio ni consume la clave de idempotencia. | Un commit sin validación vigente devuelve error; un archivo alterado invalida la validación; el dry-run deja `analytics_import_run`/issues auditables y no modifica datos fuente. |
 | BR-09 | Las importaciones son idempotentes por clave de idempotencia y hash de archivo. | Repetir el mismo commit no duplica registros ni genera dos runs exitosos. |
 | BR-10 | Por defecto, una importación es todo-o-nada. El modo parcial requiere permiso explícito y confirmación del usuario. | Sin permiso parcial, una fila inválida impide el commit completo. |
 | BR-11 | Importaciones de más de 500 filas se procesan de forma asíncrona vía Messenger. | El endpoint responde `202` con `runId`; el estado se consulta por separado. |
@@ -98,14 +100,16 @@ Este spec define una capa transversal de **inteligencia operativa** y un **centr
 | CA-05 | Go-live sin historia legacy | Se consulta una tendencia de 12 meses | Los meses previos al go-live aparecen vacíos/0; no hay datos legacy. |
 | CA-06 | Cockpit filtrado | Se exporta en XLSX y CSV | El archivo contiene exactamente las filas y filtros de la vista; se crea un registro de auditoría. |
 | CA-07 | Cockpit gerencial | Se exporta el resumen ejecutivo en PDF | El PDF incluye período, filtros, KPIs, comparativos, alertas y fecha de generación. |
-| CA-08 | Archivo de importación con filas inválidas | Se ejecuta dry-run | Devuelve errores por fila/columna, no escribe en la base y no consume la clave de idempotencia. |
+| CA-08 | Archivo de importación con filas inválidas | Se ejecuta dry-run | Devuelve errores por fila/columna, no escribe datos de negocio y no consume la clave de idempotencia; persiste `analytics_import_run` e issues de validación (y staging del stock vía 018 cuando aplique). |
 | CA-09 | Archivo validado sin cambios | Se ejecuta commit | Importa todas las filas en una transacción y registra el run como completado. |
 | CA-10 | Mismo archivo y misma clave de idempotencia | Se reintenta el commit | No se duplican datos; se devuelve el run existente. |
 | CA-11 | Archivo de 1.000 filas | Se ejecuta commit | Responde `202` con `runId`; el worker procesa y actualiza el estado. |
-| CA-12 | Los 14 reportes y 11 importadores existentes | Se listan los centros | Todos aparecen registrados, con permisos, formatos y plantilla cuando aplica. |
+| CA-12 | Los 14 reportes y 11 importadores existentes | Se listan los centros | Todos aparecen registrados, con permisos, formatos y plantilla cuando aplica; cada import key resuelve un `ImportPortInterface` registrado. |
 | CA-13 | Dataset de referencia 100k tickets / 1M movimientos | Se mide el cockpit | p95 menor a 2 s; export de 10k filas menor a 10 s. |
 | CA-14 | Usuario sin `analytics.view` | Solicita cualquier endpoint de analytics | Recibe `403`; el permiso se valida en el controller. |
 | CA-15 | Snapshot diario ejecutado dos veces | Se consulta la tendencia | No hay duplicados y el valor coincide con la última ejecución. |
+| CA-16 | Export run existente | Se descarga dos veces el mismo archivo | Se crean dos filas `analytics_export_download` append-only con usuario, fecha e IP/user-agent; `analytics_export_run` no cambia; el hash descargado coincide con el registrado. Sin `analytics.export` no hay descarga ni fila de auditoría. |
+| CA-17 | Commit de `serialized_stock` o `nonserialized_stock` | Se ejecuta `CommitImportHandler` | El `ImportPortRegistry` resuelve el adapter de stock y este invoca `ImportStockOpeningCommand` de 018 (`Entry` opening) con `actor=scope.actorId()`; `Entry.createdBy` y `Movement.createdByUserId` quedan con ese actor; no se escribe stock directo. Una key sin adapter falla con `IMPORT_KEY_NOT_SUPPORTED`. |
 
 ---
 
@@ -117,12 +121,15 @@ Este módulo es de soporte y solo lectura; no define aggregates de negocio. Pers
 |---|---|
 | `analytics_daily_metric` | Clave única `(metric_key, metric_date, dimension_type, dimension_id)` con `dimension_id` NOT NULL y centinela `""` para `total`; `metric_key` existe en el catálogo; `value` es numérico; `metric_date` no es futura; upsert idempotente. |
 | `analytics_export_run` | Append-only; `report_key` registrado; `user_id` obligatorio; formato permitido; `row_count >= 0`; `file_hash` presente. |
+| `analytics_export_download` | Append-only; `export_run_id` existente; `user_id` obligatorio; `downloaded_at`, `ip`, `user_agent` y `file_hash` presentes; nunca se actualiza ni elimina mientras viva el run. |
 | `analytics_import_run` | Máquina de estados `validated → queued → processing → completed/failed`; dry-run nunca llega a `completed`; `(import_key, idempotency_key)` único para commits. |
 | `analytics_import_error` | Asociado a un `import_run`; `row_number >= 1`; código y mensaje obligatorios; no se elimina mientras viva el run. |
 
 El catálogo de KPIs vive en código (`KpiCatalog`), no en base de datos; se versiona con el repositorio y se expone por el endpoint de catálogo.
 
-**Value Objects (Application, no Domain):** `AnalyticsPeriodValueObject`, `AnalyticsScopeValueObject`, `MetricKeyValueObject`, `ReportKeyValueObject`, `ImportKeyValueObject`, `FileHashValueObject`.
+**Value Objects (Application, no Domain):** `AnalyticsPeriodValueObject`, `AnalyticsScopeValueObject`, `MetricKeyValueObject`, `ReportKeyValueObject`, `ImportKeyValueObject`, `ImportRunIdValueObject`, `ExportRunIdValueObject`, `ImportFileValueObject`, `FileHashValueObject`.
+
+`AnalyticsScopeValueObject` transporta `actorId` (ULID del usuario autenticado resuelto por el controller), además de rol y filtros de scope. Los puertos no leen el Security context directamente; el actor viaja explícito hasta el command dueño.
 
 **Enums:** `ExportFormat` (`xlsx`, `csv`, `pdf`), `ImportRunStatus` (`validated`, `queued`, `processing`, `completed`, `failed`), `MetricDimension` (`total`, `client`, `zone`, `site`, `technician`). Todos string-backed en lowercase; si se persisten, usar custom DBAL type.
 
@@ -134,6 +141,7 @@ El catálogo de KPIs vive en código (`KpiCatalog`), no en base de datos; se ver
 |---|---|---|
 | `BuildAnalyticsDailySnapshotCommand` | `BuildAnalyticsDailySnapshotHandler` | BR-01, BR-05, BR-06, BR-14 |
 | `ExportReportCommand` | `ExportReportHandler` | BR-04, BR-07, BR-12 |
+| `RecordExportDownloadCommand` | `RecordExportDownloadHandler` | BR-04, BR-07 |
 | `ValidateImportCommand` | `ValidateImportHandler` | BR-04, BR-08, BR-10 |
 | `CommitImportCommand` | `CommitImportHandler` | BR-08, BR-09, BR-10, BR-11 |
 | `PruneAnalyticsRunsCommand` | `PruneAnalyticsRunsHandler` | BR-07, BR-14 |
@@ -141,7 +149,27 @@ El catálogo de KPIs vive en código (`KpiCatalog`), no en base de datos; se ver
 
 > Los imports delegan en los Command/Handler existentes de cada BC. El centro no reimplementa reglas de negocio: valida forma, orquesta y audita.
 
-**Async (>500 filas):** `CommitImportHandler` valida la vigencia/hash y despacha `ProcessImportMessage` a `async_events`; `ProcessImportMessageHandler` ejecuta los Commands del BC, actualiza `analytics_import_run` (`processing -> completed/failed`) y registra errores. El endpoint responde `202 {runId}`; el cliente consulta `GET /api/v1/analytics/imports/{runId}`. Si el worker falla, el run queda `failed` y puede reintentarse con la misma idempotency key.
+**Async (>500 filas):** `CommitImportHandler` valida la vigencia/hash y despacha `ProcessImportMessage` a `async_events`; `ProcessImportMessageHandler` ejecuta los Commands del BC, actualiza `analytics_import_run` (`processing -> completed/failed`) y registra errores. El `ProcessImportMessage` transporta `runId` e `actorId`; el worker no depende del request HTTP. El endpoint responde `202 {runId}`; el cliente consulta `GET /api/v1/analytics/imports/{runId}`. Si el worker falla, el run queda `failed` y puede reintentarse con la misma idempotency key.
+
+**Puertos de import (Application):**
+
+| Puerto / servicio | Contrato | Implementación |
+|---|---|---|
+| `ImportPortInterface` | `key(): ImportKeyValueObject`; `validate(ImportFileValueObject, AnalyticsScopeValueObject): ImportValidationResult`; `commit(ImportRunIdValueObject, ImportFileValueObject, AnalyticsScopeValueObject): ImportResult` | Un adapter por key, etiquetado `analytics.import_port` |
+| `ImportPortRegistry` | Resuelve `ImportKeyValueObject` -> `ImportPortInterface`; key desconocida lanza `IMPORT_KEY_NOT_SUPPORTED` | Application service con `iterable<ImportPortInterface>` |
+| `StockOpeningImportPort` | Keys `serialized_stock` y `nonserialized_stock`; `validate` ejecuta `ImportStockOpeningCommand` con `dryRun=true`; `commit` con `dryRun=false` y `actor=scope.actorId()` | Infrastructure adapter; nunca escribe stock directo |
+| `ExistingImporterPort` | Adapta los 9 importadores restantes a los Commands/Handlers existentes de su BC | Infrastructure adapter por key |
+
+`ValidateImportHandler` y `CommitImportHandler` dependen solo de `ImportPortRegistry`; `ProcessImportMessageHandler` usa el mismo registry. `ImportValidationResult` (`acceptedRows`, `rejectedRows`, `errors[]`) e `ImportResult` (`inserted`, `updated`, `skipped`, `errors[]`, `targetRunId?`) son DTOs de Application.
+
+`StockOpeningImportPort` pasa `scope.actorId()`; 018 valida que el actor exista y esté activo, y falla con `DEPENDENCY_MISSING` sin crear `Entry`.
+
+**Puerto de almacenamiento de exports:** `ExportFileStorageInterface`
+(`store(ExportRunIdValueObject, string $contents, string $mimeType): ExportFile`,
+`read(ExportRunIdValueObject): ExportFile`, `delete(ExportRunIdValueObject): void`) abstrae el almacenamiento del
+archivo generado. `ExportReportHandler` llama `store()`; `GetExportDownloadHandler` llama `read()`, valida run, scope
+y hash; `RecordExportDownloadHandler` inserta `analytics_export_download` antes de streaming;
+`PruneAnalyticsRunsHandler` llama `delete()` para archivos vencidos. El controller no lee el filesystem directamente.
 
 ---
 
@@ -159,6 +187,7 @@ El catálogo de KPIs vive en código (`KpiCatalog`), no en base de datos; se ver
 | `GetImportTemplateQuery` | `GetImportTemplateHandler` | `ImportTemplateResponse` |
 | `GetImportRunQuery` | `GetImportRunHandler` | `ImportRunResponse` |
 | `GetExportRunQuery` | `GetExportRunHandler` | `ExportRunResponse` |
+| `GetExportDownloadQuery` | `GetExportDownloadHandler` | `ExportDownloadResponse` |
 
 ---
 
@@ -179,7 +208,7 @@ No se publican eventos de dominio en v1. El módulo es de lectura y auditoría; 
 | Analytics | Organization | Proyecciones de empleados, equipos, portafolios y zonas | sync, solo lectura |
 | Analytics | Identity | Proyecciones de usuarios, roles y eventos de seguridad | sync, solo lectura |
 | Analytics | BCs existentes | Adaptadores de reportes (`ReportGeneratorInterface`) | sync |
-| Analytics | BCs existentes | Adaptadores de importación que despachan los Commands existentes | sync/async |
+| Analytics | BCs existentes | `ImportPortInterface`/`ImportPortRegistry` -> Commands existentes; stock -> `ImportStockOpeningCommand` (018) | sync/async |
 
 Regla: nunca se instancian entidades de otro BC ni se accede a sus repositorios de dominio. Las consultas usan DBAL y devuelven IDs/escalares.
 
@@ -196,7 +225,7 @@ Regla: nunca se instancian entidades de otro BC ni se accede a sus repositorios 
 | `GET /api/v1/analytics/kpis` | Query | `ApiAnalyticsCatalogController::listKpis()` → `ListKpiDefinitionsHandler` |
 | `GET /api/v1/analytics/reports` | Query | `ApiAnalyticsCatalogController::listReports()` → `ListReportDefinitionsHandler` |
 | `POST /api/v1/analytics/reports/{key}/exports` | Command | `ApiAnalyticsExportController::create()` → `ExportReportHandler` |
-| `GET /api/v1/analytics/exports/{runId}/download` | Download | `ApiAnalyticsExportController::download()` → archivo auditado |
+| `GET /api/v1/analytics/exports/{runId}/download` | Query + Command | `ApiAnalyticsExportController::download()` → `GetExportDownloadHandler` (valida run/scope/hash) → `RecordExportDownloadHandler` (audita) → stream |
 | `GET /api/v1/analytics/imports` | Query | `ApiAnalyticsImportController::index()` → `ListImportDefinitionsHandler` |
 | `GET /api/v1/analytics/imports/{key}/template` | Query | `ApiAnalyticsImportController::template()` → `GetImportTemplateHandler` |
 | `POST /api/v1/analytics/imports/{key}/validate` | Command | `ApiAnalyticsImportController::validate()` → `ValidateImportHandler` |
@@ -206,9 +235,12 @@ Regla: nunca se instancian entidades de otro BC ni se accede a sus repositorios 
 | `analytics:build-daily-snapshot` | Command | `src/Schedule.php` (diario 00:10) → `BuildAnalyticsDailySnapshotHandler` |
 | `analytics:prune-runs` | Command | `src/Schedule.php` (mensual) → `PruneAnalyticsRunsHandler` |
 | `analytics:seed-permissions` | Command | Deploy/manual → `SeedAnalyticsPermissionsHandler` |
-| `ProcessImportMessage` | Message | `CommitImportHandler` → Messenger `async_events` → `ProcessImportMessageHandler` |
-| `ExportReportHandler` | Reporte | Invoca el `ReportGeneratorInterface` del BC correspondiente |
-| `CommitImportHandler` | Import | Valida hash/vigencia y despacha `ProcessImportMessage`; para stock delega en 018 (`Entry` opening), nunca escribe stock directo |
+| `ProcessImportMessage` | Message | `CommitImportHandler` → Messenger `async_events` → `ProcessImportMessageHandler` → `ImportPortRegistry` |
+| `ExportReportHandler` | Reporte | Invoca el `ReportGeneratorInterface` del BC correspondiente y `ExportFileStorageInterface` |
+| `CommitImportHandler` | Import | Valida hash/vigencia, resuelve `ImportPortRegistry` y despacha `ProcessImportMessage`; stock se enruta a 018 (`ImportStockOpeningCommand`), nunca escribe stock directo |
+| `ImportPortInterface` (11 adapters) | Port | Servicios etiquetados `analytics.import_port`; `ImportPortRegistry` los resuelve desde `ValidateImportHandler`, `CommitImportHandler` y `ProcessImportMessageHandler` |
+| `StockOpeningImportPort` | Port | Adapter de `serialized_stock`/`nonserialized_stock`; invoca `ImportStockOpeningCommand` (018) con dry-run/commit y `actor=scope.actorId()` |
+| `ExportFileStorageInterface` | Port | Infraestructura local/S3; `store()` por `ExportReportHandler`, `read()` por `GetExportDownloadHandler`, `delete()` por `PruneAnalyticsRunsHandler` |
 
 > Verificar con `composer wiring` y CodeGraph. Todo Command/Query debe tener al menos un caller real; no se aceptan clases huérfanas.
 
@@ -225,7 +257,7 @@ Regla: nunca se instancian entidades de otro BC ni se accede a sus repositorios 
 | GET | `/api/v1/analytics/kpis` | `analytics.view` | — | `{"data": [...]}` |
 | GET | `/api/v1/analytics/reports` | `analytics.view` | — | `{"data": [...]}` |
 | POST | `/api/v1/analytics/reports/{key}/exports` | `analytics.export` | `{format, filters}` | `201 {data: ExportRunResponse}` |
-| GET | `/api/v1/analytics/exports/{runId}/download` | `analytics.export` | — | Archivo XLSX/CSV/PDF auditado |
+| GET | `/api/v1/analytics/exports/{runId}/download` | `analytics.export` | — | Archivo XLSX/CSV/PDF; crea `analytics_export_download` antes del stream |
 | GET | `/api/v1/analytics/imports` | `analytics.import` | — | `{"data": [...]}` |
 | GET | `/api/v1/analytics/imports/{key}/template` | `analytics.import` | — | Archivo XLSX/CSV |
 | POST | `/api/v1/analytics/imports/{key}/validate` | `analytics.import` | `multipart/form-data: file` | `{"data": ImportRunResponse}` |
@@ -242,10 +274,10 @@ Módulos válidos para `{module}`: `support`, `field`, `inventory`, `finance`, `
 | Comando | Propósito | Caller |
 |---|---|---|
 | `analytics:build-daily-snapshot` | Construir/actualizar snapshots del día anterior para tendencias | Cron 00:10 |
-| `analytics:prune-runs` | Purgar runs y errores según retención | Cron mensual |
+| `analytics:prune-runs` | Purgar runs/errores y archivos de export vencidos vía `ExportFileStorageInterface::delete()` | Cron mensual |
 | `analytics:seed-permissions` | Sembrar/actualizar permisos y asignación a roles | Deploy / manual |
 
-Retención: `analytics_export_run` y `analytics_import_run` 12 meses; `analytics_import_error` 12 meses; archivos temporales 24 horas.
+Retención: `analytics_export_run`, `analytics_export_download` y `analytics_import_run` 12 meses; `analytics_import_error` 12 meses; archivos temporales 24 horas.
 
 ---
 
@@ -263,6 +295,8 @@ Retención: `analytics_export_run` y `analytics_import_run` 12 meses; `analytics
 | 8 | ¿Vigencia de validación de import? | 24 h y mismo SHA-256; vencido o alterado exige nuevo dry-run. | resuelta |
 | 9 | ¿Retención de runs? | 12 meses; archivos temporales 24 h. | resuelta |
 | 10 | ¿Cache de KPIs? | 30 s por combinación de filtros + scope; invalidación por TTL, no por evento. | resuelta |
+| 11 | ¿Dónde se audita la descarga de un export? | Tabla append-only `analytics_export_download`; el run no se muta. | resuelta |
+| 12 | ¿Cómo se despachan los 11 importadores? | `ImportPortRegistry` resuelve un `ImportPortInterface` por key; stock se enruta a 018. | resuelta |
 
 ---
 
@@ -374,7 +408,7 @@ Toda definición incluye: ID, nombre, fórmula, fuente, dimensiones, filtros y v
 | `serialized_stock` | Stock serializado (routing obligatorio a `Entry` opening de 018) | Inventory | sí |
 | `employees` | Empleados | Organization | sí |
 
-> La Matriz de Cobertura es contractual: un reporte o importador nuevo no se considera terminado hasta registrarse aquí y en el catálogo. `nonserialized_stock` y `serialized_stock` se mantienen como keys de compatibilidad, pero el commit se enruta obligatoriamente a `migration:stock-opening` de 018 (`Entry` con `sourceType=opening`); el centro no escribe `serialized_stock` ni `nonserialized_stock` directamente.
+> La Matriz de Cobertura es contractual: un reporte o importador nuevo no se considera terminado hasta registrarse aquí y en el catálogo. `nonserialized_stock` y `serialized_stock` se mantienen como keys de compatibilidad, pero el commit se enruta obligatoriamente a `ImportStockOpeningCommand` de 018 (`Entry` con `sourceType=opening`); el centro no escribe `serialized_stock` ni `nonserialized_stock` directamente. El CLI `migration:stock-opening` es solo un adaptador del mismo command; 019 no invoca CLI ni crea una ruta de migración.
 
 ---
 
@@ -382,11 +416,11 @@ Toda definición incluye: ID, nombre, fórmula, fuente, dimensiones, filtros y v
 
 | Fase | Alcance | Salida verificable |
 |---|---|---|
-| 1 | ADR analítico, tablas `analytics_*`, catálogo de KPIs, permisos, cache, esqueleto del módulo | Migración + catálogo + tests de definiciones |
-| 2 | Cockpit API + export XLSX/CSV/PDF del cockpit | CA-01 a CA-07 |
+| 1 | ADR-018, tablas `analytics_*`, catálogo de KPIs, permisos, cache, esqueleto del módulo | Migración + catálogo + tests de definiciones |
+| 2 | Cockpit API + export XLSX/CSV/PDF del cockpit + auditoría de descarga | CA-01 a CA-07, CA-16 |
 | 3 | Dashboards por módulo, tendencias y snapshots diarios | CA-05, CA-13, CA-15 |
 | 4 | Centro de exportación con los 14 reportes | CA-06, CA-12 |
-| 5 | Centro de importación con los 11 importadores, dry-run, errores e idempotencia | CA-08 a CA-12 |
+| 5 | Centro de importación con los 11 importadores, `ImportPortRegistry`, dry-run, errores e idempotencia | CA-08 a CA-12, CA-17 |
 | 6 | UI cockpit en Expo (depende del shell front) | Pantalla web/móvil del cockpit |
 | 7 | Hardening: performance, retención, auditoría, OpenAPI | CA-13, CA-14, gates verdes |
 
@@ -411,8 +445,8 @@ Toda definición incluye: ID, nombre, fórmula, fuente, dimensiones, filtros y v
 - Catálogo `KpiCatalog` versionado con los 35 KPIs de §13; endpoint de catálogo cubre el 100%.
 - Cockpit, dashboards por módulo, tendencias y calidad de datos con cache de 30 s y scoping por rol/cliente/zona.
 - Snapshots diarios idempotentes (`analytics:build-daily-snapshot`) y retención (`analytics:prune-runs`).
-- Export center con los 14 reportes, XLSX/CSV/PDF, auditoría SHA-256 y enmascarado de datos sensibles.
-- Import center con los 11 importadores, plantillas, dry-run, errores por fila, idempotencia, todo-o-nada y worker async >500 filas.
+- Export center con los 14 reportes, XLSX/CSV/PDF, auditoría SHA-256 de generación y descarga (`analytics_export_run` + `analytics_export_download`) y enmascarado de datos sensibles.
+- Import center con los 11 importadores, `ImportPortRegistry` con un adapter por key, plantillas, dry-run, errores por fila, idempotencia, todo-o-nada y worker async >500 filas; stock enrutado a 018 (`ImportStockOpeningCommand`).
 - Permisos `analytics.executive`, `analytics.view`, `analytics.export`, `analytics.import`, `analytics.import.partial` sembrados y asignados; `analytics:seed-permissions` idempotente.
 - Endpoints `/api/v1/analytics/*` en OpenAPI 3.1; `401/403/404/409/422/500` con envelope.
 - Tests de autorización por cliente/rol, performance p95 <2 s (cockpit) y export 10k <10 s.

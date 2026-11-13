@@ -2,7 +2,7 @@
 
 > **Propósito:** única fuente de verdad del estado actual. Reglas en [`AGENTS.md`](./AGENTS.md); protocolo de trabajo en [`docs/ai-protocol.md`](./docs/ai-protocol.md).
 >
-> **Actualizado:** 2026-11-06
+> **Actualizado:** 2026-11-12
 
 ---
 
@@ -11,14 +11,14 @@
 | Campo | Valor |
 |---|---|
 | Rama | `main` (origin: `https://github.com/RepoCMS/orbis.git`) |
-| Último commit | `79023d1` — cierre 021 API-first + specs 014–019 (2026-11-06) |
-| Working tree | Limpio (sin cambios pendientes) |
-| Tarea activa | Specs 014–019 documentadas y corregidas tras QA inicial; `spec-check` 22/22; re-QA final pendiente. Spec 021 implementado API-first y cerrado. |
-| Próximo paso | Re-ejecutar QA-Reviewer 014–019; resolver colisión ADR-014 (Tracking BC vs migración de partes); cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020; definir visión ERP/CRM solicitada por el usuario |
-| Blockers | Re-QA 014–019 pendiente; colisión ADR-014; 017 B-01..B-04 (ADR-014 Tracking, `ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 016 seeds/ADR redondeo; 019 QA/seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
+| Último commit | `e3aaa33` — visión ERP/CRM + ARP (2026-11-06) |
+| Working tree | Cambios del Sprint 0 sin commit: specs 014-019 aprobados por QA, ADR-014..018 y `docs/architecture.md` actualizados; observaciones documentales de 016/017/018/019 resueltas; `composer check` verde; commit pendiente. |
+| Tarea activa | Sprint 0: re-QA aprobó 014–019 (2026-11-12); ADR-014 (Tracking), ADR-015 (Parts migration), ADR-016 (ARP), ADR-017 (CRM) y ADR-018 (Analytics) creados; observaciones no bloqueantes resueltas en specs/docs; `composer check` verde (2.165 tests / 5.867 assertions; PHPStan 0; CS 0; wiring 348/0; spec 22/22; OpenAPI OK; validate 28 OK/6 baseline); commit pendiente. Spec 021 cerrado API-first. |
+| Próximo paso | Commit del Sprint 0 (gates finales verdes); luego implementar ERP core 016+018 y desbloquear 018 con dump legacy/plantilla Excel. Después frontend 020, analytics 019 y CRM 022. |
+| Blockers | 017 B-02..B-04 (`ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 016 seeds/ADR redondeo; 019 seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
 | BD local | `cmscomec_orbis` y `cmscomec_orbis_test` migradas a `Version20261028120000`; 6 tablas `inventory_*` nuevas; columnas `source_type`/`origin_reference`/costos y unicidad global de serial aplicadas; 11 roles + 105 permisos sembrados en dev; `ticket.view_own` activo en `client_portal`; admin y usuarios demo (`coordinador`, `tecnico`, `supervisor`) creados; `cmscomec_legacy` staging importado |
 | Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado) |
-| Última actualización | 2026-11-06 |
+| Última actualización | 2026-11-12 |
 
 **Al iniciar sesión:** leer solo esta sección + [`tasks/IN_PROGRESS.md`](./tasks/IN_PROGRESS.md). Usar CodeGraph antes de abrir archivos.
 
@@ -28,20 +28,21 @@
 
 | Métrica | Valor |
 |---|---|
-| BCs activos | 13 + Shared Kernel |
+| BCs activos | 8 BCs + 6 filas transversales + Shared Kernel (14 filas en §2) |
 | Archivos indexados (CodeGraph) | 2.382 |
 | Test files | 471 (medido 2026-10-30) |
 | Specs | 22 (incl. `014-governance`, `015-parts-lifecycle`, `016-procurement-costing`, `017-field-tracking`, `018-legacy-migration`, `019-analytics-bi`, `020-frontend-shell`, `021-inventory-stock-entry`) |
 | Reportes | 14 |
 | Importers | 11 |
 | Comandos huérfanos | 0 nuevos; 20 en baseline (`wiring-baseline.txt`) |
-| Baseline de tests | 2.165 tests / 5.867 assertions (2026-10-30) |
-| Spec-check | 22 specs, 0 errores; 9 violaciones en baseline; 0 warnings de status (2026-11-06) |
+| Baseline de tests | 2.165 tests / 5.867 assertions (2026-11-12) |
+| Spec-check | 22 specs, 0 errores; 9 violaciones en baseline; 0 warnings (2026-11-12) |
+| Wiring-check | 348 targets, 0 huérfanos; 20 en baseline (2026-11-12) |
 | PHPStan | Nivel 5 + baseline; 0 errores nuevos |
-| Gates CI | test, stan, cs, wiring, spec, openapi, validate + security |
+| Gates CI | test, stan, cs, wiring, spec, openapi, validate (7 gates). `composer audit` es recomendado/local; job `security` pendiente |
 | Contrato de calidad | [`specs/014-governance/spec.md`](./specs/014-governance/spec.md) |
 
-### 1.1 Visión de producto (2026-11-06)
+### 1.1 Visión de producto (2026-11-11)
 
 Orbis evoluciona a un **ERP/CRM completo con capa agentica (ARP: Agentic Resource Planning)**. Orden recomendado:
 
@@ -55,6 +56,8 @@ Reglas de la visión:
 - Los agentes no acceden al Domain ni a repositorios/BD; solo a la capa Application vía herramientas.
 - Toda acción de escritura de un agente requiere autorización y auditoría; autonomía total no está aprobada.
 - “Completo” se define por matriz de capacidades y releases, no por un único entregable.
+
+**Decisiones formalizadas:** ADR-014 (Tracking), ADR-015 (migración de partes), ADR-016 (capa agentica ARP), ADR-017 (CRM como BC de soporte sobre Client/Support) y ADR-018 (Analytics como módulo transversal read-only).
 
 ---
 
@@ -76,6 +79,8 @@ Reglas de la visión:
 | **011 Notifications Stock** | ~80% | — | — | — | — | — | — | — |
 | **012 Multi-Item Request** | 100% | 75 | — | — | — | — | — | — |
 | **013 ATM Module Tree** | ~95% | 18 | — | — | — | — | — | Web |
+
+> Las filas `Cross-BC`, `010a`, `010b`, `011`, `012` y `013` son módulos/features transversales, no BCs independientes. Los 8 BCs de negocio son Identity, Client, Organization, Support, Inventory, Expense, Location y Notification.
 
 > Detalle de specs, gaps históricos e inventario de reportes/importers: [`docs/history.md`](./docs/history.md). Estado por BC y specs: `specs/{id}/spec.md`.
 
@@ -107,6 +112,11 @@ Reglas de la visión:
 | 4 | `test.orbis.cms.com.ec` responde 404 | No se puede validar login/API en test | ⚠️ Revisar document root/deploy |
 | 5 | Frontend Expo no iniciado | No hay UI separada para probar | ⚠️ Spec 020 aprobado por QA; scaffold pendiente |
 | 6 | Inventory G-01/G-03 | Movimientos sin scoping; ajustes de conteo no aplican stock | ⚠️ Implementar |
+| 7 | Re-QA specs 014–019 | Aprobado por QA (2026-11-12); implementación pendiente | ✅ Sin blocker de contrato |
+| 8 | 017 B-02..B-04 | Team scoping, seed `tracking.*` y captura real en 020 | ⚠️ Bloquea implementación 017 |
+| 9 | 018 B-01..B-03 | Dump legacy, conditions `repaired`/`refurbished`, plantilla Excel | ⚠️ Bloquea implementación 018 |
+| 10 | 016 seeds/ADR redondeo | Permisos de compras/costos/precios y política de redondeo | ⚠️ Pendiente |
+| 11 | 019 seed permisos | Permisos `analytics.*` para endpoints/export/import | ⚠️ Pendiente |
 
 > **Test DB (2026-10-22):** `.env.test` apunta a la BD base `cmscomec_orbis`; Doctrine agrega el sufijo `_test` (`config/packages/doctrine.yaml:236`). `cmscomec_orbis_test` existe con 68 tablas.
 
@@ -114,12 +124,12 @@ Reglas de la visión:
 
 ## 5. Próximos pasos
 
-1. Rotar credenciales expuestas (`APP_SECRET`, DB, OpenRouter).
-2. Cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification.
-3. Reanudar el backend del spec 020 (auth cookie/CSRF, CORS, OpenAPI, findings/RMA, tests funcionales) y luego scaffold de `frontend/`.
-4. Corregir `compose.yaml` (MySQL 8) o eliminarlo.
-5. Implementar gaps restantes de Notification `G-01..G-05` (ver `docs/history.md`).
-6. Completar Identity Dashboard KPIs.
+1. Ejecutar gates finales y commit del Sprint 0 (specs + ADR-014..018 + arquitectura) con re-QA aprobado.
+2. Implementar ERP core 016+018; desbloquear 018 con dump legacy, conditions y plantilla Excel.
+3. Cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification.
+4. Reanudar el backend del spec 020 (auth cookie/CSRF, CORS, OpenAPI, findings/RMA, tests funcionales) y luego scaffold de `frontend/`.
+5. Rotar credenciales expuestas (`APP_SECRET`, DB, OpenRouter).
+6. Corregir `compose.yaml` (MySQL 8) o eliminarlo; completar Identity Dashboard KPIs y gaps Notification.
 
 ---
 

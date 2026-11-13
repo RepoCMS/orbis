@@ -1,7 +1,7 @@
 # Arquitectura de Orbis
 
 > **Documento:** Arquitectura general del sistema (AI-Native Repository)
-> **Fecha:** 2026-08-06
+> **Fecha:** 2026-11-11
 > **Fuente primaria de estado:** `CONTEXT.md` (única fuente de verdad de estado)
 > **Reglas de código:** `AGENTS.md`
 
@@ -84,35 +84,37 @@ Regla de `services.yaml`: el autowiring por BC excluye `Domain/` (clases puras s
 
 **8 BCs de negocio activos + Shared Kernel.** El directorio `src/app/` contiene: `Client`, `Expense`, `Identity`, `Inventory`, `Location`, `Notification`, `Organization`, `Shared`, `Support`.
 
+> **Aclaración de conteo:** `CONTEXT.md` §2 lista 14 filas porque incluye los 8 BCs activos más 6 filas transversales (`Cross-BC` + 5 módulos/features: `010a Employee-User`, `010b SparePart Scope`, `011 Notifications Stock`, `012 Multi-Item Request`, `013 ATM Module Tree`). No son BCs independientes.
+
 > ⚠️ **DeviceCatalog**: listado como SUPERSEDED en AGENTS.md y con autoload PSR-4 en `composer.json` (`"App\\DeviceCatalog\\": "src/app/DeviceCatalog/"`), pero **el directorio `src/app/DeviceCatalog/` NO existe** en disco. No desarrollar ahí.
 
 | BC | Estado real (CONTEXT.md) | Responsabilidades (AGENTS.md / docs/modules) |
 |----|--------------------------|----------------------------------------------|
 | **Identity** | ~85% | Autenticación (JWT API + web form), autorización RBAC (Roles + Permisos), MFA/TOTP, refresh tokens (hash SHA-256 + rotación), lockout por intentos fallidos, auditoría de eventos de seguridad, `security_version` + EquatableInterface |
-| **Client** | ~70% | Clientes, contactos (mínimo 1 activo), terminales ATM (asignaciones, garantías, modelos), contratos, sitios, SLA por cliente+contrato |
-| **Organization** | ~67% | Empleados (perfil descriptivo no autorizativo; `Employee.userId` apunta a User), zonas de servicio, vacaciones, sobretiempo, períodos especiales (STANDBY), auto-actualización de `Employee.status` por ciclo |
+| **Client** | ~95% | Clientes, contactos (mínimo 1 activo), terminales ATM (asignaciones, garantías, modelos), contratos, sitios, SLA por cliente+contrato |
+| **Organization** | ~95% | Empleados (perfil descriptivo no autorizativo; `Employee.userId` apunta a User), zonas de servicio, vacaciones, sobretiempo, períodos especiales (STANDBY), auto-actualización de `Employee.status` por ciclo |
 | **Support** | ~85% | Tickets con máquina de 11 estados, jornadas, findings + spare-parts (endpoints separados), reassign solo desde CREATED/ASSIGNED, ATM Module Tree (013) |
 | **Inventory** | ~95% | Productos (serializado / no serializado), stock, órdenes de compra, entradas, transferencias (Transfer Lifecycle), reparaciones, transformaciones, solicitudes, conteos físicos, mínimos de stock, mochilas auto-creadas |
-| **Expense** | 100% | Gastos operativos con rechazo por item, evidencia obligatoria por tipo, anticipos de caja, liquidación |
+| **Expense** | 100% base (rediseño viáticos) | Gastos operativos con rechazo por item, evidencia obligatoria por tipo, anticipos de caja, liquidación |
 | **Location** | ~95% (API-only) | Geografía: regiones, provincias, ciudades (solo queries de lectura + seed). 37 archivos PHP, 1 solo controller |
-| **Notification** | ~60% | Notificaciones fire-and-forget, retención 3 meses, contactos resueltos desde BC origen vía tagged resolvers, WhatsApp stub (Logger-only) |
+| **Notification** | ~85% | Notificaciones fire-and-forget, retención 3 meses, contactos resueltos desde BC origen vía tagged resolvers, WhatsApp stub (Logger-only) |
 | **Shared Kernel** | Completo | Contratos cross-BC: `AbstractUlid`, `DomainEvent`, `DomainEventPublisherInterface`, `TransactionManagerInterface`, `IdGeneratorInterface`, tipos DBAL abstractos, importación (CSV), exportación (PDF/Excel), idempotencia |
 | **DeviceCatalog** | SUPERSEDED | ⚠️ Sin directorio en disco; solo queda el autoload en composer.json |
 
 > **Recepción de stock (ADR-013):** `Entry` es el agregado canónico de recepción física para altas manuales/API y saldo inicial. `GoodsReceipt` del spec 016 no se implementa como agregado paralelo; los costos/capas se agregan sobre `Entry`/`EntryItem`. Los importers de stock siguen como deuda hasta 018/016.
 
-### Conteos reales por BC (CONTEXT.md §2)
+### BCs target (no implementados)
 
-| BC | Tests | Commands | Queries | Controllers | Reportes | Importers |
-|----|-------|----------|---------|-------------|----------|-----------|
-| Identity | 77 | 32 | 13 | 15 | 1 | 1 |
-| Client | 79 | 37 | 16 | 18 | 2 | 3 |
-| Organization | 61 | 33 | 8 | 8 | 3 | 1 |
-| Support | 93 | 35 | 20 | 12 | 2 | 0 |
-| Inventory | 96 | 60 | 29 | 28 | 4 | 3 |
-| Expense | 30 | 15 | 8 | 5 | 2 | 1 |
-| Location | 7 | — | — | 1 | — | — |
-| Notification | 8 | 8 | 5 | 8 | — | — |
+| BC / capa | Estado | Decisión | Spec |
+|---|---|---|---|
+| **Tracking** | Target | BC de soporte `App\Tracking`; solo IDs cross-BC; retención y consentimiento propios | ADR-014, `specs/017-field-tracking` |
+| **Analytics** | Target | Módulo de soporte read-only; DBAL cross-BC, catálogo de KPIs y centro export/import | ADR-018, `specs/019-analytics-bi` |
+| **Crm** | Planificado | BC de soporte sobre Client/Support; no duplica cuentas, contactos ni tickets | ADR-017, `specs/022-crm-core` |
+| **Agent (ARP)** | Planificado | Capa agentica sobre Application; permisos, auditoría, approvals y read-only first | ADR-016, `CONTEXT.md` §1.1 |
+
+### Conteos reales por BC
+
+No se duplican aquí: la fuente única es `CONTEXT.md` §2. Cualquier conteo de tests/commands/queries/controllers debe actualizarse allí y verificarse contra el código; este documento no mantiene una segunda tabla.
 
 ---
 
@@ -253,6 +255,12 @@ Fuente: `docs/adr/README.md` + archivos en `docs/adr/`.
 | ADR-010 | Cross-BC Event-Driven Cascade | Accepted |
 | ADR-011 | Table Prefixes | Accepted |
 | ADR-012 | API-first, front universal React/Expo y retiro progresivo de Twig | Accepted (2026-10-23) |
+| ADR-013 | Entry como recepción canónica de stock y relación con GoodsReceipt (016) | Accepted (2026-10-28) |
+| ADR-014 | Tracking como Bounded Context de soporte | Accepted (2026-11-11) |
+| ADR-015 | Migración de SerializedStock a PartInstance y convivencia 1:1 | Accepted (2026-11-11) |
+| ADR-016 | Capa agentica ARP sobre la Application layer | Accepted (2026-11-11) |
+| ADR-017 | CRM como Bounded Context de soporte sobre Client y Support | Accepted (2026-11-11) |
+| ADR-018 | Analytics como módulo transversal read-only sobre los BCs | Accepted (2026-11-12) |
 
 ---
 
@@ -265,7 +273,7 @@ Fuente: `docs/adr/README.md` + archivos en `docs/adr/`.
 | 3 | **compose.yaml** | Usa imagen **PostgreSQL 16** (scaffold Symfony por defecto), pero la base real es **MySQL 8.0** según `.env.example` (db `cmscomec_orbis`). El override solo expone puertos y añade Mailpit |
 | 4 | **DeviceCatalog** | Autoload PSR-4 declarado en composer.json pero el directorio `src/app/DeviceCatalog/` no existe |
 | 5 | **Mapping XML de Shared** | Configurado en `doctrine.yaml` pero el directorio está vacío (0 archivos) |
-| 6 | **Contador de archivos** | CONTEXT.md reporta 1411 archivos PHP (CodeGraph); conteo en disco con `Get-ChildItem`: **1863** (incluye código legacy en `src/`) |
+| 6 | **Contador de archivos** | CONTEXT.md reporta 2.382 archivos indexados (CodeGraph); el conteo en disco incluye legacy/vendor y no es una métrica contractual |
 
 ---
 
@@ -289,7 +297,7 @@ symfony server:start
 | Expiración de password | No implementada | Pendiente |
 | Cleanup de refresh tokens | Manual vía `identity:cleanup-refresh-tokens` | Programar cron |
 | Forgot-password | Solo logs (`LoggerForgotPasswordEmailSender`), `MAILER_DSN=null://null` | Provider real pendiente |
-| BD de test | `.env.test` sin `DATABASE_URL` | Crear `orbis_test` |
+| BD de test | `.env.test` define `DATABASE_URL`; Doctrine agrega sufijo `_test` y la base `cmscomec_orbis_test` existe | Sin acción pendiente; verificar en CI |
 
 ---
 
@@ -305,6 +313,6 @@ symfony server:start
 - `.env.example` (DATABASE_URL, MAILER_DSN, MESSENGER_TRANSPORT_DSN, JWT keys)
 - `compose.yaml` + `compose.override.yaml` (infra)
 - `importmap.php`, `package.json`, `assets/controllers.json`, `assets/controllers/` (frontend)
-- `docs/adr/README.md` + ADR-001..008, 011, 012, 013
+- `docs/adr/README.md` + ADR-001..018
 - `docs/modules/*.md` (módulos por BC)
 - Verificación en disco: `Get-ChildItem src/app`, `src/`, `config/`, `migrations/`, `templates/`, `tests/`, `docs/`

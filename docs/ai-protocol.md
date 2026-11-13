@@ -121,7 +121,7 @@ Para decisiones de diseño, usar dos agentes independientes:
 4. `test-engineer` prueba.
 5. El humano aprueba entre etapas.
 
-Los gates de CI ([`specs/014-governance/spec.md`](../specs/014-governance/spec.md)) son la red de seguridad objetiva: `composer check` = test + stan + cs + wiring + spec + validate.
+Los gates de CI ([`specs/014-governance/spec.md`](../specs/014-governance/spec.md)) son la red de seguridad objetiva: `composer check` = test + stan + cs + wiring + spec + openapi:check + validate. El workflow tiene 6 jobs; `openapi:check` corre como step dentro de `validate`.
 
 ## 9. Preguntas de poder
 

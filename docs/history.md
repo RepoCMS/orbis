@@ -28,6 +28,16 @@
 
 ## 3. Historial de Correcciones (resumen)
 
+**2026-11-12 — Sprint 0: re-QA y correcciones de blockers:**
+- 014: GOV-02 alineado a 7 gates; CI con 6 jobs y `openapi:check` como step de `validate`; `docs/ai-protocol.md` actualizado; `composer audit` recomendado/local y job `security` pendiente.
+- 015: BR-14/`manual_input`; ADR-015 aceptado; O-01 fase 2 planificada.
+- 016: cadena única de moneda, `CostLayerAllocationService`, CAs 19–23 y wiring FIFO; callers de transformación apuntan a `TransformPartHandler` (Target 015); `reconditionCount` canónico con `repairCount` legacy espejo.
+- 017: eventos pause/resume/revoke, §5 callers, §9 wiring, §11 scheduler/CLI; B-01 resuelto por ADR-014; nombres de ADR-014 alineados, columnas generadas para shift/consent activos y lectura cross-BC explícita; `TrackingAccessLogWriter` documentado.
+- 018: rollback/unique generado de `MigrationIdMap` (`active_id_map_key`), CA-LM32, Q-LM11 y `MigrationIdMapStatus`; carve-out para import HTTP de 019 vía `ImportStockOpeningCommand`.
+- 019: `analytics_export_download`, `ImportPortRegistry`, `StockOpeningImportPort`, `ExportFileStorageInterface` con `store`/`read`/`delete`, ruteo stock a `ImportStockOpeningCommand`, ADR-018 y Q11/Q12.
+- ADR-014 Tracking, ADR-015 Parts migration, ADR-016 ARP, ADR-017 CRM y ADR-018 Analytics creados; `docs/adr/README.md` y `docs/architecture.md` actualizados (8 BCs activos + 6 filas transversales, BCs target).
+- Re-QA final aprobó 014–019 (016/017/018/019 con observaciones no bloqueantes); observaciones documentales resueltas (porcentajes de arquitectura, `active_run_key`, actor de import stock, dry-run, columnas generadas y CI validate). `spec-check` 22/22 y `wiring-check` 348/0 verdes antes de los últimos fixes; `composer check` verde tras las correcciones; commit pendiente.
+
 **2026-11-06 — Cierre documental specs 014–019 + commit 021 API-first:**
 - Spec 014: Business Rules GOV-01..GOV-12, secciones 1–19, baseline sin `missing-business-rules`; DD-3/T29 pendiente.
 - Spec 015: return con `destinationLocationId?`, scrap con `disposition`; 016 puede extender `ConfirmEntryHandler`.

@@ -55,9 +55,9 @@ Este repositorio es **AI-Native**: Git es la única fuente de verdad. Ningún ag
 **IDs:** ULID 26 chars (VARCHAR), `AbstractUlid` en Shared Kernel
 **Events:** Domain Events internos (array + pullDomainEvents) + Symfony Messenger async
 
-## Bounded Contexts (13 BCs + Shared Kernel)
+## Bounded Contexts (8 BCs + 6 filas transversales + Shared Kernel)
 
-**Estado real por BC → `CONTEXT.md` §2** (tabla maestra con % y conteos verificados). No duplicar aquí.
+**Estado real por BC → `CONTEXT.md` §2** (tabla maestra con % y conteos verificados). No duplicar aquí. Las 6 filas transversales (`Cross-BC` + 5 módulos/features: `010a Employee-User`, `010b SparePart Scope`, `011 Notifications Stock`, `012 Multi-Item Request`, `013 ATM Module Tree`) no son BCs independientes.
 
 ## Workflow Multi-Agente
 

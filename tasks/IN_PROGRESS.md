@@ -1,10 +1,35 @@
 # tasks/IN_PROGRESS.md — Trabajo en Curso
 
-> **Actualizado:** 2026-11-06 (cierre documental 014–019 + commit 021)
+> **Actualizado:** 2026-11-12 (Sprint 0: correcciones QA + ADR-014..018)
 
 ---
 
-## Cerrado: cierre documental specs 014–019 (2026-11-06)
+## En curso: Sprint 0 — correcciones QA + ADRs (2026-11-12)
+
+**Objetivo:** cerrar los blockers de QA de 014–019, formalizar las decisiones ADR-014..018 y dejar el Sprint 0 con re-QA aprobado y listo para commit.
+
+| # | Elemento | Estado | Evidencia |
+|---|----------|--------|-----------|
+| 1 | Spec 014 | Corregido | GOV-02 alineado a 7 gates; `composer audit` recomendado/local y job `security` pendiente; §6/§9/§10/§18 |
+| 2 | Spec 015 | Corregido | BR-14/`manual_input`; ADR-015 aceptado; O-01 fase 2 planificada |
+| 3 | Spec 016 | Corregido | Cadena de moneda, `CostLayerAllocationService`, CAs 19–23, §7/§9 |
+| 4 | Spec 017 | Corregido | Eventos pause/resume/revoke, §5 callers, §9 wiring, §11 scheduler/CLI; B-01 resuelto por ADR-014 |
+| 5 | Spec 018 | Corregido | `MigrationIdMap` rollback/unique generado, CA-LM32, Q-LM11, `MigrationIdMapStatus` |
+| 6 | Spec 019 | Corregido | `analytics_export_download`, `ImportPortRegistry`, `StockOpeningImportPort`, `ExportFileStorageInterface`, Q11/Q12 |
+| 7 | ADR-014..018 | Creados | Tracking, Parts migration, ARP, CRM y Analytics; índice ADR y `docs/architecture.md` actualizados |
+| 8 | Gates | OK | `composer check` verde (2026-11-12): 2.165 tests / 5.867 assertions; PHPStan 0; CS 0/2.404; wiring 348/0; spec 22/22; OpenAPI OK; validate 28 OK/6 baseline |
+| 9 | Re-QA | Aprobado | 014–019 aprobados por QA (2026-11-12); 016/017/018/019 con observaciones no bloqueantes resueltas |
+| 10 | Commit | Pendiente | Working tree con cambios intencionales del Sprint 0 |
+
+**Próximo paso:** commit del Sprint 0 (gates finales verdes y re-QA aprobado); después implementar ERP core 016+018 y desbloquear 018 con dump legacy/plantilla Excel. Luego cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
+
+**Bloqueos:** 017 B-02..B-04; 018 B-01..B-03; 014 DD-3/T29; 016 seeds/ADR redondeo; 019 seed permisos; frontend 020 no iniciado.
+
+---
+
+## Cerrado: cierre documental inicial specs 014–019 (2026-11-06)
+
+> Estado vigente: ver **Sprint 0** arriba. Esta sección conserva la evidencia del cierre inicial.
 
 **Objetivo:** dejar los specs 014–019 completos, alineados a ADR-013 y listos para QA final, tras la primera revisión del QA-Reviewer.
 
@@ -15,14 +40,14 @@
 | 3 | Spec 016 | Reescrito | ADR-013: `Entry` + `EntryProcurement` 1:1, sin `GoodsReceipt`; `CostLayer` con `entryId`/`entryItemId` nullable + `source`; fórmula `baseUnitCost`/`landedUnitCost`; eventos con consumidores concretos |
 | 4 | Spec 017 | Completo | Secciones 4–13 (Aggregates, Commands, Queries, Events, Cross-BC, Wiring, API, Console, Open Questions, DoD); bloqueado por B-01..B-04 |
 | 5 | Spec 018 | Corregido | Referencias de deuda `§12.5` → `§12.3`; stock opening vía `Entry`; bloqueado por B-01..B-03 |
-| 6 | Spec 019 | Corregido | 10 preguntas resueltas; `client_portal` sin analytics v1; unique key con `dimension_id` NOT NULL + centinela `""`; export POST + download GET; importadores a `migration:stock-opening`; `ProcessImportMessage` async; `SeedAnalyticsPermissionsCommand` |
+| 6 | Spec 019 | Corregido | 10 preguntas resueltas; `client_portal` sin analytics v1; unique key con `dimension_id` NOT NULL + centinela `""`; export POST + download GET; importadores a `ImportStockOpeningCommand`; `ProcessImportMessage` async; `SeedAnalyticsPermissionsCommand` |
 | 7 | Gate spec | OK | `php bin/spec-check.php`: 22/22 OK; baseline 9; 0 warnings de status |
 | 8 | QA inicial | Con observaciones | 014/015/016/019 rechazados y corregidos; 017/018 aprobados con observaciones; re-QA final pendiente |
 | 9 | Commit | OK | `79023d1` — 192 archivos; working tree limpio |
 
-**Próximo paso:** re-ejecutar QA-Reviewer 014–019; resolver colisión ADR-014 (Tracking BC vs migración de partes); después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
-**Bloqueos de implementación:** 017 B-01..B-04; 018 B-01..B-03; 014 DD-3/T29; 016 seeds/ADR redondeo; 019 QA/seed permisos; colisión ADR-014.
+**Bloqueos de implementación:** 017 B-01..B-04; 018 B-01..B-03; 014 DD-3/T29; 016 seeds/ADR redondeo; 019 QA/seed permisos.
 
 ---
 
@@ -43,7 +68,7 @@
 | 9 | Gates | OK | `composer check`: 2.165 tests / 5.867 assertions; PHPStan 0; CS 0/2.404; wiring 348/0; spec 22/22; validate 28 OK/6 warnings baseline |
 | 10 | UI web legacy | Revertida | Templates Twig de 021 restaurados; no se modifica UI legacy (frontend separado ADR-012) |
 
-**Próximo paso:** cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado sobre la API; reanudar 020.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 **Deuda registrada:** `EntryConfirmed` sin publisher; importers de stock crean stock directo (ADR-013/018); CAs web de 021 diferidas al frontend separado.
 
@@ -61,7 +86,7 @@
 | 4 | Gates | OK | `composer check`: 2.108 tests / 5.726 assertions; PHPStan 0; CS 0/2.390; wiring 349/0; spec 21/21; validate 28 OK/6 baseline |
 | 5 | Specs y docs | OK | `specs/004-inventory/spec.md` y `tasks.md` actualizados; G-02/G-07 cerrados; G-03 limitado a aplicación de stock |
 
-**Próximo paso:** cerrar G-01 (scoping de movimientos) y G-03 (aplicar ajustes de stock al aprobar conteo), perfiles de import Organization y destinatarios Notification; después reanudar 020.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 ---
 
@@ -78,7 +103,7 @@
 | 5 | Tests y gates | OK | `composer check` verde: 2.103 tests / 5.661 assertions; PHPStan 0; CS 0/2.388; wiring 349/0; spec 21/21; validate 28 OK/6 baseline |
 | 6 | Verificación SQL real | OK | `dbal:run-sql` contra `cmscomec_orbis`; queries de terminales, CAT, dashboard y reporte técnico sin error |
 
-**Próximo paso:** cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; después reanudar 020. (G-07 cerrado el 2026-10-27.)
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 **Riesgos residuales (fuera de este paquete):**
 - `TicketActionController` solo exige `IS_AUTHENTICATED` en varias acciones (`start-journey`, `register-finding`, `cancel`, `delete`, etc.); un `client_portal` podría mutar tickets ajenos conociendo el ID. Revisar gates por acción en el hardening de 020.
@@ -109,7 +134,7 @@
 | 15 | Seed de usuarios demo | OK | `app:seed:demo-users`; `coordinador`, `tecnico`, `supervisor` |
 | 16 | Spec 020 frontend shell | APROBADO por QA (2026-10-26) | `specs/020-frontend-shell/spec.md`; blockers cerrados; `spec-check` 0 errores; QA task `ses_e86d43c15ffeqB7WNCHJXMpDIo` |
 
-**Próximo paso:** implementar backend del spec 020 aprobado (dominio tickets, scope, auth cookie/CSRF, seeds, OpenAPI) y luego scaffold de `frontend/`; después 018 staging/dry-run e implementar 015 → 003 → 016 → 017.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 ---
 
@@ -156,7 +181,7 @@
 | 14 | Contrato OpenAPI gratuito | ✅ decisión | `swagger-php` + `openapi-typescript` + `openapi-fetch`; sin servicios pagos |
 | 15 | Migración legacy | ✅ spec, ⏳ alcance | `018-legacy-migration`: ciudades/zonas/clientes/sitios/terminales/assignments/partes; sin tickets; stock por Excel |
 
-**Próximo paso:** implementar backend del spec 020 aprobado (dominio tickets, scope, auth cookie/CSRF, seeds, OpenAPI) y luego scaffold de `frontend/`; después 018 staging/dry-run e implementar 015 → 003 → 016 → 017.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 ---
 
@@ -173,7 +198,7 @@
 | 5 | Docs sincronizados (AGENTS, CONTEXT, ai-protocol, spec 014) | ✅ | diff pendiente de commit |
 | 6 | Gates completos | ✅ | `composer check` exit 0 (test 2091/5615, stan 0, cs 0, wiring 0 nuevos, spec 0 errores, validate 0 errores) |
 
-**Próximo paso:** implementar backend del spec 020 aprobado (dominio tickets, scope, auth cookie/CSRF, seeds, OpenAPI) y luego scaffold de `frontend/`; después 018 staging/dry-run e implementar 015 → 003 → 016 → 017.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 ---
 
@@ -191,7 +216,7 @@
 | 6 | Validar gates, commit y push | ✅ |
 | 7 | Purgar secretos del historial (`.env*`, OpenRouter key) | ✅ |
 
-**Próximo paso:** implementar backend del spec 020 aprobado (dominio tickets, scope, auth cookie/CSRF, seeds, OpenAPI) y luego scaffold de `frontend/`; después 018 staging/dry-run e implementar 015 → 003 → 016 → 017.
+**Próximo paso:** re-ejecutar QA-Reviewer 014-019; ADR-014 (Tracking) y ADR-015 (Parts migration) ya resueltos; después cerrar G-01/G-03 de Inventory, perfiles de import Organization y destinatarios Notification; construir frontend separado (ADR-012) sobre la API; reanudar 020. Visión ERP/CRM + ARP registrada: CRM planificado como `specs/022-crm-core` (no urgente) después de ERP core + frontend/analytics.
 
 ---
 

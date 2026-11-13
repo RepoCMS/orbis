@@ -19,6 +19,11 @@ This directory contains Architecture Decision Records (ADRs) for the Orbis proje
 | ADR-011 | Table Prefixes per Bounded Context | Accepted | 2026-08-06 |
 | ADR-012 | API-first, front universal React/Expo y retiro progresivo de Twig | Accepted | 2026-10-23 |
 | ADR-013 | Entry como recepción canónica de stock y relación con GoodsReceipt (016) | Accepted | 2026-10-28 |
+| ADR-014 | Tracking como Bounded Context de soporte | Accepted | 2026-11-11 |
+| ADR-015 | Migración de SerializedStock a PartInstance y convivencia 1:1 | Accepted | 2026-11-11 |
+| ADR-016 | Capa agentica ARP sobre la Application layer | Accepted | 2026-11-11 |
+| ADR-017 | CRM como Bounded Context de soporte sobre Client y Support | Accepted | 2026-11-11 |
+| ADR-018 | Analytics como módulo transversal read-only sobre los BCs | Accepted | 2026-11-12 |
 
 ---
 

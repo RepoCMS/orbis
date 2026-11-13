@@ -1,7 +1,7 @@
 # Spec: Parts Lifecycle & Traceability
 
 **Spec path**: `specs/015-parts-lifecycle/spec.md`
-**Status**: draft
+**Status**: approved by QA (2026-11-12; implementación pendiente)
 **Owner**: Jael Parrales
 **Requirements**: `REQ-INV-015-01` a `REQ-INV-015-16`
 **Created**: 2026-10-23
@@ -26,7 +26,7 @@ Este spec define el ciclo de vida de partes serializadas y no serializadas, desd
 **Convivencia con 021 y ADR-013:**
 
 - `PartInstance` es el **target de trazabilidad**.
-- `SerializedStock` sigue siendo el **libro de stock** hasta la migración definitiva (fase 2, ADR-014 pendiente).
+- `SerializedStock` sigue siendo el **libro de stock** hasta la migración definitiva (fase 2, ADR-015 aceptado).
 - `PartInstance.sourceSerializedStockId` vincula 1:1 (nullable, único) una instancia con su registro de stock.
 - Crear `PartInstance` desde registro/backfill **no crea stock ni duplica cantidades**; solo la transformación crea el stock target de su salida. 015 no modifica `ConfirmEntryHandler`; 016 podrá extenderlo para costos/recepción de compra.
 - El aprovisionamiento es perezoso (`PartInstanceProvisioner`) y el backfill es un comando idempotente.
@@ -42,7 +42,7 @@ Este spec define el ciclo de vida de partes serializadas y no serializadas, desd
 - Escritura de stock desde Support; Support solo consume IDs/eventos.
 - Borrado físico de historial de partes.
 - Reparación individual de productos no serializados.
-- Sustituir `SerializedStock` en esta fase; la migración definitiva requiere ADR-014 (pendiente de crear).
+- Sustituir `SerializedStock` en esta fase; la migración definitiva requiere ADR-015 (aceptado; fase 2).
 
 ---
 
@@ -63,7 +63,7 @@ Este spec define el ciclo de vida de partes serializadas y no serializadas, desd
 | BR-11 | **Vida en campo (PL-11).** `installedAt`, `removedAt`, `fieldDays`, `failureCount` y `reconditionCount` se calculan desde instalaciones, eventos e intervenciones; no se almacenan contadores mutables duplicados. | `GetPartLifecycle` y `GetTerminalPartHistory` devuelven días en campo y fallas coherentes con las instalaciones/remociones; no existe columna `fieldDays` editable. |
 | BR-12 | **Condición interna vs comercial (PL-12).** `conditionInternal` (`new`, `repaired`, `transformed`, `refurbished`, `scrapped`) es para trazabilidad. `conditionCommercial` (`new`, `refurbished`, `remanufactured`, `used`) se muestra al cliente. Una parte con `reconditionCount > 0` o condición interna distinta de `new` no puede declararse comercialmente `new`. | Reparar/transformar y luego intentar `conditionCommercial = new` devuelve 422; una parte nueva sin intervenciones sí puede ser comercial `new`. |
 | BR-13 | **Vista de cliente (PL-13).** El cliente ve SKU comercial, descripción, garantía y condición comercial; no ve diagnóstico, costos, evidencias internas ni historial de reparaciones. La API de cliente no expone campos internos. | `GetPartLifecycle` con `commercialOnly=true` devuelve solo campos comerciales; una respuesta de staff incluye historial; el portal de cliente se compone en Support/020 y no recibe campos internos. |
-| BR-14 | **Fuentes de catálogo (PL-14).** Revisiones y BOM registran `source`, `sourceVersion` y vigencia. Precedencia de fuente para la revisión vigente: `e_partner` > `manual` > `legacy` > `manual_input`. Un manual desactualizado no reemplaza una revisión vigente de e-partner. | Importar un manual con el mismo `partNumber` no supersede la revisión activa de e-partner; la respuesta muestra `source` y `sourceVersion`; una revisión manual puede superseder a otra manual. |
+| BR-14 | **Fuentes de catálogo (PL-14).** Revisiones y BOM registran `source`, `sourceVersion` y vigencia. Precedencia de fuente para la revisión vigente: `e_partner` > `manual` > `legacy` > `import`. Un manual o import desactualizado no reemplaza una revisión vigente de e-partner. `manual_input` es un valor exclusivo de `BomSource`; no existe en `PartNumberSource`. | Importar una revisión `import` o `manual` con el mismo `partNumber` no supersede la revisión activa de e-partner; una revisión `import` no supersede una `manual` vigente; la respuesta muestra `source` y `sourceVersion`; una revisión manual puede superseder a otra manual. |
 | BR-15 | **No eliminación (PL-15).** Una parte o revisión con historial no se elimina. Se retira con `ScrapPart` y `disposition=scrapped|lost|consumed`, con motivo y actor; las entidades de historial no tienen `DELETE`. | `DELETE` sobre partes/revisiones/instalaciones/retornos/reparaciones/transformaciones no está expuesto; `ScrapPart` exige motivo/disposición y deja el historial consultable. |
 | BR-16 | **No serializados (PL-16).** Los lotes (`NonserializedStock`) conservan producto, `partNumberRevisionId`, cantidad, ubicación y origen. No tienen serial, instalación individual ni reparación individual; se ajustan por cantidad/movimiento. | Instalar o reparar un producto no serializado devuelve error; un lote conserva su revisión y cantidad; los reportes lo muestran como lote, no como parte serializada. |
 | BR-17 | **Convivencia sin doble stock (021).** `PartInstance.sourceSerializedStockId` es nullable y único; máximo 1:1. Crear `PartInstance` no crea stock. `SerializedStock` sigue siendo el libro de stock; una parte instalada se marca `INSTALLED`, una removida `IN_TRANSIT`, y ambas se excluyen de disponibilidad. `ConfirmEntryHandler` de 021 no se modifica. | Confirmar una entrada de 021 sigue creando solo `SerializedStock`; el aprovisionamiento enlaza el stock existente; el conteo de stock no cambia; instalar marca `INSTALLED`; remover marca `IN_TRANSIT`; el retorno define disponibilidad o baja. |
@@ -119,6 +119,8 @@ Este spec define el ciclo de vida de partes serializadas y no serializadas, desd
 | CA-36 | Terminal con BOM | Se consulta `GetTerminalPartCoverage` | Devuelve posiciones registradas vs no registradas; no obliga a completar el censo. |
 | CA-37 | Frontend/consumidor | Se revisa el spec/implementación | No hay tareas Twig/Stimulus nuevas; la UI se implementa en 020; los endpoints son `/api/v1`. |
 | CA-38 | Support recibe un cambio de parte | Se publica `PartInstalled`/`PartRemoved` | Support consume solo IDs; no escribe stock; el `ticketId` se conserva si fue enviado. |
+| CA-39 | Revisión vigente `e_partner` | Se importa una revisión `import` con el mismo `partNumber` | La revisión `e_partner` sigue vigente; la `import` se registra como histórica/no supersede; `source` y `sourceVersion` son visibles. |
+| CA-40 | Revisión vigente `manual` | Se importa una revisión `import` con el mismo `partNumber` | La `manual` sigue vigente; la `import` no la supersede y queda registrada con su `sourceVersion`. |
 
 ---
 
@@ -336,7 +338,7 @@ Se conserva la tabla `stock_transformations`; no se crea `inventory_transformati
 | `optional` | bool | Parte opcional. |
 | `consumable` | bool | Consumible de reparación. |
 | `effectiveFrom`, `effectiveTo` | date | Vigencia. |
-| `source` | `BomSource` | `manual`, `e_partner`, `legacy`, `manual_input`. |
+| `source` | `BomSource` | `manual`, `e_partner`, `legacy`, `manual_input`. `manual_input` solo aplica a BOM; no a `PartNumberRevision`. |
 | `sourceVersion`, `sourcePage` | ?string/?int | Trazabilidad de catálogo. |
 | `active` | bool | Vigente. |
 
@@ -439,7 +441,7 @@ Se conserva la tabla `stock_transformations`; no se crea `inventory_transformati
 - `RemovePartCommand`: `partInstanceId` o `installationId`, `removedBy`, `removedAt`, `removalReason`, `ticketId`, `evidenceIds`. Cierra la instalación activa; la parte queda `removed`; el stock pasa a `IN_TRANSIT` y sigue no disponible hasta el retorno.
 - `RegisterPartReturnCommand`: `partInstanceId`, `ticketId`, `terminalAssignmentId`, `reason`, `diagnosis`, `receivedBy`, `receivedAt`, `destination`, `destinationLocationId`, `evidenceIds`. Valida que no esté instalada; mapea destino: `stock` → parte `in_stock`, stock `AVAILABLE`; `lab` → parte `in_lab`, stock `DAMAGED`; `transformation` → parte `pending_transformation`, stock `DAMAGED`; `scrap` → parte `scrapped`, stock `DECOMMISSIONED`. `destinationLocationId` es obligatorio para `stock`/`lab`.
 - `SendPartToLabCommand`: `partInstanceId` (o `serializedStockId` legacy), `laboratoryId`, `assignedById`, `priority`, `notes`. Valida laboratorio; abre `Repair` pending; marca stock `DAMAGED` y parte `in_lab`.
-- `CompleteRepairCommand`: `repairId`, `completionNotes`, `diagnosis`, `actions`, `tests`, `result=repaired`, `cost`, `approvedBy`, `evidenceIds`, `actorId`. Verifica límite/snapshot; completa reparación; incrementa `reconditionCount`; actualiza condición; publica `PartRepaired`. Un resultado `not_repairable` se rechaza y se canaliza por `MarkRepairUnrepairableCommand`.
+- `CompleteRepairCommand`: `repairId`, `completionNotes`, `diagnosis`, `actions`, `tests`, `result=repaired`, `cost`, `approvedBy`, `evidenceIds`, `actorId`. Verifica límite/snapshot; completa reparación; incrementa `reconditionCount`; actualiza condición; libera el stock serializado (`DAMAGED` → `AVAILABLE`); publica `PartRepaired`. Un resultado `not_repairable` se rechaza y se canaliza por `MarkRepairUnrepairableCommand`.
 - `TransformPartCommand`: `sourcePartInstanceId` (o `serializedStockId` legacy), `laboratoryId`, `newProductId`, `newSerialNumber`, `reason`, `performedById`, `evidenceIds`, `approvedBy`. Crea `PartInstance` target, su `SerializedStock` target en laboratorio y movimientos `EXIT`/`ENTRY`; el origen queda `transformed` y su stock `DECOMMISSIONED`; publica `PartTransformed`.
 - `ScrapPartCommand`: `partInstanceId`, `disposition` (`scrapped`/`lost`/`consumed`), `reason`, `actorId`, `evidenceIds`. Marca el estado terminal elegido; no elimina; stock `DECOMMISSIONED`.
 - `SetRepairPolicyCommand`: `productId`, `category`, `maxRepairs`, `requiresApprovalAfter`, `active`, `actorId`. Valida exclusividad producto/categoría.
@@ -679,7 +681,7 @@ No se agregan comandos de UI ni tareas Twig. Los importadores web legacy existen
 
 | # | Pendiente | Dueño | Estado / blocker |
 |---|---|---|---|
-| O-01 | Migración definitiva de `SerializedStock` a `PartInstance` y retiro del libro legacy. | Arquitectura | Abierta; requiere ADR-014 (fase 2). **No bloquea 015**; 015 convive 1:1. |
+| O-01 | Migración definitiva de `SerializedStock` a `PartInstance` y retiro del libro legacy. | Arquitectura | Planificada; ADR-015 aceptado fija la fase 2. **No bloquea 015**; 015 convive 1:1. |
 | O-02 | Retención legal exacta del historial de partes y evidencias. | Negocio/Legal | Abierta; blocker de producción, no de implementación. Se conserva todo el historial hasta definición. |
 | O-03 | UI de partes/BOM/lifecycle. | Frontend (020) | Fuera de 015; se implementa en el frontend Expo contra `/api/v1`. |
 | O-04 | Costeo/valorización de reparaciones y transformaciones. | 016 | Fuera de 015; 015 solo persiste `cost` nullable. |
@@ -742,7 +744,7 @@ Reglas de convivencia:
 3. `PartInstance` puede existir sin `SerializedStock` solo para baseline/import histórico; en ese caso no se contabiliza stock.
 4. `SerializedStock` sigue siendo la fuente de disponibilidad; `PartInstance.status=installed` implica `SerializedStockStatus=INSTALLED`, y `removed` implica `IN_TRANSIT`; ambos se excluyen del stock disponible.
 5. `RegisterPartReturn` decide el destino y actualiza el stock (`AVAILABLE`, laboratorio, transformación o `DECOMMISSIONED`) sin crear stock nuevo, salvo que el destino sea transformación: `TransformPartHandler` crea el `SerializedStock` target como salida de la transformación.
-6. El backfill enlaza lo existente; no crea stock ni duplica seriales. La migración definitiva es fase 2 (ADR-014, pendiente).
+6. El backfill enlaza lo existente; no crea stock ni duplica seriales. La migración definitiva es fase 2 (ADR-015, aceptado).
 
 ---
 

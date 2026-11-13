@@ -1,9 +1,9 @@
 # ROADMAP.md — Hoja de Ruta del Proyecto Orbis
 
 > **Propósito:** Visión de fases, estado real por BC y objetivos por horizonte de tiempo.
-> **Fuente de verdad de estado:** `CONTEXT.md` (2026-11-06) — toda cifra de % proviene de allí.
-> **Actualizado:** 2026-11-06
-> **Último commit referenciado:** `8fe890d` (estado post-cierre 014–019)
+> **Fuente de verdad de estado:** `CONTEXT.md` (2026-11-12) — toda cifra de % proviene de allí.
+> **Actualizado:** 2026-11-12
+> **Último commit referenciado:** `e3aaa33` (visión ERP/CRM + ARP)
 
 ---
 
@@ -15,20 +15,20 @@
 | **1** | Refactor de contexto | 2026-08-05 | ✅ Completada | `a7b59c6` (CONTEXT.md), `a59b778` (split AGENTS.md), `d71b25f` (roles opencode), `a68eabc` (env cleanup + validación) |
 | **2** | **Transición AI-Native Repository** | 2026-08-06 → 2026-10-22 | ✅ Completada | `AGENTS.md` + `CONTEXT.md` + `docs/ai-protocol.md`; entry points duplicados eliminados (ver `docs/history.md` §7) |
 | **3** | Cerrar specs con discrepancia | próximos meses | ⬜ Pendiente | `docs/history.md` §4 |
-| **4** | Reportes / importers / deuda técnica | fase media | ⬜ Pendiente | Reportes P2/P3 restantes, Location tests, prefijos de tablas (ADR-013) |
+| **4** | Reportes / importers / deuda técnica | fase media | ⬜ Pendiente | Reportes P2/P3 restantes, Location tests, prefijos de tablas (ADR-011) |
 | **5** | Seguridad e infraestructura | fase media/larga | ⬜ Pendiente | Decisión bcrypt vs argon2 (#42), provider email real |
-| **6** | **ERP/CRM completo + capa agentica (ARP)** | 2026-11 → 2027 | ⬜ Pendiente | Visión 2026-11-06; orden ERP core → frontend/analytics → CRM (no urgente) → agentic read-only |
+| **6** | **ERP/CRM completo + capa agentica (ARP)** | 2026-11 → 2027 | ⬜ Pendiente | Visión 2026-11-11; orden ERP core → frontend/analytics → CRM (no urgente) → agentic read-only |
 
-### 1.1 Visión ERP/CRM + ARP (2026-11-06)
+### 1.1 Visión ERP/CRM + ARP (2026-11-11)
 
 **Objetivo:** evolucionar Orbis a un ERP/CRM completo con capa agentica, sin romper DDD/Hexagonal/CQRS.
 
 | Fase | Alcance | Estado |
 |---|---|---|
-| **ERP core** | 016 compras/costos, 018 migración legacy, 019 analytics sobre datos limpios | Pendiente |
+| **ERP core** | 016 compras/costos, 018 migración legacy, 019 analytics sobre datos limpios | Specs en corrección final; implementación pendiente |
 | **Frontend/analytics** | 020 frontend separado sobre `/api/v1`; Twig legacy | Pendiente |
-| **CRM (no urgente)** | `specs/022-crm-core`: leads, oportunidades, pipeline, actividades, cotizaciones; extiende Client/Support | Planificado |
-| **Agentic (ARP)** | BC de soporte `Agent`: tool registry, permisos, auditoría, aprobación humana; read-only primero | Planificado |
+| **CRM (no urgente)** | `specs/022-crm-core`: leads, oportunidades, pipeline, actividades, cotizaciones; extiende Client/Support (ADR-017) | Planificado |
+| **Agentic (ARP)** | BC de soporte `Agent`: tool registry, permisos, auditoría, aprobación humana; read-only primero (ADR-016) | Planificado |
 
 **Reglas:**
 - El CRM no se implementa hasta cerrar ERP core + frontend/analytics.
@@ -58,7 +58,7 @@ Ver [`CONTEXT.md`](./CONTEXT.md) §2 (fuente única). Este documento no duplica 
 | 7 agent configs opencode (`.opencode/agent/`) | ✅ 2026-08-05 | git `d71b25f` |
 | Env cleanup (secrets fuera de git) + scripts de validación | ✅ 2026-08-05 | git `a68eabc` |
 | ADR-001..008 (DDD+Hexagonal, CQRS, ULID, DBAL types, Doctrine, Messenger, Shared Kernel, Soft Delete) | ✅ 2026-08-06 | git `5b49841`, `26d84d0` |
-| ADR-011 (TransactionManager), ADR-012 (Event Cascade), ADR-013 (Table Prefixes) en `docs/adr/` | ✅ Existen en el repo (⚠️ no indexados en docs/adr/README.md) | CHANGELOG.md [Unreleased] |
+| ADR-009 (TransactionManager), ADR-010 (Event Cascade), ADR-011 (Table Prefixes), ADR-012 (API-first), ADR-013 (Entry), ADR-014..018 (Tracking/Parts/ARP/CRM/Analytics) | ✅ Indexados en `docs/adr/README.md` (2026-11-12) | CHANGELOG.md, ADRs |
 | 8 módulos documentados (`docs/modules/`: client, expense, identity, inventory, location, notification, organization, support) | ✅ Verificado 2026-08-06 | filesystem |
 | Support REST API: 15 endpoints del ciclo de ticket + dashboard | ✅ 2026-05-19 | git `ba15d8c`, CHANGELOG.md |
 
@@ -76,6 +76,7 @@ Ver [`CONTEXT.md`](./CONTEXT.md) §2 (fuente única). Este documento no duplica 
 | 4 | Completar spec de **Organization BC** (~95% → objetivo 95%) | ⚠️ Verificar gaps | `CONTEXT.md` §2, `docs/history.md` §4 |
 | 5 | Completar spec de **Client BC** (~95% → objetivo 95%) | ⚠️ Verificar gaps | `CONTEXT.md` §2, `docs/history.md` §4 |
 | 6 | Decidir bcrypt vs argon2 (#42) | ❓ Pendiente | `CONTEXT.md` §4 |
+| 7 | Cerrar Sprint 0: re-QA 014-019, ADR-014..018 y commit | ✅ Re-QA aprobado; commit pendiente | `CONTEXT.md` §0 |
 
 ### 4.2 Fase media — 3 meses
 
@@ -83,10 +84,11 @@ Ver [`CONTEXT.md`](./CONTEXT.md) §2 (fuente única). Este documento no duplica 
 |---|----------|--------|--------|
 | 1 | Identity Dashboard KPIs (6 KPIs según docs/analytics.md F.1.2) | ⬜ Pendiente | `CONTEXT.md` §5, `docs/analytics.md` F.1.2 |
 | 2 | Tests para Location BC (hoy 7 tests, API-only, sin interfaz web) | ⬜ Pendiente | `CONTEXT.md` §2, `docs/history.md` §1 |
-| 3 | Migración de prefijos de tablas: Inventory BC (`stock_`/`serial_`/`inventory_` → `{bc}_`) | ⬜ Pendiente | CHANGELOG.md ADR-013, docs/history.md deuda #7 |
+| 3 | Migración de prefijos de tablas: Inventory BC (`stock_`/`serial_`/`inventory_` → `{bc}_`) | ⬜ Pendiente | CHANGELOG.md ADR-011, docs/history.md deuda #7 |
 | 4 | Cerrar deuda técnica de naming (factory methods, controllers, domain events dual) | ⬜ Pendiente | docs/history.md §2 |
-| 5 | Indexar ADR-011..013 en `docs/adr/README.md` + resolver ausencia de ADR-009/010 | ⬜ Pendiente | filesystem | 
+| 5 | Mantener índice ADR actualizado (ADR-001..017); ADR-009/010 existen | ✅ Completado 2026-11-11 | `docs/adr/README.md` |
 | 6 | Verificar wiring de `SendNotification` (sin caller ni tests según docs/history.md) | ⚠️ Verificar | docs/history.md §1 #4 |
+| 7 | Implementar ERP core 016 (compras/costos) + 018 (migración legacy) | ⬜ Pendiente | `specs/016`, `specs/018` |
 
 ### 4.3 Fase larga — 6+ meses
 
@@ -103,7 +105,7 @@ Ver [`CONTEXT.md`](./CONTEXT.md) §2 (fuente única). Este documento no duplica 
 
 ---
 
-## 5. Blockers Activos (CONTEXT.md §7)
+## 5. Blockers Activos (CONTEXT.md §4)
 
 | # | Issue | Estado |
 |---|-------|--------|
@@ -112,6 +114,9 @@ Ver [`CONTEXT.md`](./CONTEXT.md) §2 (fuente única). Este documento no duplica 
 | #42 | bcrypt vs argon2 decisión | ❓ Pendiente |
 | B1 | Nombre incorrecto `ClientContractExpiringReportGenerator` en TODOS.md | ✅ Corregido 2026-08-05 |
 | B2–B5 | 5 specs con discrepancia vs AGENTS.md | ✅ AGENTS.md corregido 2026-08-05 (queda el trabajo de cerrar specs en Fase 3) |
+| S0 | Re-QA specs 014–019 | ⚠️ Correcciones aplicadas; aprobación/commit pendientes |
+| 017-B | B-02..B-04: team scoping, seed `tracking.*`, captura real en 020 | ⚠️ Bloquea implementación 017 |
+| 018-B | B-01..B-03: dump legacy, conditions, plantilla Excel | ⚠️ Bloquea implementación 018 |
 
 ---
 
