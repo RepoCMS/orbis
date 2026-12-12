@@ -40,11 +40,34 @@
             </div>
             <div>
                 <dt class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Ciudad</dt>
-                <dd class="text-sm text-gray-700">{{ location.city }}</dd>
+                <dd class="text-sm text-gray-700">{{ location.cityName }}</dd>
             </div>
             <div>
                 <dt class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Dirección</dt>
                 <dd class="text-sm text-gray-700">{{ location.address ?: '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Stock</dt>
+                <dd class="text-sm text-gray-700">
+                    {% if location.hasStock %}
+                        <span class="font-semibold text-gray-900">{{ location.totalStock }}</span>
+                        <span class="block text-xs text-gray-400">
+                            {{ location.serializedStockCount }} serializado(s) · {{ location.nonserializedStockQuantity }} no serializado(s)
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">Sin stock</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Disponibilidad</dt>
+                <dd class="text-sm text-gray-700">
+                    {% if location.canDelete %}
+                        <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-green-50 text-green-700">Disponible para eliminar</span>
+                    {% else %}
+                        <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">Con stock o movimientos pendientes</span>
+                    {% endif %}
+                </dd>
             </div>
         </dl>
     </div>

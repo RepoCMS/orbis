@@ -15,7 +15,15 @@
 
         <id name="id" type="transformation_id" column="id" length="26" />
 
-        <field name="serializedStockId"    type="serialized_stock_id"  column="serialized_stock_id"    length="26" />
+        <field name="serializedStockId"    type="serialized_stock_id"  column="serialized_stock_id"    length="26" nullable="true" />
+        <field name="sourcePartInstanceId" type="part_instance_id"     column="source_part_instance_id" length="26" nullable="true" />
+        <field name="targetPartInstanceId" type="part_instance_id"     column="target_part_instance_id" length="26" nullable="true" />
+        <field name="sourceReconditionCount" type="integer"            column="source_recondition_count" default="0" />
+        <field name="targetReconditionCount" type="integer"            column="target_recondition_count" default="0" />
+        <field name="stockOutMovementId"   type="string"               column="stock_out_movement_id"   length="26" nullable="true" />
+        <field name="stockInMovementId"    type="string"               column="stock_in_movement_id"    length="26" nullable="true" />
+        <field name="reason"               type="text"                 column="reason"                  nullable="true" />
+        <field name="evidenceIds"          type="json"                 column="evidence_ids" />
         <field name="laboratoryId"         type="location_id"          column="laboratory_id"          length="26" />
         <field name="performedById"        type="user_id"              column="performed_by_id"        length="26" />
         <field name="originalProductId"    type="product_id"           column="original_product_id"    length="26" />
@@ -27,6 +35,8 @@
 
         <indexes>
             <index name="idx_stock_transformations_serialized_stock_id" columns="serialized_stock_id" />
+            <index name="idx_stock_transformations_source_part" columns="source_part_instance_id" />
+            <index name="idx_stock_transformations_target_part" columns="target_part_instance_id" />
             <index name="idx_stock_transformations_laboratory_id"       columns="laboratory_id" />
             <index name="idx_stock_transformations_performed_by_id"     columns="performed_by_id" />
         </indexes>

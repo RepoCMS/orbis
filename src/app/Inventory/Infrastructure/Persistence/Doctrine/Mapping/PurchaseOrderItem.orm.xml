@@ -13,10 +13,22 @@
         <field name="productId"        type="product_id"         column="product_id"        length="26" />
         <field name="quantityOrdered"  type="integer"            column="quantity_ordered" />
         <field name="quantityReceived" type="integer"            column="quantity_received" />
+        <field name="partNumberRevisionId" type="part_number_revision_id" column="part_number_revision_id" length="26" nullable="true" />
+        <field name="description" type="string" column="description" length="255" nullable="true" />
+        <field name="unitPrice" type="decimal" column="unit_price" precision="12" scale="2" nullable="true" />
+        <field name="discount" type="decimal" column="discount" precision="12" scale="2" nullable="true" />
+        <field name="taxRate" type="decimal" column="tax_rate" precision="5" scale="2" nullable="true" />
+        <field name="expectedAt" type="datetime_immutable" column="expected_at" nullable="true" />
+        <field name="status" type="inventory_purchase_order_item_status" column="status" length="20" />
+        <field name="notes" type="string" column="notes" length="500" nullable="true" />
+        <field name="backorderExpectedAt" type="datetime_immutable" column="backorder_expected_at" nullable="true" />
+        <field name="backorderClosedAt" type="datetime_immutable" column="backorder_closed_at" nullable="true" />
+        <field name="backorderCloseReason" type="string" column="backorder_close_reason" length="255" nullable="true" />
 
         <indexes>
             <index name="idx_purchase_order_items_purchase_order_id" columns="purchase_order_id" />
             <index name="idx_purchase_order_items_product_id"        columns="product_id" />
+            <index name="idx_purchase_order_items_status"            columns="status" />
         </indexes>
 
     </entity>

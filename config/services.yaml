@@ -7,9 +7,6 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
-    app.standby_allowed_profiles:
-        - technician_field
-        - supervisor_technician
     app.reports_dir: '%kernel.project_dir%/var/reports'
 
 services:
@@ -160,6 +157,9 @@ services:
     App\Client\Domain\Repositories\ModelPartRepositoryInterface:
         class: App\Client\Infrastructure\Persistence\Doctrine\DoctrineModelPartRepository
 
+    App\Client\Domain\Repositories\SiteRepositoryInterface:
+        class: App\Client\Infrastructure\Persistence\Doctrine\DoctrineSiteRepository
+
     # Organization
     App\Organization\Domain\Repositories\EmployeeRepositoryInterface:
         class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineEmployeeRepository
@@ -210,14 +210,59 @@ services:
     App\Inventory\Domain\Repositories\PurchaseOrderItemRepositoryInterface:
         class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePurchaseOrderItemRepository
 
+    App\Inventory\Domain\Repositories\SupplierRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineSupplierRepository
+
     App\Inventory\Domain\Repositories\EntryRepositoryInterface:
         class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineEntryRepository
 
     App\Inventory\Domain\Repositories\EntryItemRepositoryInterface:
         class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineEntryItemRepository
 
+    App\Inventory\Domain\Repositories\EntryProcurementRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineEntryProcurementRepository
+
+    App\Inventory\Domain\Repositories\CostLayerRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineCostLayerRepository
+
+    App\Inventory\Domain\Repositories\LandedCostRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineLandedCostRepository
+
+    App\Inventory\Domain\Repositories\CostLayerAdjustmentRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineCostLayerAdjustmentRepository
+
     App\Inventory\Domain\Repositories\RepairRepositoryInterface:
         class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineRepairRepository
+
+    App\Inventory\Domain\Repositories\PartNumberRevisionRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePartNumberRevisionRepository
+
+    App\Inventory\Domain\Repositories\PartInstanceRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePartInstanceRepository
+
+    App\Inventory\Domain\Repositories\PartLifecycleEventRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePartLifecycleEventRepository
+
+    App\Inventory\Domain\Repositories\PartInstallationRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePartInstallationRepository
+
+    App\Inventory\Domain\Repositories\PartReturnRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePartReturnRepository
+
+    App\Inventory\Domain\Repositories\RepairPolicyRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineRepairPolicyRepository
+
+    App\Inventory\Domain\Repositories\ModelBomLineRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineModelBomLineRepository
+
+    App\Inventory\Domain\Repositories\PartCompatibilityRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrinePartCompatibilityRepository
+
+    App\Inventory\Domain\Repositories\RepairTemplateRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineRepairTemplateRepository
+
+    App\Inventory\Domain\Repositories\RepairSuggestedPartRepositoryInterface:
+        class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineRepairSuggestedPartRepository
 
     App\Inventory\Domain\Repositories\TransformationRepositoryInterface:
         class: App\Inventory\Infrastructure\Persistence\Doctrine\DoctrineTransformationRepository

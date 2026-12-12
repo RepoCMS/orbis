@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\PartInstance" table="inventory_part_instances">
+
+        <id name="id" type="part_instance_id" column="id" length="26" />
+
+        <field name="productId"                  type="product_id"                    column="product_id"                    length="26" />
+        <field name="serial"                     type="string"                        column="serial"                       length="100" />
+        <field name="currentRevisionId"          type="part_number_revision_id"       column="current_revision_id"          length="26" />
+        <field name="conditionInternal"          type="inventory_part_condition"      column="condition_internal"           length="20" />
+        <field name="conditionCommercial"        type="inventory_commercial_condition" column="condition_commercial"         length="20" />
+        <field name="reconditionCount"           type="integer"                       column="recondition_count"            default="0" />
+        <field name="maxReconditionSnapshot"     type="integer"                       column="max_recondition_snapshot"     default="5" />
+        <field name="failureCount"               type="integer"                       column="failure_count"                default="0" />
+        <field name="status"                     type="inventory_part_instance_status" column="status"                       length="30" />
+        <field name="currentLocationId"          type="location_id"                   column="current_location_id"          length="26" nullable="true" />
+        <field name="currentTerminalAssignmentId" type="string"                       column="current_terminal_assignment_id" length="26" nullable="true" />
+        <field name="sourcePartInstanceId"       type="part_instance_id"              column="source_part_instance_id"      length="26" nullable="true" />
+        <field name="sourceSerializedStockId"    type="serialized_stock_id"           column="source_serialized_stock_id"   length="26" nullable="true" />
+        <field name="createdAt"                  type="datetime_immutable"            column="created_at" />
+        <field name="updatedAt"                  type="datetime_immutable"            column="updated_at" />
+        <field name="removedAt"                  type="datetime_immutable"            column="removed_at"                   nullable="true" />
+        <field name="overrideGrantedAt"          type="datetime_immutable"            column="override_granted_at"          nullable="true" />
+        <field name="overrideGrantedBy"          type="user_id"                       column="override_granted_by"          length="26" nullable="true" />
+
+        <unique-constraints>
+            <unique-constraint name="uq_part_instances_serial" columns="serial" />
+            <unique-constraint name="uq_part_instances_source_stock" columns="source_serialized_stock_id" />
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_part_instances_product_status" columns="product_id,status" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

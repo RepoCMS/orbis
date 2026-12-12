@@ -331,7 +331,7 @@ Orbis debe arrancar con la operación real, no con datos vacíos. Migrar todo el
 
 **N/A.** La migración no define eventos de dominio ni subscribers propios. Los command handlers de negocio reutilizados publican sus eventos existentes (`ClientCreated`, `ProductCreated`, `UserRegistered`, `EmployeeCreated`, `EntryConfirmed` cuando tenga publisher, etc.), que ya tienen consumidores o deuda registrada. No se agregan eventos para no crear wiring ficticio ni consumidores huérfanos.
 
-> `EntryConfirmed` sigue sin publisher en 021; 018 no lo agrega. La deuda se mantiene en `docs/history.md` y `tasks/IN_PROGRESS.md`.
+> `EntryConfirmed` sigue sin publisher en 021; 018 no lo agrega. La deuda se mantiene en `docs/history.md` y `tasks/BOARD.md`.
 
 ---
 
@@ -520,4 +520,4 @@ Las contradicciones detectadas entre el spec anterior y el código actual están
 - `migration_id_maps`, `migration_issues` y `migration_reconciliation_results` consultables y auditables.
 - `composer check` verde y `php bin/spec-check.php` sin errores.
 - Blockers B-01/B-02/B-03 resueltos o aceptados formalmente por Operaciones/TI antes del cutover.
-- `CONTEXT.md`, `tasks/IN_PROGRESS.md`, `docs/history.md` y `docs/modules/*` actualizados al cerrar (fuera de este spec).
+- `CONTEXT.md`, `tasks/BOARD.md`, `docs/history.md` y `docs/modules/*` actualizados al cerrar (fuera de este spec).

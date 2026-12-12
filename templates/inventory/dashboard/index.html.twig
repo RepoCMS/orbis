@@ -63,7 +63,7 @@
             <p class="text-2xl font-bold text-gray-900 mt-1">{{ metrics.avgRepairTimeHours|number_format(1) }}h</p>
         </div>
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-            <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Fill rate</p>
+            <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Tasa de cumplimiento</p>
             <p class="text-2xl font-bold text-gray-900 mt-1">{{ metrics.fillRatePct }}%</p>
         </div>
     </div>
@@ -75,7 +75,7 @@
 
         {# Left: ABC analysis #}
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-            <h3 class="text-sm font-semibold text-gray-700 mb-4">ABC analysis</h3>
+            <h3 class="text-sm font-semibold text-gray-700 mb-4">Análisis ABC</h3>
             {% if metrics.abcAnalysis is not empty %}
             <ul class="divide-y divide-gray-100">
                 {% for item in metrics.abcAnalysis %}
@@ -219,7 +219,7 @@
             </div>
 
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-                <h3 class="text-sm font-semibold text-gray-700 mb-4">Dead stock (90d sin movimiento)</h3>
+                <h3 class="text-sm font-semibold text-gray-700 mb-4">Stock sin movimiento (90 días)</h3>
                 {% if metrics.deadStock90d is not empty %}
                 <div class="overflow-x-auto">
                     <table class="min-w-full text-sm">
@@ -242,7 +242,7 @@
                     </table>
                 </div>
                 {% else %}
-                <p class="text-sm text-gray-500 py-4 text-center">Sin dead stock</p>
+                <p class="text-sm text-gray-500 py-4 text-center">Sin stock sin movimiento</p>
                 {% endif %}
             </div>
         </div>

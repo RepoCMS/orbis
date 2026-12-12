@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Shared\Domain\Entities\ProcessedCommand" table="processed_commands">
+
+        <id name="id" type="processed_command_id" column="id" length="26" />
+
+        <field name="commandType"    type="string"             column="command_type"    length="255" />
+        <field name="idempotencyKey" type="string"             column="idempotency_key" length="64" />
+        <field name="processedBy"    type="user_id"            column="processed_by"    length="26" />
+        <field name="processedAt"    type="datetime_immutable" column="processed_at" />
+
+        <unique-constraints>
+            <unique-constraint name="uq_processed_commands_type_key" columns="command_type,idempotency_key" />
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_processed_commands_processed_by" columns="processed_by" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

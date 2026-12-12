@@ -14,7 +14,7 @@ Este repositorio es **AI-Native**: Git es la única fuente de verdad. Ningún ag
 1. cat AGENTS.md                # reglas + mapa de documentos (este archivo)
 2. cat docs/ai-protocol.md      # cómo trabajar: checkpoints, higiene, tokens
 3. cat CONTEXT.md               # §0 estado de sesión; §2 estado por BC
-4. cat tasks/IN_PROGRESS.md     # tarea activa y próximo paso
+4. cat tasks/BOARD.md           # tablero: TODO, en curso y hecho
 5. cat specs/{num}-{bc}/spec.md # solo el spec de la tarea actual
 ```
 
@@ -256,7 +256,7 @@ On CANCEL/REJECT:
 
 - **Specs:** `specs/{num}-{bc}/spec.md` (spec), `plan.md` (plan), `tasks.md` (tasks); reglas en `specs/README.md` y plantilla en `specs/_template.md`
 - **Context:** `CONTEXT.md` (estado de sesión + estado por BC), `ROADMAP.md` (hoja de ruta), `CHANGELOG_AI.md` (cambios de la transformación)
-- **Task board:** `tasks/TODO.md`, `tasks/IN_PROGRESS.md`, `tasks/DONE.md` — mover filas entre tableros al cerrar tareas
+- **Task board:** `tasks/BOARD.md` (único archivo con secciones TODO / IN PROGRESS / DONE) — mover filas entre secciones al avanzar o cerrar tareas
 - **Docs:** `docs/architecture.md`, `docs/coding-standards.md`, `docs/conventions.md`, `docs/glossary.md`, `docs/dependencies.md`, `docs/folder-structure.md`, `docs/analytics.md`, `docs/history.md`, `docs/ai-protocol.md`, `docs/codegraph.md`
 - **ADRs:** `docs/adr/README.md` (índice), `docs/adr/ADR-001..011`; decisiones no arquitectónicas en `docs/decisions/`
 - **Modules:** `docs/modules/{bc}.md` (uno por Bounded Context)

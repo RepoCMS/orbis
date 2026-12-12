@@ -184,6 +184,17 @@ final class SeedPermissionsCommand extends Command
         'inventory.report'        => 'Generar reportes del módulo de inventario',
         'inventory.import'        => 'Importar datos al módulo de inventario',
         'inventory.manage'        => 'Gestionar inventario (catálogo, bodegas y configuración)',
+        'inventory.purchase_order.create'          => 'Crear órdenes de compra',
+        'inventory.purchase_order.update'          => 'Editar y enviar órdenes de compra',
+        'inventory.purchase_order.close'           => 'Cerrar saldos pendientes de órdenes de compra',
+        'inventory.purchase_order.receive_override' => 'Autorizar sobrerrecepción de órdenes de compra',
+        'inventory.cost.view'                      => 'Ver costos, capas FIFO y valorización de inventario',
+        'inventory.cost.create'                    => 'Registrar capas de costo y costos de recepción',
+        'inventory.cost.allocate'                  => 'Asignar costos de importación (landed cost)',
+        'inventory.cost.approve'                   => 'Aprobar excepciones de costo y facturas duplicadas',
+        'inventory.price.view'                     => 'Consultar precios de venta y snapshots',
+        'inventory.price.manage'                   => 'Gestionar políticas y listas de precios',
+        'inventory.price.snapshot'                 => 'Congelar precios en cotizaciones, tickets y facturas',
 
         // ── Organization: Reportes ────────────────────────────────────────────
         'organization.report'     => 'Generar reportes del módulo de organización',

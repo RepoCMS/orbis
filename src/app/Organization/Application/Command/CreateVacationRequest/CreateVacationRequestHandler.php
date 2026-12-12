@@ -43,6 +43,13 @@ final readonly class CreateVacationRequestHandler
         $startDate = new DateTimeImmutable($command->startDate);
         $endDate   = new DateTimeImmutable($command->endDate);
 
+        $requestedById = null;
+        if ($command->requestedBy !== null && $command->requestedBy !== '') {
+            $requestedById = new EmployeeIdValueObject($command->requestedBy);
+            $this->employeeRepository->findById($requestedById)
+                ?? throw EmployeeNotFoundException::withId($command->requestedBy);
+        }
+
         // Validar que no existan períodos activos (SCHEDULED o IN_PROGRESS) que se solapen
         $overlapping = $this->periodRepository->findOverlappingByEmployee($employeeId, $startDate, $endDate);
         if (count($overlapping) > 0) {
@@ -64,10 +71,11 @@ final readonly class CreateVacationRequestHandler
         $id = new VacationRequestIdValueObject($this->idGenerator->generate());
 
         $vacationRequest = VacationRequest::request(
-            id:         $id,
-            employeeId: $employeeId,
-            startDate:  $startDate,
-            endDate:    $endDate,
+            id:          $id,
+            employeeId:  $employeeId,
+            startDate:   $startDate,
+            endDate:     $endDate,
+            requestedBy: $requestedById,
         );
 
         $this->vacationRequestRepository->save($vacationRequest);

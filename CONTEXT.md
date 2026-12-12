@@ -2,7 +2,7 @@
 
 > **Propósito:** única fuente de verdad del estado actual. Reglas en [`AGENTS.md`](./AGENTS.md); protocolo de trabajo en [`docs/ai-protocol.md`](./docs/ai-protocol.md).
 >
-> **Actualizado:** 2026-11-12
+> **Actualizado:** 2026-12-03
 
 ---
 
@@ -12,15 +12,15 @@
 |---|---|
 | Rama | `main` (origin: `https://github.com/RepoCMS/orbis.git`) |
 | Último commit | `30eebe4` — cierre Sprint 0 + ADR-014..018 (2026-11-13) |
-| Working tree | Limpio (sin cambios pendientes) |
-| Tarea activa | Sprint 0 cerrado y commiteado (`30eebe4`): specs 014-019 aprobados por QA, ADR-014..018 formalizados y documentación alineada. Spec 021 cerrado API-first. |
-| Próximo paso | Implementar ERP core 016+018; desbloquear 018 con dump legacy/plantilla Excel. Después frontend 020, analytics 019 y CRM 022. |
-| Blockers | 017 B-02..B-04 (`ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 016 seeds/ADR redondeo; 019 seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
-| BD local | `cmscomec_orbis` y `cmscomec_orbis_test` migradas a `Version20261028120000`; 6 tablas `inventory_*` nuevas; columnas `source_type`/`origin_reference`/costos y unicidad global de serial aplicadas; 11 roles + 105 permisos sembrados en dev; `ticket.view_own` activo en `client_portal`; admin y usuarios demo (`coordinador`, `tecnico`, `supervisor`) creados; `cmscomec_legacy` staging importado |
-| Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado) |
-| Última actualización | 2026-11-12 |
+| Working tree | Cambios sin commit de 015 (parts lifecycle, BOM, baseline/import, migración legacy) y 016 en curso (Supplier, PO draft/send, idempotencia `processed_commands`, líneas de PO con precios/status/backorder, `EntryProcurement`, condición/notas de `EntryItem`, `LandedCost`/`CostLayer`/FIFO); ADR-019 |
+| Tarea activa | 016 quinto slice: `LandedCost`/`CostLayer`/FIFO implementado (entidades, FIFO, API, write-off/transformación, tests); siguiente: `PartCostHistory` + eventos de dominio |
+| Próximo paso | Implementar `PartCostHistory` y publicar eventos de costos de 016; 018 requiere dump legacy/plantilla Excel. |
+| Blockers | 016 aprobación de tolerancia default 0; 017 B-02..B-04 (`ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 019 seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
+| BD local | `cmscomec_orbis` y `cmscomec_orbis_test` en `Version20261125180000` (45 migraciones); 11 roles + 116 permisos en dev/test; admin y usuarios demo creados; `cmscomec_legacy` staging importado |
+| Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado). 015 no agrega UI Twig/Stimulus |
+| Última actualización | 2026-12-03 |
 
-**Al iniciar sesión:** leer solo esta sección + [`tasks/IN_PROGRESS.md`](./tasks/IN_PROGRESS.md). Usar CodeGraph antes de abrir archivos.
+**Al iniciar sesión:** leer solo esta sección + [`tasks/BOARD.md`](./tasks/BOARD.md). Usar CodeGraph antes de abrir archivos.
 
 ---
 
@@ -35,11 +35,11 @@
 | Reportes | 14 |
 | Importers | 11 |
 | Comandos huérfanos | 0 nuevos; 20 en baseline (`wiring-baseline.txt`) |
-| Baseline de tests | 2.165 tests / 5.867 assertions (2026-11-12) |
-| Spec-check | 22 specs, 0 errores; 9 violaciones en baseline; 0 warnings (2026-11-12) |
-| Wiring-check | 348 targets, 0 huérfanos; 20 en baseline (2026-11-12) |
+| Baseline de tests | 2.294 tests / 6.459 assertions (2026-12-03) |
+| Spec-check | 22 specs, 0 errores; 9 violaciones en baseline; 0 warnings (2026-11-24) |
+| Wiring-check | 394 targets, 0 huérfanos; 20 en baseline (2026-12-03) |
 | PHPStan | Nivel 5 + baseline; 0 errores nuevos |
-| Gates CI | test, stan, cs, wiring, spec, openapi, validate (7 gates). `composer audit` es recomendado/local; job `security` pendiente |
+| Gates CI | test, stan, cs, wiring, spec, openapi, validate (7 gates). `composer check` verde 2026-12-03; `composer audit` es recomendado/local; job `security` pendiente |
 | Contrato de calidad | [`specs/014-governance/spec.md`](./specs/014-governance/spec.md) |
 
 ### 1.1 Visión de producto (2026-11-11)
@@ -57,7 +57,7 @@ Reglas de la visión:
 - Toda acción de escritura de un agente requiere autorización y auditoría; autonomía total no está aprobada.
 - “Completo” se define por matriz de capacidades y releases, no por un único entregable.
 
-**Decisiones formalizadas:** ADR-014 (Tracking), ADR-015 (migración de partes), ADR-016 (capa agentica ARP), ADR-017 (CRM como BC de soporte sobre Client/Support) y ADR-018 (Analytics como módulo transversal read-only).
+**Decisiones formalizadas:** ADR-014 (Tracking), ADR-015 (migración de partes), ADR-016 (capa agentica ARP), ADR-017 (CRM como BC de soporte sobre Client/Support), ADR-018 (Analytics como módulo transversal read-only) y ADR-019 (redondeo de costos FIFO).
 
 ---
 
@@ -69,7 +69,7 @@ Reglas de la visión:
 | **Client** | ~95% | 86 | 35 | 15 | 18 | 2 | 4 | Web + API |
 | **Organization** | ~95% | 61 | 33 | 8 | 8 | 3 | 1 | Web + API |
 | **Support** | ~85% | 95 | 35 | 22 | 12 | 2 | 0 | Web + API |
-| **Inventory** | ~95% | 101 | 59 | 29 | 28 | 4 | 3 | API + Web |
+| **Inventory** | ~98% (015 implementado, 016 en curso) | 582 | 83 | 31 | 40 | 4 | 3 | API + Web |
 | **Expense** | 100% base (rediseño viáticos) | 30 | 15 | 8 | 5 | 2 | 1 | Web + API |
 | **Location** | ~95% | 7 | — | — | 1 | — | — | API-only |
 | **Notification** | ~85% | 12 | 8 | 5 | 8 | — | — | Web + API |
@@ -95,9 +95,10 @@ Reglas de la visión:
 | Arquitectura | [`docs/architecture.md`](./docs/architecture.md) |
 | Estándares de código | [`docs/coding-standards.md`](./docs/coding-standards.md) |
 | Decisiones | [`docs/adr/README.md`](./docs/adr/README.md) |
-| Tareas | [`tasks/TODO.md`](./tasks/TODO.md), [`tasks/IN_PROGRESS.md`](./tasks/IN_PROGRESS.md), [`tasks/DONE.md`](./tasks/DONE.md) |
+| Tareas | [`tasks/BOARD.md`](./tasks/BOARD.md) (TODO / IN PROGRESS / DONE) |
 | Spec de la tarea | `specs/{id}/spec.md` |
 | Historial y deuda | [`docs/history.md`](./docs/history.md) |
+| Pruebas manuales | [`docs/testing/manual-test-plan.md`](./docs/testing/manual-test-plan.md) |
 | CodeGraph | [`docs/codegraph.md`](./docs/codegraph.md) |
 
 ---
@@ -115,7 +116,7 @@ Reglas de la visión:
 | 7 | Re-QA specs 014–019 | Aprobado por QA (2026-11-12); implementación pendiente | ✅ Sin blocker de contrato |
 | 8 | 017 B-02..B-04 | Team scoping, seed `tracking.*` y captura real en 020 | ⚠️ Bloquea implementación 017 |
 | 9 | 018 B-01..B-03 | Dump legacy, conditions `repaired`/`refurbished`, plantilla Excel | ⚠️ Bloquea implementación 018 |
-| 10 | 016 seeds/ADR redondeo | Permisos de compras/costos/precios y política de redondeo | ⚠️ Pendiente |
+| 10 | 016 seeds/ADR/redondeo | 11 permisos `inventory.purchase_order.*`/`inventory.cost.*`/`inventory.price.*` sembrados; `PermissionKeyValueObject` acepta 3 segmentos; ADR-019 aceptado; FIFO/`LandedCost`/`CostLayer` implementados | OK (2026-12-03) |
 | 11 | 019 seed permisos | Permisos `analytics.*` para endpoints/export/import | ⚠️ Pendiente |
 
 > **Test DB (2026-10-22):** `.env.test` apunta a la BD base `cmscomec_orbis`; Doctrine agrega el sufijo `_test` (`config/packages/doctrine.yaml:236`). `cmscomec_orbis_test` existe con 68 tablas.

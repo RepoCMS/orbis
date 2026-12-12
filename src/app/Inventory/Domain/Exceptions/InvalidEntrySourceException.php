@@ -57,4 +57,9 @@ final class InvalidEntrySourceException extends DomainException
     {
         return new self('El producto del ítem no coincide con el producto de la línea de OC.');
     }
+
+    public static function procurementNotAllowed(): self
+    {
+        return new self('Solo las entradas con origen "purchase_order" admiten datos de compra.');
+    }
 }

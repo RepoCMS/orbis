@@ -334,7 +334,7 @@ Una pantalla puede entrar a pruebas UI solo si:
 5. Tiene prueba E2E o de contrato.
 6. No hay errores de consola.
 7. El checklist de esta pantalla está completo.
-8. `CONTEXT.md` y `tasks/IN_PROGRESS.md` reflejan el avance.
+8. `CONTEXT.md` y `tasks/BOARD.md` reflejan el avance.
 
 ---
 

@@ -31,7 +31,8 @@
 {# ── Filters ───────────────────────────────────────────────────────────── #}
 <form method="GET" action="{{ path('inventory_stock_overview') }}"
       class="bg-white rounded-xl shadow-sm p-4 mb-5"
-      data-controller="table-filter">
+      data-controller="table-filter auto-submit"
+      data-action="change->auto-submit#submit input->auto-submit#schedule">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 
         {# Search #}

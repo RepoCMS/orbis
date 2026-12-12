@@ -7,11 +7,17 @@ namespace App\Tests\Unit\Inventory\Application\Query;
 use App\Inventory\Application\Exception\LocationNotFoundException;
 use App\Inventory\Application\Query\FindLocationById\FindLocationByIdHandler;
 use App\Inventory\Application\Query\Response\LocationResponse;
+use App\Inventory\Application\Service\CityNameResolver;
+use App\Inventory\Application\Service\LocationStockSummaryResolver;
 use App\Inventory\Domain\Entities\Location;
 use App\Inventory\Domain\Enums\LocationType;
 use App\Inventory\Domain\Repositories\LocationRepositoryInterface;
+use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
+use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\LocationNameValueObject;
+use App\Location\Domain\Repositories\CityRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 
 final class FindLocationByIdHandlerTest extends TestCase
@@ -34,7 +40,15 @@ final class FindLocationByIdHandlerTest extends TestCase
         $repo = $this->createMock(LocationRepositoryInterface::class);
         $repo->method('findById')->willReturn($location);
 
-        return new FindLocationByIdHandler($repo);
+        $cityRepository = $this->createMock(CityRepositoryInterface::class);
+
+        $stockSummary = new LocationStockSummaryResolver(
+            $this->createMock(SerializedStockRepositoryInterface::class),
+            $this->createMock(NonserializedStockRepositoryInterface::class),
+            $this->createMock(MovementRepositoryInterface::class),
+        );
+
+        return new FindLocationByIdHandler($repo, new CityNameResolver($cityRepository), $stockSummary);
     }
 
     public function testReturnsLocationResponseWhenFound(): void
@@ -47,6 +61,7 @@ final class FindLocationByIdHandlerTest extends TestCase
         self::assertSame(self::LOCATION_ID, $response->id);
         self::assertSame('Almacén Central', $response->name);
         self::assertSame('Guayaquil', $response->city);
+        self::assertSame('Guayaquil', $response->cityName);
         self::assertSame('Av. Principal 123', $response->address);
         self::assertSame(LocationType::WAREHOUSE->value, $response->type);
         self::assertSame('Almacén', $response->typeLabel);

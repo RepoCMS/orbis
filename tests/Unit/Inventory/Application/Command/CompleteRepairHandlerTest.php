@@ -12,6 +12,9 @@ use App\Inventory\Domain\Entities\Repair;
 use App\Inventory\Domain\Entities\SerializedStock;
 use App\Inventory\Domain\Enums\RepairStatus;
 use App\Inventory\Domain\Enums\SerializedStockStatus;
+use App\Inventory\Domain\Exceptions\InventoryDomainException;
+use App\Inventory\Domain\Repositories\PartInstanceRepositoryInterface;
+use App\Inventory\Domain\Repositories\PartLifecycleEventRepositoryInterface;
 use App\Inventory\Domain\Repositories\RepairRepositoryInterface;
 use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
@@ -19,6 +22,9 @@ use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\RepairIdValueObject;
 use App\Inventory\Domain\ValueObjects\SerializedStockIdValueObject;
 use App\Inventory\Domain\ValueObjects\StockSerialNumberValueObject;
+use App\Shared\Application\Service\TransactionManagerInterface;
+use App\Shared\Domain\Event\DomainEventPublisherInterface;
+use App\Shared\Domain\Service\IdGeneratorInterface;
 use PHPUnit\Framework\TestCase;
 
 final class CompleteRepairHandlerTest extends TestCase
@@ -57,7 +63,15 @@ final class CompleteRepairHandlerTest extends TestCase
         $repairRepo->expects($this->once())->method('save')->with($repair);
         $stockRepo->expects($this->once())->method('save')->with($stock);
 
-        $handler = new CompleteRepairHandler($repairRepo, $stockRepo);
+        $handler = new CompleteRepairHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+            $this->createMock(PartLifecycleEventRepositoryInterface::class),
+            $this->createMock(IdGeneratorInterface::class),
+            $this->createMock(TransactionManagerInterface::class),
+            $this->createMock(DomainEventPublisherInterface::class),
+        );
         ($handler)(new CompleteRepairCommand(
             id:               self::REPAIR_ID,
             completionNotes:  'Reparación exitosa, lector funcional.',
@@ -76,7 +90,15 @@ final class CompleteRepairHandlerTest extends TestCase
 
         $repairRepo->method('findById')->willReturn(null);
 
-        $handler = new CompleteRepairHandler($repairRepo, $stockRepo);
+        $handler = new CompleteRepairHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+            $this->createMock(PartLifecycleEventRepositoryInterface::class),
+            $this->createMock(IdGeneratorInterface::class),
+            $this->createMock(TransactionManagerInterface::class),
+            $this->createMock(DomainEventPublisherInterface::class),
+        );
 
         $this->expectException(RepairNotFoundException::class);
 
@@ -105,7 +127,15 @@ final class CompleteRepairHandlerTest extends TestCase
         $repairRepo->expects($this->once())->method('save')->with($repair);
         $stockRepo->expects($this->never())->method('save');
 
-        $handler = new CompleteRepairHandler($repairRepo, $stockRepo);
+        $handler = new CompleteRepairHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+            $this->createMock(PartLifecycleEventRepositoryInterface::class),
+            $this->createMock(IdGeneratorInterface::class),
+            $this->createMock(TransactionManagerInterface::class),
+            $this->createMock(DomainEventPublisherInterface::class),
+        );
         ($handler)(new CompleteRepairCommand(
             id:               self::REPAIR_ID,
             completionNotes:  'Sin stock asociado.',
@@ -139,12 +169,57 @@ final class CompleteRepairHandlerTest extends TestCase
         $repairRepo->expects($this->once())->method('save');
         $stockRepo->expects($this->once())->method('save');
 
-        $handler = new CompleteRepairHandler($repairRepo, $stockRepo);
+        $handler = new CompleteRepairHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+            $this->createMock(PartLifecycleEventRepositoryInterface::class),
+            $this->createMock(IdGeneratorInterface::class),
+            $this->createMock(TransactionManagerInterface::class),
+            $this->createMock(DomainEventPublisherInterface::class),
+        );
         ($handler)(new CompleteRepairCommand(
             id:               self::REPAIR_ID,
             completionNotes:  null,
         ));
 
         self::assertSame(RepairStatus::COMPLETED, $repair->status());
+    }
+
+    public function testCompletingAlreadyCompletedRepairThrowsAndRollsBack(): void
+    {
+        $repair = Repair::assign(
+            id:                new RepairIdValueObject(self::REPAIR_ID),
+            serializedStockId: new SerializedStockIdValueObject(self::STOCK_ID),
+            laboratoryId:      new LocationIdValueObject(self::LAB_ID),
+            assignedById:      new UserIdValueObject(self::ASSIGNED_BY),
+        );
+        $repair->complete();
+
+        $repairRepo = $this->createMock(RepairRepositoryInterface::class);
+        $repairRepo->method('findById')->willReturn($repair);
+        $repairRepo->expects($this->never())->method('save');
+
+        $transactionManager = $this->createMock(TransactionManagerInterface::class);
+        $transactionManager->expects($this->once())->method('begin');
+        $transactionManager->expects($this->once())->method('rollback');
+        $transactionManager->expects($this->never())->method('commit');
+
+        $handler = new CompleteRepairHandler(
+            $repairRepo,
+            $this->createMock(SerializedStockRepositoryInterface::class),
+            $this->createMock(PartInstanceRepositoryInterface::class),
+            $this->createMock(PartLifecycleEventRepositoryInterface::class),
+            $this->createMock(IdGeneratorInterface::class),
+            $transactionManager,
+            $this->createMock(DomainEventPublisherInterface::class),
+        );
+
+        $this->expectException(InventoryDomainException::class);
+
+        ($handler)(new CompleteRepairCommand(
+            id:               self::REPAIR_ID,
+            completionNotes:  'Segundo intento.',
+        ));
     }
 }

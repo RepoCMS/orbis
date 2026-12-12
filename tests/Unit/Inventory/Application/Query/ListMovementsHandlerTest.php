@@ -6,9 +6,11 @@ namespace App\Tests\Unit\Inventory\Application\Query;
 
 use App\Inventory\Application\Query\ListMovements\ListMovementsHandler;
 use App\Inventory\Application\Query\Response\MovementResponse;
+use App\Inventory\Application\Service\LocationNameResolver;
 use App\Inventory\Domain\Entities\Movement;
 use App\Inventory\Domain\Enums\MovementStatus;
 use App\Inventory\Domain\Enums\MovementType;
+use App\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\MovementIdValueObject;
@@ -48,7 +50,9 @@ final class ListMovementsHandlerTest extends TestCase
         $repo = $this->createMock(MovementRepositoryInterface::class);
         $repo->method('findAll')->willReturn($movements);
 
-        return new ListMovementsHandler($repo);
+        $locationRepository = $this->createMock(LocationRepositoryInterface::class);
+
+        return new ListMovementsHandler($repo, new LocationNameResolver($locationRepository));
     }
 
     public function testReturnsAllMovements(): void

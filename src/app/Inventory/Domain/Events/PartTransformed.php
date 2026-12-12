@@ -13,6 +13,12 @@ final class PartTransformed extends DomainEvent
 {
     public function __construct(
         public readonly string $transformationId,
+        public readonly ?string $sourcePartInstanceId = null,
+        public readonly ?string $targetPartInstanceId = null,
+        public readonly ?string $sourceSerializedStockId = null,
+        public readonly ?string $actorId = null,
+        public readonly ?string $reason = null,
+        public readonly ?string $ticketId = null,
     ) {
         parent::__construct();
     }

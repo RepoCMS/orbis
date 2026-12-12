@@ -52,7 +52,7 @@ Definir el **contrato de calidad** del proyecto Orbis y el **enforcement de máq
 | DR-2 | Spec tiene sección **Wiring**: cada Command/Query/Event que se implementará tiene su caller de origen declarado | QA-Reviewer + CI (`spec`) |
 | DR-3 | Spec incluye las reglas de negocio con criterios de aceptación (Gherkin o tabla Given/When/Then) | QA-Reviewer |
 | DR-4 | El checklist DDD de QA-Reviewer está aprobado (firma en el spec) | QA-Reviewer |
-| DR-5 | Las tareas están en `tasks/TODO.md` con prioridad y fuente (`[TODO-REAL]`) | docs (custodio) |
+| DR-5 | Las tareas están en `tasks/BOARD.md` (sección TODO) con prioridad y fuente (`[TODO-REAL]`) | docs (custodio) |
 
 ---
 
@@ -69,7 +69,7 @@ Definir el **contrato de calidad** del proyecto Orbis y el **enforcement de máq
 | DD-7 | Sin agentes/skills duplicados en el repo (fuente única `~/.agents/`) | CI (`validate`) | `bin/validate-project.php` |
 | DD-8 | Sin secrets en el diff (tokens, claves, DSNs reales) | CI (`validate`) | grep de patrones |
 | DD-9 | Permisos REST correctos en controllers nuevos (`#[IsGranted]` con permiso existente) | QA-Reviewer (no automatizable) | checklist |
-| DD-10 | Tablero actualizado: tarea movida a `tasks/DONE.md` con evidencia | docs | fila en DONE.md |
+| DD-10 | Tablero actualizado: tarea movida a la sección DONE de `tasks/BOARD.md` con evidencia | docs | fila en DONE de BOARD.md |
 | DD-11 | CONTEXT.md refleja el estado real (%, conteos) si cambió el código | docs | CONTEXT.md §2 |
 | DD-12 | ADR creado/actualizado si hubo decisión arquitectónica | docs | `docs/adr/` |
 
@@ -172,7 +172,7 @@ Script PHP standalone (sin framework) que verifica la regla 11 del Apéndice A:
 | `composer openapi:check` (`bin/openapi.php --check`) | CI `validate` (step openapi) + QA-Reviewer | `.github/workflows/ci.yml`, checklist de QA |
 | `composer validate:project` (`bin/validate-project.php`) | CI `validate` + docs agent | `.github/workflows/ci.yml`, agente docs |
 | `composer audit` | Local/recomendado; job CI `security` pendiente | `composer.json` |
-| `php bin/spec-check.php` | Agente docs al cerrar ciclo | tasks/DONE.md protocolo |
+| `php bin/spec-check.php` | Agente docs al cerrar ciclo | tasks/BOARD.md protocolo |
 
 ---
 

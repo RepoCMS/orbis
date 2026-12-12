@@ -7,6 +7,7 @@ namespace App\Inventory\Application\Command\ConfirmEntry;
 use App\Inventory\Application\Exception\EntryNotFoundException;
 use App\Inventory\Application\Exception\PurchaseOrderNotReceivableException;
 use App\Inventory\Application\Exception\SerializedStockAlreadyExistsException;
+use App\Inventory\Domain\Entities\CostLayer;
 use App\Inventory\Domain\Entities\Entry;
 use App\Inventory\Domain\Entities\EntryItem;
 use App\Inventory\Domain\Entities\Movement;
@@ -15,13 +16,16 @@ use App\Inventory\Domain\Entities\PurchaseOrderItem;
 use App\Inventory\Domain\Entities\SerializedStock;
 use App\Inventory\Domain\Enums\MovementType;
 use App\Inventory\Domain\Exceptions\InvalidEntrySourceException;
+use App\Inventory\Domain\Repositories\CostLayerRepositoryInterface;
 use App\Inventory\Domain\Repositories\EntryItemRepositoryInterface;
+use App\Inventory\Domain\Repositories\EntryProcurementRepositoryInterface;
 use App\Inventory\Domain\Repositories\EntryRepositoryInterface;
 use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
 use App\Inventory\Domain\Repositories\PurchaseOrderItemRepositoryInterface;
 use App\Inventory\Domain\Repositories\PurchaseOrderRepositoryInterface;
 use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
+use App\Inventory\Domain\ValueObjects\CostLayerIdValueObject;
 use App\Inventory\Domain\ValueObjects\EntryIdValueObject;
 use App\Inventory\Domain\ValueObjects\MovementIdValueObject;
 use App\Inventory\Domain\ValueObjects\NonserializedStockIdValueObject;
@@ -35,6 +39,8 @@ final readonly class ConfirmEntryHandler
     public function __construct(
         private EntryRepositoryInterface $entryRepository,
         private EntryItemRepositoryInterface $entryItemRepository,
+        private EntryProcurementRepositoryInterface $entryProcurementRepository,
+        private CostLayerRepositoryInterface $costLayerRepository,
         private SerializedStockRepositoryInterface $serializedStockRepository,
         private NonserializedStockRepositoryInterface $nonserializedStockRepository,
         private MovementRepositoryInterface $movementRepository,
@@ -66,6 +72,7 @@ final readonly class ConfirmEntryHandler
                 $poItem = $poItemsByItemId[(string) $item->id()] ?? null;
 
                 if ($poItem !== null) {
+                    $this->createCostLayer($entry, $item, $poItem);
                     $poItem->receive($item->quantity());
                     $this->purchaseOrderItemRepository->save($poItem);
                 }
@@ -132,6 +139,10 @@ final readonly class ConfirmEntryHandler
 
             if ($purchaseOrder->isCancelled()) {
                 throw PurchaseOrderNotReceivableException::cancelled($purchaseOrder->reference());
+            }
+
+            if (!$purchaseOrder->canReceive()) {
+                throw PurchaseOrderNotReceivableException::notOpen($purchaseOrder->reference());
             }
 
             $poItemsByItemId[(string) $item->id()] = $poItem;
@@ -258,5 +269,31 @@ final readonly class ConfirmEntryHandler
 
             $this->purchaseOrderRepository->save($purchaseOrder);
         }
+    }
+
+    private function createCostLayer(Entry $entry, EntryItem $item, PurchaseOrderItem $poItem): void
+    {
+        $procurement = $entry->purchaseOrderId() !== null
+            ? $this->entryProcurementRepository->findByEntryId($entry->id())
+            : null;
+
+        $currency = $procurement?->currency() ?? 'USD';
+        $exchangeRate = $procurement?->exchangeRate() ?? '1';
+        $receivedAt = $procurement?->receivedAt() ?? new \DateTimeImmutable();
+
+        $costLayer = CostLayer::create(
+            id: new CostLayerIdValueObject($this->idGenerator->generate()),
+            entryId: $entry->id(),
+            entryItemId: $item->id(),
+            productId: $item->productId(),
+            partInstanceId: null,
+            receivedQuantity: $item->quantity(),
+            unitCost: $poItem->unitPrice() ?? $item->unitCost() ?? '0.00',
+            currency: $currency,
+            exchangeRate: $exchangeRate,
+            receivedAt: $receivedAt,
+        );
+
+        $this->costLayerRepository->save($costLayer);
     }
 }

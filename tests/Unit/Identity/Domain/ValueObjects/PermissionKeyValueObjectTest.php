@@ -58,10 +58,16 @@ final class PermissionKeyValueObjectTest extends TestCase
         new PermissionKeyValueObject('rolecreate');
     }
 
-    public function testRejectsMultipleDots(): void
+    public function testAcceptsNestedResourceKey(): void
+    {
+        $vo = new PermissionKeyValueObject('inventory.purchase_order.receive_override');
+        self::assertSame('inventory.purchase_order.receive_override', (string) $vo);
+    }
+
+    public function testRejectsMoreThanThreeSegments(): void
     {
         $this->expectException(PermissionKeyException::class);
-        new PermissionKeyValueObject('role.create.test');
+        new PermissionKeyValueObject('inventory.purchase_order.item.create');
     }
 
     public function testRejectsStartingWithDot(): void

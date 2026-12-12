@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Inventory\Application\Command\WriteOffNonserializedStock;
 
 use App\Inventory\Application\Exception\StockNotFoundException;
+use App\Inventory\Application\Service\CostLayerAllocationService;
 use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\NonserializedStockIdValueObject;
 
@@ -12,6 +13,7 @@ final readonly class WriteOffNonserializedStockHandler
 {
     public function __construct(
         private NonserializedStockRepositoryInterface $nonserializedStockRepository,
+        private CostLayerAllocationService $costLayerAllocationService,
     ) {
     }
 
@@ -23,6 +25,15 @@ final readonly class WriteOffNonserializedStockHandler
 
         if ($stock === null) {
             throw new StockNotFoundException($command->nonserializedStockId);
+        }
+
+        if (!$stock->isDamaged() && !$stock->isDecommissioned()) {
+            $this->costLayerAllocationService->consume(
+                $stock->productId(),
+                $stock->quantity(),
+                (string) $stock->id(),
+                new \DateTimeImmutable(),
+            );
         }
 
         match ($command->action) {

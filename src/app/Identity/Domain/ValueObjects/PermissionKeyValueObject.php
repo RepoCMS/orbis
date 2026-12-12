@@ -7,12 +7,12 @@ namespace App\Identity\Domain\ValueObjects;
 use App\Identity\Domain\Exceptions\PermissionKeyException;
 
 /**
- * Clave única de un permiso con formato "módulo.acción".
- * Ejemplo: "user.create", "employee.delete", "client.view".
+ * Clave única de un permiso con formato "módulo.acción" o "módulo.recurso.acción".
+ * Ejemplo: "user.create", "employee.delete", "inventory.purchase_order.create".
  */
 final readonly class PermissionKeyValueObject
 {
-    private const PATTERN = '/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/';
+    private const PATTERN = '/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/';
     private const MAX_LENGTH = 100;
 
     private string $key;
@@ -33,7 +33,7 @@ final readonly class PermissionKeyValueObject
 
         if (!preg_match(self::PATTERN, $normalized)) {
             throw new PermissionKeyException(
-                'La clave del permiso debe tener el formato "módulo.acción" (solo letras minúsculas, números y guiones bajos).'
+                'La clave del permiso debe tener el formato "módulo.acción" o "módulo.recurso.acción" (solo letras minúsculas, números y guiones bajos).'
             );
         }
 

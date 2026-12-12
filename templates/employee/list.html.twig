@@ -83,8 +83,8 @@
                             </td>
                             <td class="px-6 py-4 font-mono text-xs text-gray-600">{{ employee.identificationNumber }}</td>
                             <td class="px-6 py-4 text-gray-600">
-                                {% if usernameByEmployee[employee.id] is defined %}
-                                    <span class="inline-flex items-center gap-1" title="Tiene acceso al sistema">
+                                {% if employee.userId is not null and usernamesById[employee.userId] is defined %}
+                                    <span class="inline-flex items-center gap-1" title="Usuario: {{ usernamesById[employee.userId] }}">
                                         <span class="w-2 h-2 rounded-full bg-green-500"></span>
                                         <span class="text-green-700 text-xs font-medium">Con acceso</span>
                                     </span>

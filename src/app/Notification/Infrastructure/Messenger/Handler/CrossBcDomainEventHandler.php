@@ -66,8 +66,14 @@ use App\Identity\Domain\Events\UserRegistered;
 use App\Identity\Domain\Events\UserUnlocked;
 use App\Inventory\Domain\Events\EmergencyPartUsed;
 use App\Inventory\Domain\Events\EntryConfirmed;
+use App\Inventory\Domain\Events\PartInstalled;
+use App\Inventory\Domain\Events\PartRemoved;
 use App\Inventory\Domain\Events\PartRepaired;
+use App\Inventory\Domain\Events\PartReturned;
+use App\Inventory\Domain\Events\PartScrapped;
+use App\Inventory\Domain\Events\PartTransformed;
 use App\Inventory\Domain\Events\ProductCreated;
+use App\Inventory\Domain\Events\RepairLimitReached;
 use App\Inventory\Domain\Events\RequestApproved;
 use App\Inventory\Domain\Events\RequestAwaitingTechnicianAcceptance;
 use App\Inventory\Domain\Events\RequestCancelled;
@@ -159,6 +165,12 @@ final readonly class CrossBcDomainEventHandler
             StockBelowThreshold::class => $this->onStockBelowThreshold($message),
             EmergencyPartUsed::class => $this->onEmergencyPartUsed($message),
             PartRepaired::class => $this->onPartRepaired($message),
+            PartInstalled::class => $this->onPartInstalled($message),
+            PartRemoved::class => $this->onPartRemoved($message),
+            PartReturned::class => $this->onPartReturned($message),
+            PartTransformed::class => $this->onPartTransformed($message),
+            PartScrapped::class => $this->onPartScrapped($message),
+            RepairLimitReached::class => $this->onRepairLimitReached($message),
 
             // Identity
             UserRegistered::class => $this->onUserRegistered($message),
@@ -883,19 +895,152 @@ final readonly class CrossBcDomainEventHandler
         /** @var PartRepaired $event */
         $event = $message->restoreEvent();
 
-        // PartRepaired only contains serializedStockId, no recipient data (e.g., assignedToUserId, technicianId).
-        // Need to extend the event or resolve recipient from serializedStock to notify responsible technician.
-        // For now, no notifications are dispatched. Template is seeded for when recipients are available.
+        $recipients = $event->technicianId !== null
+            ? [['type' => RecipientType::USER, 'id' => $event->technicianId]]
+            : [];
+        $referenceId = $event->serializedStockId ?? $event->partInstanceId;
+
         $this->dispatcher->dispatchForEvent(
             eventType: EventType::PART_REPAIRED,
-            recipients: [],
+            recipients: $recipients,
             subject: 'Repuesto reparado',
             bodyTemplate: 'El repuesto ha sido reparado.',
             templateVars: [
-                'serializedStockId' => $event->serializedStockId,
+                'serializedStockId'  => $event->serializedStockId,
+                'partInstanceId'     => $event->partInstanceId,
+                'partNumberRevisionId' => $event->partNumberRevisionId,
+                'repairId'           => $event->repairId,
             ],
-            referenceType: 'serialized_stock',
-            referenceId: $event->serializedStockId,
+            referenceType: $event->serializedStockId !== null ? 'serialized_stock' : 'part_instance',
+            referenceId: $referenceId,
+        );
+    }
+
+    private function onPartInstalled(DomainEventMessage $message): void
+    {
+        /** @var PartInstalled $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::PART_INSTALLED,
+            recipients: [['type' => RecipientType::USER, 'id' => $event->actorId]],
+            subject: 'Repuesto instalado',
+            bodyTemplate: 'El repuesto fue instalado en la terminal {{terminalAssignmentId}}.',
+            templateVars: [
+                'partInstanceId'       => $event->partInstanceId,
+                'installationId'       => $event->installationId,
+                'terminalAssignmentId' => $event->terminalAssignmentId,
+                'modulePath'           => $event->modulePath,
+                'positionCode'         => $event->positionCode,
+            ],
+            referenceType: 'part_instance',
+            referenceId: $event->partInstanceId,
+        );
+    }
+
+    private function onPartRemoved(DomainEventMessage $message): void
+    {
+        /** @var PartRemoved $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::PART_REMOVED,
+            recipients: [['type' => RecipientType::USER, 'id' => $event->actorId]],
+            subject: 'Repuesto removido',
+            bodyTemplate: 'El repuesto fue removido de la terminal {{terminalAssignmentId}}.',
+            templateVars: [
+                'partInstanceId'       => $event->partInstanceId,
+                'installationId'       => $event->installationId,
+                'terminalAssignmentId' => $event->terminalAssignmentId,
+                'reason'               => $event->reason,
+            ],
+            referenceType: 'part_instance',
+            referenceId: $event->partInstanceId,
+        );
+    }
+
+    private function onPartReturned(DomainEventMessage $message): void
+    {
+        /** @var PartReturned $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::PART_RETURNED,
+            recipients: [['type' => RecipientType::USER, 'id' => $event->actorId]],
+            subject: 'Repuesto retornado',
+            bodyTemplate: 'El repuesto fue retornado con destino {{destination}}.',
+            templateVars: [
+                'partInstanceId' => $event->partInstanceId,
+                'returnId'       => $event->returnId,
+                'destination'    => $event->destination,
+            ],
+            referenceType: 'part_instance',
+            referenceId: $event->partInstanceId,
+        );
+    }
+
+    private function onPartTransformed(DomainEventMessage $message): void
+    {
+        /** @var PartTransformed $event */
+        $event = $message->restoreEvent();
+
+        $recipients = $event->actorId !== null
+            ? [['type' => RecipientType::USER, 'id' => $event->actorId]]
+            : [];
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::PART_TRANSFORMED,
+            recipients: $recipients,
+            subject: 'Repuesto transformado',
+            bodyTemplate: 'La transformación {{transformationId}} fue completada.',
+            templateVars: [
+                'transformationId'      => $event->transformationId,
+                'sourcePartInstanceId'  => $event->sourcePartInstanceId,
+                'targetPartInstanceId'  => $event->targetPartInstanceId,
+                'reason'                => $event->reason,
+            ],
+            referenceType: 'transformation',
+            referenceId: $event->transformationId,
+        );
+    }
+
+    private function onPartScrapped(DomainEventMessage $message): void
+    {
+        /** @var PartScrapped $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::PART_SCRAPPED,
+            recipients: [['type' => RecipientType::USER, 'id' => $event->actorId]],
+            subject: 'Repuesto dado de baja',
+            bodyTemplate: 'El repuesto fue retirado del servicio ({{disposition}}).',
+            templateVars: [
+                'partInstanceId' => $event->partInstanceId,
+                'disposition'    => $event->disposition,
+                'reason'         => $event->reason,
+            ],
+            referenceType: 'part_instance',
+            referenceId: $event->partInstanceId,
+        );
+    }
+
+    private function onRepairLimitReached(DomainEventMessage $message): void
+    {
+        /** @var RepairLimitReached $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::REPAIR_LIMIT_REACHED,
+            recipients: [],
+            subject: 'Límite de reparaciones alcanzado',
+            bodyTemplate: 'El repuesto alcanzó el límite de reparaciones ({{reconditionCount}}/{{maxReconditionSnapshot}}).',
+            templateVars: [
+                'partInstanceId'         => $event->partInstanceId,
+                'reconditionCount'       => $event->reconditionCount,
+                'maxReconditionSnapshot' => $event->maxReconditionSnapshot,
+            ],
+            referenceType: 'part_instance',
+            referenceId: $event->partInstanceId,
         );
     }
 

@@ -8,6 +8,8 @@ use App\Identity\Application\Command\RequestPasswordReset\RequestPasswordResetCo
 use App\Identity\Application\Command\RequestPasswordReset\RequestPasswordResetHandler;
 use App\Identity\Application\Command\ResetPassword\ResetPasswordCommand;
 use App\Identity\Application\Command\ResetPassword\ResetPasswordHandler;
+use App\Identity\Application\Command\RevokeRefreshToken\RevokeRefreshTokenCommand;
+use App\Identity\Application\Command\RevokeRefreshToken\RevokeRefreshTokenHandler;
 use App\Identity\Application\Exception\EmailNotFoundException;
 use App\Identity\Domain\Entities\UserMfaConfig;
 use App\Identity\Domain\Exceptions\TokenException;
@@ -31,6 +33,7 @@ final class ApiIdentityAuthController extends AbstractController
         private readonly TotpService $totp,
         private readonly UserMfaConfigRepositoryInterface $mfaConfigRepository,
         private readonly IdGeneratorInterface $idGenerator,
+        private readonly RevokeRefreshTokenHandler $revokeRefreshTokenHandler,
     ) {
     }
 
@@ -90,10 +93,45 @@ final class ApiIdentityAuthController extends AbstractController
     }
 
     #[Route('/logout', name: 'api_auth_logout', methods: ['POST'])]
-    public function logout(): JsonResponse
+    public function logout(Request $request): JsonResponse
     {
-        // Symfony firewall maneja el logout; este endpoint existe para la API contract
+        $refreshToken = $this->extractRefreshToken($request);
+
+        if ($refreshToken === null) {
+            return $this->json(
+                ['error' => 'Refresh token es requerido.'],
+                Response::HTTP_BAD_REQUEST,
+            );
+        }
+
+        ($this->revokeRefreshTokenHandler)(
+            new RevokeRefreshTokenCommand(hash('sha256', $refreshToken)),
+        );
+
         return $this->json(['data' => ['message' => 'Sesión cerrada.']]);
+    }
+
+    private function extractRefreshToken(Request $request): ?string
+    {
+        $content = trim((string) $request->getContent());
+
+        if ($content !== '') {
+            $payload = json_decode($content, true);
+
+            if (!is_array($payload)) {
+                return null;
+            }
+
+            $token = trim((string) ($payload['refresh_token'] ?? $payload['refreshToken'] ?? ''));
+
+            if ($token !== '') {
+                return $token;
+            }
+        }
+
+        $cookieToken = trim((string) $request->cookies->get('orbis_refresh', ''));
+
+        return $cookieToken !== '' ? $cookieToken : null;
     }
 
     #[Route('/mfa/setup', name: 'api_auth_mfa_setup', methods: ['POST'])]
@@ -208,7 +246,7 @@ final class ApiIdentityAuthController extends AbstractController
     {
         $payload = $request->toArray();
         $token   = trim((string) ($payload['token'] ?? ''));
-        $newPassword = (string) ($payload['newPassword'] ?? '');
+        $newPassword = (string) ($payload['newPassword'] ?? $payload['password'] ?? '');
 
         if ($token === '' || $newPassword === '') {
             return $this->json(

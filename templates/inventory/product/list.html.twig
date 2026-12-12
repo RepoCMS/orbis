@@ -17,117 +17,178 @@
 {% endblock %}
 
 {% block body %}
-    {% if products is empty %}
+{% set totalPages = result.totalPages() %}
+
+<div class="bg-white rounded-xl shadow-sm border border-gray-200">
+    <form method="GET"
+          action="{{ path('inventory_product_list') }}"
+          class="px-4 py-3 border-b border-gray-100 flex flex-wrap items-end gap-3"
+          data-controller="auto-submit"
+          data-action="change->auto-submit#submit input->auto-submit#schedule">
+
+        <div class="relative flex-1 min-w-60 max-w-sm">
+            <label class="block text-xs font-medium text-gray-500 mb-1">Búsqueda</label>
+            <span class="absolute left-3 top-[30px] flex items-center pointer-events-none">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+            </span>
+            <input type="text"
+                   name="search"
+                   value="{{ filters.search }}"
+                   placeholder="Código, nombre o descripción..."
+                   class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400 bg-gray-50/50 transition-colors">
+        </div>
+
+        <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Tipo de seguimiento</label>
+            <select name="tracking_type"
+                    class="text-sm rounded-lg border border-gray-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400 bg-gray-50/50">
+                <option value="">Todos</option>
+                <option value="serialized" {% if filters.trackingType == 'serialized' %}selected{% endif %}>Serializado</option>
+                <option value="non_serialized" {% if filters.trackingType == 'non_serialized' %}selected{% endif %}>No serializado</option>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Stock</label>
+            <select name="stock"
+                    class="text-sm rounded-lg border border-gray-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400 bg-gray-50/50">
+                <option value="">Todos</option>
+                <option value="without" {% if filters.stock == 'without' %}selected{% endif %}>Sin stock</option>
+                <option value="with" {% if filters.stock == 'with' %}selected{% endif %}>Con stock</option>
+            </select>
+        </div>
+
+        <button type="submit"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-white px-4 py-2 rounded-lg shadow-sm transition-colors"
+                style="background: #1e3585;" onmouseover="this.style.background='#152970'" onmouseout="this.style.background='#1e3585'">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            Filtrar
+        </button>
+
+        <a href="{{ path('inventory_product_list') }}"
+           class="text-sm text-gray-500 hover:text-gray-700 underline pb-2">
+            Limpiar filtros
+        </a>
+    </form>
+
+    {% if result.items is empty %}
         <div class="flex flex-col items-center justify-center py-20 text-gray-400">
             <svg class="w-12 h-12 mb-3 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
             </svg>
-            <p class="text-sm font-medium text-gray-600">No hay productos registrados.</p>
-            {% if is_granted('inventory.create') %}
-            <a href="{{ path('inventory_product_new') }}"
-               class="mt-4 inline-flex items-center gap-2 text-white text-sm font-medium px-4 py-2 rounded-lg"
-               style="background: #1e3585;">Agregar producto</a>
+            {% if filters.stock == 'without' %}
+            <p class="text-sm font-medium text-gray-600">No hay productos sin stock.</p>
+            <p class="text-xs text-gray-400 mt-1">Todos los productos registrados tienen stock.</p>
+            {% else %}
+            <p class="text-sm font-medium text-gray-600">No hay productos que coincidan con los filtros.</p>
+            {% endif %}
+            {% if query is not empty %}
+            <a href="{{ path('inventory_product_list') }}" class="mt-3 text-sm text-blue-700 hover:underline">Limpiar filtros</a>
             {% endif %}
         </div>
     {% else %}
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200"
-             data-controller="table-filter">
-
-            {% include 'components/_table_toolbar.html.twig' with {
-                placeholder: 'Buscar producto por código, nombre o descripción...'
-            } %}
-
-            <div class="px-4 py-2 border-b border-gray-100 hidden gap-4"
-                 data-table-filter-target="panel">
-                <div class="flex items-center gap-2">
-                    <label class="text-xs font-medium text-gray-500">Tipo de seguimiento</label>
-                    <select data-table-filter-target="filterSelect"
-                            data-col="1"
-                            data-match="exact"
-                            data-action="change->table-filter#filterRows"
-                            class="text-sm rounded-lg border border-gray-200 px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400 bg-gray-50/50">
-                        <option value="">Todos</option>
-                        <option value="Serializado">Serializado</option>
-                        <option value="No serializado">No serializado</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-gray-100 text-left">
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">ID</th>
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden md:table-cell">Tipo de seguimiento</th>
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Código</th>
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Nombre</th>
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide text-right hidden md:table-cell">Últ. precio</th>
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden md:table-cell">Descripción</th>
-                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide text-right">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-50">
-                        {% for product in products %}
-                        <tr data-table-filter-target="row"
-                            class="hover:bg-gray-50/60 transition-colors">
-                            <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ product.id }}</td>
-                            <td class="px-4 py-3 text-gray-500 hidden md:table-cell truncate max-w-xs">{{ product.trackingType == 'serialized' ? 'Serializado' : 'No serializado' }}</td>
-                            <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ product.code }}</td>
-                            <td class="px-4 py-3 font-medium text-gray-900">
-                                {{ product.name }}
-                            </td>
-                            <td class="px-4 py-3 text-right text-xs font-mono text-gray-600 hidden md:table-cell">
-                                {{ product.lastPurchasePrice is not null ? '$ ' ~ product.lastPurchasePrice : '&mdash;' }}
-                            </td>
-                            <td class="px-4 py-3 text-gray-500 hidden md:table-cell truncate max-w-xs">{{ product.description | slice(0, 80) }}{% if product.description | length > 80 %}…{% endif %}</td>
-                            <td class="px-4 py-3 text-right">
-                                <div class="flex justify-end gap-2">
-                                    <a href="{{ path('inventory_product_show', {id: product.id}) }}"
-                                       class="text-xs px-3 py-1.5 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 transition-colors font-medium">
-                                        Ver / Stock
-                                    </a>
-                                    {% if is_granted('inventory.update') %}
-                                    <a href="{{ path('inventory_product_edit', {id: product.id}) }}"
-                                       class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 transition-colors">
-                                        Editar
-                                    </a>
-                                    {% endif %}
-                                    {% if is_granted('inventory.delete') %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-gray-100 text-left">
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Código</th>
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Nombre</th>
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden md:table-cell">Tipo de seguimiento</th>
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide text-right">Stock</th>
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide text-right hidden md:table-cell">Últ. precio</th>
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden lg:table-cell">Descripción</th>
+                        <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    {% for product in result.items %}
+                    <tr class="hover:bg-gray-50/60 transition-colors">
+                        <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ product.code }}</td>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ product.name }}</td>
+                        <td class="px-4 py-3 text-gray-500 hidden md:table-cell">{{ product.trackingTypeLabel }}</td>
+                        <td class="px-4 py-3 text-right">
+                            {% if product.totalStock > 0 %}
+                                <span class="text-sm font-semibold text-gray-800">{{ product.totalStock }}</span>
+                                <span class="block text-[11px] text-gray-400">
+                                    {{ product.serializedStock }} serializado(s) · {{ product.nonserializedStock }} no serializado(s)
+                                </span>
+                                {% if product.trackingType == 'serialized' and product.nonserializedStock > 0 %}
+                                <span class="inline-flex items-center gap-1 mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
+                                      title="Producto serializado con {{ product.nonserializedStock }} unidad(es) sin número de serie registrado.">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                    </svg>
+                                    Stock sin serie
+                                </span>
+                                {% endif %}
+                            {% else %}
+                                <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-red-50 text-red-700">Sin stock</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right text-xs font-mono text-gray-600 hidden md:table-cell">
+                            {{ product.lastPurchasePrice is not null ? '$ ' ~ product.lastPurchasePrice : '—' }}
+                        </td>
+                        <td class="px-4 py-3 text-gray-500 hidden lg:table-cell truncate max-w-xs">{{ product.description | slice(0, 80) }}{% if product.description | length > 80 %}…{% endif %}</td>
+                        <td class="px-4 py-3 text-right">
+                            <div class="flex justify-end gap-2">
+                                <a href="{{ path('inventory_product_show', {id: product.id}) }}"
+                                   class="text-xs px-3 py-1.5 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 transition-colors font-medium">
+                                    Ver / Stock
+                                </a>
+                                {% if is_granted('inventory.update') %}
+                                <a href="{{ path('inventory_product_edit', {id: product.id}) }}"
+                                   class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 transition-colors">
+                                    Editar
+                                </a>
+                                {% endif %}
+                                {% if is_granted('inventory.delete') %}
+                                    {% if product.totalStock == 0 %}
                                     <button type="button" onclick="openModal('modal-delete-{{ product.id }}')"
                                             class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors">
                                         Eliminar
                                     </button>
+                                    {% else %}
+                                    <span class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-400 cursor-not-allowed"
+                                          title="No se puede eliminar un producto con stock">
+                                        Con stock
+                                    </span>
                                     {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <div data-table-filter-target="noResults"
-                 class="hidden flex flex-col items-center justify-center py-16 text-gray-400">
-                <svg class="w-10 h-10 mb-2 text-gray-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-                <p class="text-sm font-medium text-gray-600">Ningún producto coincide con los filtros.</p>
-            </div>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-    {% endif %}
 
-    {% if products is not empty %}
-    {% for product in products %}
-    {% if is_granted('inventory.delete') %}
-    {% include 'components/_confirm_modal.html.twig' with {
-        id: 'modal-delete-' ~ product.id,
-        title: 'Eliminar producto',
-        message: '¿Eliminar este producto?',
-        action: path('inventory_product_delete', {id: product.id}),
-        confirmText: 'Eliminar',
-        confirmStyle: 'red',
-    } %}
+        {% include 'components/_pagination.html.twig' with {
+            route: 'inventory_product_list',
+            query: query,
+            page: result.page,
+            totalPages: totalPages,
+            total: result.total,
+            perPage: result.perPage,
+        } %}
     {% endif %}
-    {% endfor %}
-    {% endif %}
+</div>
+
+{% if result.items is not empty %}
+{% for product in result.items %}
+{% if is_granted('inventory.delete') %}
+{% include 'components/_confirm_modal.html.twig' with {
+    id: 'modal-delete-' ~ product.id,
+    title: 'Eliminar producto',
+    message: '¿Eliminar este producto?',
+    action: path('inventory_product_delete', {id: product.id}),
+    confirmText: 'Eliminar',
+    confirmStyle: 'red',
+} %}
+{% endif %}
+{% endfor %}
+{% endif %}
 {% endblock %}

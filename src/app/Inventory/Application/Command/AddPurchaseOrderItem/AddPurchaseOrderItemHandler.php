@@ -10,6 +10,7 @@ use App\Inventory\Domain\Entities\PurchaseOrderItem;
 use App\Inventory\Domain\Repositories\ProductRepositoryInterface;
 use App\Inventory\Domain\Repositories\PurchaseOrderItemRepositoryInterface;
 use App\Inventory\Domain\Repositories\PurchaseOrderRepositoryInterface;
+use App\Inventory\Domain\ValueObjects\PartNumberRevisionIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\PurchaseOrderIdValueObject;
 use App\Inventory\Domain\ValueObjects\PurchaseOrderItemIdValueObject;
@@ -35,11 +36,23 @@ final readonly class AddPurchaseOrderItemHandler
         $this->productRepository->findById($productId)
             ?? throw ProductNotFoundException::withId($command->productId);
 
+        $partNumberRevisionId = null;
+        if ($command->partNumberRevisionId !== null && trim($command->partNumberRevisionId) !== '') {
+            $partNumberRevisionId = new PartNumberRevisionIdValueObject(trim($command->partNumberRevisionId));
+        }
+
         $item = PurchaseOrderItem::create(
             id:               new PurchaseOrderItemIdValueObject($this->idGenerator->generate()),
             purchaseOrderId:  $poId,
             productId:        $productId,
             quantityOrdered:  $command->quantityOrdered,
+            partNumberRevisionId: $partNumberRevisionId,
+            description:      $command->description,
+            unitPrice:        $command->unitPrice,
+            discount:         $command->discount,
+            taxRate:          $command->taxRate,
+            expectedAt:       $command->expectedAt,
+            notes:            $command->notes,
         );
 
         $this->purchaseOrderItemRepository->save($item);

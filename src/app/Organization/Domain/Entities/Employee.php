@@ -38,9 +38,9 @@ final class Employee implements TimestampableInterface
         private string $lastName,
         private EmployeeEmailValueObject $email,
         private string $phoneNumber,
-        private EmployeeStatus $status = EmployeeStatus::ACTIVE,
         private DateTimeImmutable $hiredAt,
         private ?DateTimeImmutable $terminatedAt,
+        private EmployeeStatus $status = EmployeeStatus::ACTIVE,
         private EmployeeProfile $profile = EmployeeProfile::ADMINISTRATIVE,
         private ?ServiceZoneIdValueObject $serviceZoneId = null,
     ) {
@@ -77,7 +77,7 @@ final class Employee implements TimestampableInterface
         ?UserIdValueObject $userId = null,
         EmployeeProfile $profile = EmployeeProfile::ADMINISTRATIVE,
     ): self {
-        return new self($id, $userId, $identificationNumber, $firstName, $lastName, $email, $phoneNumber, $status, $hiredAt, null, $profile);
+        return new self($id, $userId, $identificationNumber, $firstName, $lastName, $email, $phoneNumber, $hiredAt, null, $status, $profile);
     }
 
     public function linkUser(UserIdValueObject $userId): void

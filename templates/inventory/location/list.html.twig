@@ -38,6 +38,7 @@
                         <tr class="border-b border-gray-100 text-left">
                             <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Nombre</th>
                             <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Tipo</th>
+                            <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide text-right">Stock</th>
                             <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden md:table-cell">Ciudad</th>
                             <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide hidden lg:table-cell">Dirección</th>
                             <th class="px-4 py-3 font-semibold text-gray-500 text-xs uppercase tracking-wide">Encargado</th>
@@ -59,7 +60,20 @@
                                     {{ location.typeLabel }}
                                 </span>
                             </td>
-                            <td class="px-4 py-3 text-gray-500 hidden md:table-cell">{{ location.city }}</td>
+                            <td class="px-4 py-3 text-right">
+                                {% if location.hasStock %}
+                                    <span class="text-sm font-semibold text-gray-800">{{ location.totalStock }}</span>
+                                    <span class="block text-[11px] text-gray-400">
+                                        {{ location.serializedStockCount }} serializado(s) · {{ location.nonserializedStockQuantity }} no serializado(s)
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-600">Sin stock</span>
+                                {% endif %}
+                                {% if location.hasPendingMovements %}
+                                    <span class="block text-[11px] text-amber-600 mt-1">Movimientos pendientes</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-gray-500 hidden md:table-cell">{{ location.cityName }}</td>
                             <td class="px-4 py-3 text-gray-500 hidden lg:table-cell truncate max-w-xs">{{ location.address }}</td>
                             <td class="px-4 py-3 text-gray-600">
                                 {% if location.employeeId and employeeNames[location.employeeId] is defined %}
@@ -79,10 +93,22 @@
                                     </a>
                                     {% endif %}
                                     {% if is_granted('inventory.delete') %}
-                                    <button type="button" onclick="openModal('modal-delete-{{ location.id }}')"
-                                            class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors">
-                                        Eliminar
-                                    </button>
+                                        {% if location.canDelete %}
+                                        <button type="button" onclick="openModal('modal-delete-{{ location.id }}')"
+                                                class="text-xs px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition-colors">
+                                            Eliminar
+                                        </button>
+                                        {% elseif location.canRelocate %}
+                                        <button type="button" onclick="openModal('modal-relocate-{{ location.id }}')"
+                                                class="text-xs px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 transition-colors">
+                                            Reubicar y eliminar
+                                        </button>
+                                        {% else %}
+                                        <span class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 text-gray-400 cursor-not-allowed"
+                                              title="Cierre los movimientos pendientes antes de eliminar">
+                                            No eliminable
+                                        </span>
+                                        {% endif %}
                                     {% endif %}
                                 </div>
                             </td>
@@ -96,7 +122,7 @@
 
     {% if locations is not empty %}
     {% for location in locations %}
-    {% if is_granted('inventory.delete') %}
+    {% if is_granted('inventory.delete') and location.canDelete %}
     {% include 'components/_confirm_modal.html.twig' with {
         id: 'modal-delete-' ~ location.id,
         title: 'Eliminar ubicación',
@@ -104,6 +130,12 @@
         action: path('inventory_location_delete', {id: location.id}),
         confirmText: 'Eliminar',
         confirmStyle: 'red',
+    } %}
+    {% elseif is_granted('inventory.delete') and location.canRelocate %}
+    {% include 'components/_relocate_stock_modal.html.twig' with {
+        id: 'modal-relocate-' ~ location.id,
+        source: location,
+        locations: locations,
     } %}
     {% endif %}
     {% endfor %}

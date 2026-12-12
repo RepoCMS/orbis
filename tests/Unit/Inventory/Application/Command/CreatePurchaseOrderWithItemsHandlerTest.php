@@ -10,13 +10,16 @@ use App\Inventory\Application\Command\CreatePurchaseOrderWithItems\CreatePurchas
 use App\Inventory\Application\Exception\ProductNotFoundException;
 use App\Inventory\Application\Exception\PurchaseOrderReferenceAlreadyExistsException;
 use App\Inventory\Domain\Entities\Product;
+use App\Inventory\Domain\Entities\Supplier;
 use App\Inventory\Domain\Enums\ProductTrackingType;
 use App\Inventory\Domain\Repositories\ProductRepositoryInterface;
 use App\Inventory\Domain\Repositories\PurchaseOrderItemRepositoryInterface;
 use App\Inventory\Domain\Repositories\PurchaseOrderRepositoryInterface;
+use App\Inventory\Domain\Repositories\SupplierRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\ProductCodeAssignedBySupplierValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductNameValueObject;
+use App\Inventory\Domain\ValueObjects\SupplierIdValueObject;
 use App\Shared\Application\Service\IdempotencyServiceInterface;
 use App\Shared\Domain\Event\DomainEventPublisherInterface;
 use App\Shared\Domain\Service\IdGeneratorInterface;
@@ -27,6 +30,7 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
     private const PO_REF      = 'PO-2026-001';
     private const CREATED_BY  = '01HZ0000000000000000000001';
     private const PRODUCT_ID  = '01HZ0000000000000000000002';
+    private const SUPPLIER_ID = '01HZ0000000000000000000003';
 
     public function testCreatesPurchaseOrderWithItems(): void
     {
@@ -42,11 +46,19 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
         $poRepo->method('findByReference')->willReturn(null);
         $poRepo->expects(self::once())->method('save');
 
+        $savedItem = null;
         $poItemRepo = $this->createMock(PurchaseOrderItemRepositoryInterface::class);
-        $poItemRepo->expects(self::once())->method('save');
+        $poItemRepo->expects(self::once())->method('save')->willReturnCallback(
+            static function ($item) use (&$savedItem): void {
+                $savedItem = $item;
+            },
+        );
 
         $productRepo = $this->createMock(ProductRepositoryInterface::class);
         $productRepo->method('findById')->willReturn($product);
+
+        $supplierRepo = $this->createMock(SupplierRepositoryInterface::class);
+        $supplierRepo->method('findById')->willReturn($this->supplier());
 
         $eventPublisher = $this->createMock(DomainEventPublisherInterface::class);
         $eventPublisher->expects(self::once())->method('publish');
@@ -61,6 +73,7 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
             $poRepo,
             $poItemRepo,
             $productRepo,
+            $supplierRepo,
             $eventPublisher,
             $idGenerator,
             $idempotency,
@@ -68,12 +81,25 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
 
         ($handler)(new CreatePurchaseOrderWithItemsCommand(
             reference: self::PO_REF,
-            notes: null,
+            supplierId: self::SUPPLIER_ID,
             createdBy: self::CREATED_BY,
             items: [
-                ['productId' => self::PRODUCT_ID, 'quantityOrdered' => 10],
+                [
+                    'productId' => self::PRODUCT_ID,
+                    'quantityOrdered' => 10,
+                    'description' => 'Repuesto',
+                    'unitPrice' => '12.5',
+                    'discount' => '1',
+                    'taxRate' => '15',
+                ],
             ],
         ));
+
+        self::assertNotNull($savedItem);
+        self::assertSame('12.50', $savedItem->unitPrice());
+        self::assertSame('1.00', $savedItem->discount());
+        self::assertSame('15.00', $savedItem->taxRate());
+        self::assertSame('Repuesto', $savedItem->description());
     }
 
     public function testThrowsWhenReferenceDuplicated(): void
@@ -95,6 +121,7 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
             $poRepo,
             $this->createMock(PurchaseOrderItemRepositoryInterface::class),
             $this->createMock(ProductRepositoryInterface::class),
+            $this->createMock(SupplierRepositoryInterface::class),
             $this->createMock(DomainEventPublisherInterface::class),
             $this->createMock(IdGeneratorInterface::class),
             $idempotency,
@@ -103,7 +130,7 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
         $this->expectException(PurchaseOrderReferenceAlreadyExistsException::class);
         ($handler)(new CreatePurchaseOrderWithItemsCommand(
             reference: self::PO_REF,
-            notes: null,
+            supplierId: self::SUPPLIER_ID,
             createdBy: self::CREATED_BY,
         ));
     }
@@ -119,10 +146,14 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
         $idempotency = $this->createMock(IdempotencyServiceInterface::class);
         $idempotency->method('tryProcess')->willReturn(true);
 
+        $supplierRepo = $this->createMock(SupplierRepositoryInterface::class);
+        $supplierRepo->method('findById')->willReturn($this->supplier());
+
         $handler = new CreatePurchaseOrderWithItemsHandler(
             $poRepo,
             $this->createMock(PurchaseOrderItemRepositoryInterface::class),
             $productRepo,
+            $supplierRepo,
             $this->createMock(DomainEventPublisherInterface::class),
             $this->createMock(IdGeneratorInterface::class),
             $idempotency,
@@ -131,11 +162,22 @@ final class CreatePurchaseOrderWithItemsHandlerTest extends TestCase
         $this->expectException(ProductNotFoundException::class);
         ($handler)(new CreatePurchaseOrderWithItemsCommand(
             reference: self::PO_REF,
-            notes: null,
+            supplierId: self::SUPPLIER_ID,
             createdBy: self::CREATED_BY,
             items: [
                 ['productId' => '01HZ0000000000000000000099', 'quantityOrdered' => 5],
             ],
         ));
+    }
+
+    private function supplier(): Supplier
+    {
+        return Supplier::create(
+            id: new SupplierIdValueObject(self::SUPPLIER_ID),
+            code: 'SUP-001',
+            name: 'Proveedor Test',
+            country: 'EC',
+            currency: 'USD',
+        );
     }
 }

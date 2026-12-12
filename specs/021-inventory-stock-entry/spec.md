@@ -1,11 +1,11 @@
 # Spec: Entrada de stock con OC y sin OC
 
 **Spec path**: `specs/021-inventory-stock-entry/spec.md`
-**Status**: implemented (API-first; UI web diferida al frontend, ADR-012/020)
+**Status**: implemented (API-first; enmienda multi-OC ADR-020)
 **Owner**: Jael Parrales
 **Requirements**: `REQ-INV-021-01` a `REQ-INV-021-16`
 **Created**: 2026-10-28
-**Updated**: 2026-10-30
+**Updated**: 2026-12-09
 
 ---
 
@@ -24,12 +24,14 @@ Este spec unifica el registro de stock en una sola **Entrada** con origen obliga
 
 **Decisión arquitectónica:** [`ADR-013`](../../docs/adr/ADR-013.md) establece que `Entry` es el agregado canónico de recepción física para altas manuales/API y saldo inicial. El `GoodsReceipt` del spec `016` no se implementa como agregado paralelo: 016 deberá agregar costos/capas sobre `Entry`/`EntryItem` o definir una extensión 1:1. El spec `018` usará `Entry` con `sourceType = opening` cuando se implemente.
 
+> **Enmienda ADR-020 (2026-12-09):** una `Entry` representa la entrada de aduana y puede contener líneas de varias OC. `purchaseOrderId` de cabecera deja de ser obligatorio y no restringe las líneas; `EntryItem.purchaseOrderItemId` es la fuente de verdad. El stock sin OC/entrada se registra como entrada sin OC ("stock sin origen"). Ver [`ADR-020`](../../docs/adr/ADR-020.md).
+
 **Alcance:**
 
 - `Entry.sourceType` obligatorio y `Entry.originReference` para entradas sin OC.
-- `Entry.purchaseOrderId` nullable e inmutable: obligatorio en modo OC, nulo en modo sin OC.
-- Modo **Con OC**: todas las líneas pertenecen a la misma OC; al confirmar se actualiza `quantityReceived` y el estado de la OC (`open` → `partial`/`completed`).
-- Modo **Sin OC**: múltiples líneas libres con origen declarado (`opening`, `found`, `donation`, `return`, `unknown`); no se inventa una OC.
+- `Entry.purchaseOrderId` nullable e inmutable, **informativo/legacy**: no es obligatorio en modo OC y no restringe las líneas; la relación real vive en `EntryItem.purchaseOrderItemId`.
+- Modo **Con OC (una o varias)**: cada línea referencia su propia OC; la entrada puede mezclar líneas de varias OC. Al confirmar se actualiza `quantityReceived` y el estado de todas las OC afectadas (`open` → `partial`/`completed`).
+- Modo **Sin OC** ("stock sin origen"): múltiples líneas libres con origen declarado (`opening`, `found`, `donation`, `return`, `unknown`); no se inventa una OC y no se mezcla con líneas de OC.
 - Persistencia y visualización de `totalCost` y `EntryItem.unitCost` (`null` = desconocido; `0` es válido).
 - Alta de múltiples seriales en una sola operación (una `EntryItem` por serial).
 - Vínculo de trazabilidad `Movement.sourceEntryItemId` → `EntryItem`.
@@ -57,9 +59,9 @@ Este spec unifica el registro de stock en una sola **Entrada** con origen obliga
 | BR-01 | **Ruta única para altas manuales/API**: todo ingreso manual o de API crea una `Entry`; no se crea stock directamente. El frontend abre la entrada prellenada desde la ficha del producto. | `RegisterDirectStock` no existe como circuito alterno; el backend conserva un redirect legacy y el frontend usa la entrada prellenada con `sourceType=found`/`productId`. |
 | BR-02 | **Origen obligatorio**: `sourceType` es obligatorio al crear la entrada. Valores: `purchase_order`, `opening`, `found`, `donation`, `return`, `unknown`. | Crear sin `sourceType` devuelve 422; la entrada no se guarda. |
 | BR-03 | **Origen y OC inmutables**: `sourceType` y `purchaseOrderId` no se pueden cambiar después de crear la entrada. | `UpdateEntry` solo acepta `reference`, `originReference`, `notes` y `totalCost`; cambiar origen/OC exige cancelar el borrador y crear otra entrada. |
-| BR-04 | **Con OC coherente**: si `sourceType = purchase_order`, `purchaseOrderId` es obligatorio y todas las líneas deben tener `purchaseOrderItemId`, pertenecer a esa OC, coincidir con el producto y que la suma de las líneas del borrador no supere la cantidad pendiente. La OC no puede estar cancelada. | Agregar una línea de otra OC, de otro producto, de una OC cancelada o cuya suma supere la pendiente se rechaza. |
+| BR-04 | **Con OC (una o varias) coherente**: si `sourceType = purchase_order`, cada línea debe tener `purchaseOrderItemId` de una OC, coincidir con el producto y que la suma de las líneas del borrador no supere la cantidad pendiente de esa línea de OC. La entrada puede mezclar líneas de varias OC. No se exige `purchaseOrderId` de cabecera; si existe, es informativo y no restringe las líneas. Ninguna OC puede estar cancelada. | Agregar una línea sin OC, de otro producto, de una OC cancelada o cuya suma supere la pendiente se rechaza; agregar líneas de OC distintas se acepta. |
 | BR-05 | **Sin OC coherente**: si `sourceType != purchase_order`, `purchaseOrderId` debe ser nulo y ninguna línea puede tener `purchaseOrderItemId`. Las entradas legacy `unknown` son la única excepción (BR-17). | Agregar una línea con `purchaseOrderItemId` a una entrada nueva sin OC se rechaza. |
-| BR-06 | **Referencia de origen**: para entradas nuevas sin OC, `originReference` es obligatoria (por ejemplo “Hallazgo bodega 2026-10-28”, “Donación”, “Saldo inicial”), no vacía y máximo 255 caracteres. Para entradas con OC es opcional; si falta, se guarda `NULL` y el response expone la referencia de la OC como fallback (el frontend la muestra; no se persiste duplicada). Las entradas legacy se rigen por BR-17. | Entrada `found` nueva sin `originReference` se rechaza; entrada `purchase_order` sin `originReference` se acepta y muestra la referencia de la OC. |
+| BR-06 | **Referencia de origen**: para entradas nuevas sin OC, `originReference` es obligatoria (por ejemplo “Hallazgo bodega 2026-10-28”, “Donación”, “Saldo inicial”), no vacía y máximo 255 caracteres. Para entradas con OC es opcional; si falta, se guarda `NULL`. La UI muestra las OC por línea, no una referencia de cabecera. Las entradas legacy se rigen por BR-17. | Entrada `found` nueva sin `originReference` se rechaza; entrada `purchase_order` sin `originReference` se acepta y las OC se muestran por ítem. |
 | BR-07 | **Referencia única y válida**: `Entry.reference` sigue siendo única, no vacía y máximo 100 caracteres. `CreateEntryHandler` valida duplicados antes de persistir y devuelve conflicto (409). | Dos entradas con la misma referencia devuelven 409; no se persiste la segunda; referencia vacía devuelve 422. |
 | BR-08 | **Validación de línea**: producto y ubicación deben existir; producto serializado exige seriales y cantidad 1 por serial; producto no serializado exige cantidad > 0 y serial nulo. `unitCost`, si existe, debe ser ≥ 0 con 2 decimales. | Línea inválida devuelve 422 y no se persiste. |
 | BR-09 | **Serial único global**: un serial no puede repetirse dentro de la entrada ni existir en `serialized_stock` para ningún producto. Esto alinea el spec 004 IN-02; el índice actual por producto se reemplaza. | Alta con serial duplicado dentro del request → 422; serial ya existente en stock → 409. |
@@ -82,8 +84,8 @@ Este spec unifica el registro de stock en una sola **Entrada** con origen obliga
 
 | Escenario | Given | When | Then |
 |---|---|---|---|
-| CA-01 | Usuario con `inventory.create` | Crea una entrada `purchase_order` con `purchaseOrderId` y referencia | La entrada queda en `draft` con origen “Orden de compra” y OC asociada |
-| CA-02 | Entrada `purchase_order` con OC A | Agrega una línea con `purchaseOrderItemId` de la OC B | La operación se rechaza con 422 |
+| CA-01 | Usuario con `inventory.create` | Crea una entrada `purchase_order` sin `purchaseOrderId` de cabecera | La entrada queda en `draft` con origen “Orden de compra”; no se exige OC de cabecera |
+| CA-02 | Entrada `purchase_order` | Agrega una línea con `purchaseOrderItemId` de la OC A y otra de la OC B | Ambas se aceptan; el borrador conserva líneas de varias OC |
 | CA-03 | Línea de OC con 3 pendientes | Intenta agregar 4 unidades | La operación se rechaza; no se modifica la OC |
 | CA-04 | Entrada `found` nueva | Agrega una línea con `purchaseOrderItemId` | La operación se rechaza con 422 |
 | CA-05 | Entrada `found` nueva | Intenta crear sin `originReference` | La operación se rechaza con 422 |
@@ -103,6 +105,8 @@ Este spec unifica el registro de stock en una sola **Entrada** con origen obliga
 | CA-19 | Borrador legacy `unknown` con `purchaseOrderItemId` de una OC válida | Confirma la entrada | Se crea stock y se actualiza la OC; no se exige `purchaseOrderId` de cabecera |
 | CA-20 | Borrador legacy con una OC cancelada/inexistente | Confirma la entrada | Se rechaza; no se crea stock ni se ignora el vínculo |
 | CA-21 | Entrada creada desde la ficha del producto (frontend separado, spec 020) | El frontend abre el detalle de la entrada | Se conservan `productId`/`locationId` prellenados para agregar la línea; el backend legacy mantiene su redirect de compatibilidad |
+| CA-22 | Entrada `purchase_order` sin OC de cabecera | Agrega líneas de la OC A y la OC B y confirma | Se crea stock; ambas OC actualizan su estado en la misma transacción |
+| CA-23 | Entrada `purchase_order` | Intenta agregar una línea sin `purchaseOrderItemId` | La operación se rechaza con 422 |
 
 ---
 
@@ -110,8 +114,8 @@ Este spec unifica el registro de stock en una sola **Entrada** con origen obliga
 
 | Aggregate / Entity | Invariantes |
 |---|---|
-| `Entry` (aggregate root) | `reference` única; `sourceType` obligatorio e inmutable; `purchaseOrderId` obligatorio solo en modo OC e inmutable; `originReference` obligatoria para altas nuevas sin OC; `confirmed`/`cancelled` son terminales; `confirm(int $itemCount)` rechaza 0 ítems; `totalCost` nullable, ≥ 0 y 2 decimales; `isLegacyMigration()` = `sourceType=unknown` + `purchaseOrderId=null` + `originReference='Migración legacy'`. |
-| `EntryItem` (entidad hija) | Pertenece a una entrada `draft`; producto/ubicación válidos; serializado → serial único global y cantidad 1; no serializado → serial nulo y cantidad > 0; `purchaseOrderItemId` obligatorio y de la misma OC solo en modo OC, salvo entradas legacy BR-21; `unitCost` nullable, ≥ 0 y 2 decimales. No tiene ciclo de vida independiente: sus commands cargan la `Entry`. |
+| `Entry` (aggregate root) | `reference` única; `sourceType` obligatorio e inmutable; `purchaseOrderId` nullable, informativo/inmutable y sin restricción de líneas; `originReference` obligatoria para altas nuevas sin OC; `confirmed`/`cancelled` son terminales; `confirm(int $itemCount)` rechaza 0 ítems; `totalCost` nullable, ≥ 0 y 2 decimales; `isLegacyMigration()` = `sourceType=unknown` + `purchaseOrderId=null` + `originReference='Migración legacy'`. |
+| `EntryItem` (entidad hija) | Pertenece a una entrada `draft`; producto/ubicación válidos; serializado → serial único global y cantidad 1; no serializado → serial nulo y cantidad > 0; `purchaseOrderItemId` obligatorio en modo OC (una o varias OC) y de cualquier OC, salvo entradas legacy BR-21; `unitCost` nullable, ≥ 0 y 2 decimales. No tiene ciclo de vida independiente: sus commands cargan la `Entry`. |
 | `Movement` | Un `Movement ENTRY` referencia la `EntryItem` que lo originó (`sourceEntryItemId` nullable); para serializado `quantity = 1` y `serializedStockId`; para no serializado `quantity > 0` y `serializedStockId = null`; `createdByUserId` se persiste. |
 | `PurchaseOrderItem` | `receive()` solo acepta cantidad > 0 y ≤ pendiente; el estado de la OC se actualiza después de aplicar todas las líneas de la entrada. |
 
@@ -138,11 +142,11 @@ Este spec unifica el registro de stock en una sola **Entrada** con origen obliga
 
 **Contratos:**
 
-- `CreateEntryCommand`: `reference`, `sourceType`, `purchaseOrderId`, `originReference`, `notes`, `totalCost`, `createdBy`. Valida que `purchase_order` tenga OC y que los demás orígenes no; valida `originReference` para no-OC; valida referencia duplicada. Persiste y devuelve el ID.
+- `CreateEntryCommand`: `reference`, `sourceType`, `purchaseOrderId`, `originReference`, `notes`, `totalCost`, `createdBy`. Para `purchase_order`, `purchaseOrderId` es opcional; si viene, se valida que exista y sea recibible. Para los demás orígenes debe ser nulo. Valida `originReference` para no-OC; valida referencia duplicada. Persiste y devuelve el ID.
 - `UpdateEntryCommand`: `entryId`, `reference`, `originReference`, `notes`, `totalCost`. No acepta `sourceType` ni `purchaseOrderId`.
-- `AddEntryItemCommand`: `entryId`, `productId`, `locationId`, `serialNumber`, `serialNumbers`, `quantity`, `purchaseOrderItemId`, `unitCost`. Si `serialNumbers` no está vacío, ignora `serialNumber` y crea un ítem por serial; devuelve todos los IDs. Para múltiples seriales usa `TransactionManagerInterface` y es todo-o-nada.
+- `AddEntryItemCommand`: `entryId`, `productId`, `locationId`, `serialNumber`, `serialNumbers`, `quantity`, `purchaseOrderItemId`, `unitCost`. Si `serialNumbers` no está vacío, ignora `serialNumber` y crea un ítem por serial; devuelve todos los IDs. Para múltiples seriales usa `TransactionManagerInterface` y es todo-o-nada. En modo OC, `purchaseOrderItemId` es obligatorio y puede ser de cualquier OC recibible; no se compara contra `Entry.purchaseOrderId`.
 - `DeleteEntryItemCommand`: agrega `entryId`; el handler carga `Entry` e `EntryItem`, valida pertenencia y `draft`, y elimina.
-- `ConfirmEntryCommand`: sin cambios de firma. El handler inyecta `TransactionManagerInterface`, carga `Entry` + ítems, revalida modo OC/no OC, cantidades, seriales y OC, llama `entry->confirm(count($items))`, crea stock/movimientos (incluyendo `Movement.sourceEntryItemId` y `createdByUserId`) y actualiza la OC; commit/rollback. Si `Entry::isLegacyMigration()` es verdadero, aplica BR-21: agrupa las líneas de OC, valida cada OC y actualiza su estado; no exige `purchaseOrderId` de cabecera.
+- `ConfirmEntryCommand`: sin cambios de firma. El handler inyecta `TransactionManagerInterface`, carga `Entry` + ítems, revalida modo OC/no OC, cantidades, seriales y cada OC por línea, llama `entry->confirm(count($items))`, crea stock/movimientos (incluyendo `Movement.sourceEntryItemId` y `createdByUserId`) y actualiza **todas** las OC afectadas; commit/rollback. Si `Entry::isLegacyMigration()` es verdadero, aplica BR-21: agrupa las líneas de OC, valida cada OC y actualiza su estado; no exige `purchaseOrderId` de cabecera.
 - `CancelEntryCommand`: sin cambios.
 
 **Actor:** `ApiInventoryEntryController::createEntry()` obtiene el ULID desde `SymfonySecurityUser::getDomainUser()->id()`, no desde `getUserIdentifier()` (que puede ser email). `AddEntryItemCommand` no lleva actor propio: la entrada ya lo conserva.
@@ -173,7 +177,7 @@ No se crean Query DTOs nuevos en 021; los filtros se agregan a la firma del hand
 
 ## 7. Domain Events
 
-No se agregan eventos nuevos. `EntryConfirmed` existe y tiene consumidor en Notification, pero no tiene publisher; su cableado queda fuera de 021 y se registra como deuda en `docs/history.md` y `tasks/IN_PROGRESS.md`. No se publica con un `employeeId` incorrecto para “resolver” el wiring.
+No se agregan eventos nuevos. `EntryConfirmed` existe y tiene consumidor en Notification, pero no tiene publisher; su cableado queda fuera de 021 y se registra como deuda en `docs/history.md` y `tasks/BOARD.md`. No se publica con un `employeeId` incorrecto para “resolver” el wiring.
 
 ---
 
@@ -330,5 +334,5 @@ No se agregan comandos de consola. La migración se ejecuta con `php bin/console
 - OpenAPI regenerado con `sourceType`, `purchaseOrderId`, `originReference`, `totalCost`, `unitCost`, `serialNumbers` y errores.
 - `RegisterDirectStockCommand`/`Handler` eliminados; producto conserva redirect legacy a la entrada; wiring sin huérfanos y sin nuevas tareas Twig.
 - Archivos tocados: constructores de `Entry`/`EntryItem` privados con factory; `PurchaseOrderItem::receive()` usa excepción de dominio de Inventory, no `\InvalidArgumentException`; `RegisterDirectStockHandler` deja de lanzar `\DomainException` nativo porque se elimina.
-- `EntryConfirmed` sin publisher registrado como deuda en `docs/history.md` y `tasks/IN_PROGRESS.md`.
-- `CONTEXT.md`, `tasks/IN_PROGRESS.md`, `docs/history.md` y `docs/modules/inventory.md` actualizados al cerrar.
+- `EntryConfirmed` sin publisher registrado como deuda en `docs/history.md` y `tasks/BOARD.md`.
+- `CONTEXT.md`, `tasks/BOARD.md`, `docs/history.md` y `docs/modules/inventory.md` actualizados al cerrar.

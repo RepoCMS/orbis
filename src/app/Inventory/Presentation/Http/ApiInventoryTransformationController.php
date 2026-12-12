@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace App\Inventory\Presentation\Http;
 
-use App\Inventory\Application\Command\RecordTransformation\RecordTransformationCommand;
-use App\Inventory\Application\Command\RecordTransformation\RecordTransformationHandler;
+use App\Identity\Infrastructure\Security\SymfonySecurityUser;
+use App\Inventory\Application\Command\TransformPart\TransformPartCommand;
+use App\Inventory\Application\Command\TransformPart\TransformPartHandler;
+use App\Inventory\Application\Exception\DuplicatePartSerialException;
+use App\Inventory\Application\Exception\DuplicateSourceStockException;
+use App\Inventory\Application\Exception\PartInstanceNotFoundException;
+use App\Inventory\Application\Exception\PartNumberRevisionNotFoundException;
+use App\Inventory\Application\Exception\ProductNotFoundException;
 use App\Inventory\Application\Query\FindTransformationById\FindTransformationByIdHandler;
 use App\Inventory\Application\Query\ListTransformations\ListTransformationsHandler;
+use App\Shared\Exceptions\ApplicationException;
+use App\Shared\Exceptions\DomainException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,26 +38,32 @@ final class ApiInventoryTransformationController extends AbstractController
     #[Route('', name: 'api_inventory_transformations_create', methods: ['POST'])]
     public function create(
         Request $request,
-        RecordTransformationHandler $handler,
+        TransformPartHandler $handler,
     ): JsonResponse {
         $payload = $request->toArray();
 
         try {
-            ($handler)(new RecordTransformationCommand(
+            $transformationId = $handler(new TransformPartCommand(
+                sourcePartInstanceId: null,
                 serializedStockId: trim((string) ($payload['outgoingSerializedStockId'] ?? '')),
-                laboratoryId:      trim((string) ($payload['locationId'] ?? '')),
-                performedById:     trim((string) ($payload['performedById'] ?? '')),
-                newProductId:      isset($payload['incomingProductId']) ? trim((string) $payload['incomingProductId']) : null,
-                newSerialNumber:   isset($payload['incomingSerialNumber']) ? trim((string) $payload['incomingSerialNumber']) : null,
-                notes:             isset($payload['notes']) ? trim((string) $payload['notes']) : null,
+                laboratoryId: trim((string) ($payload['locationId'] ?? '')),
+                newProductId: isset($payload['incomingProductId']) ? trim((string) $payload['incomingProductId']) : null,
+                newSerialNumber: trim((string) ($payload['incomingSerialNumber'] ?? '')),
+                reason: isset($payload['notes']) ? trim((string) $payload['notes']) : '',
+                performedById: trim((string) ($payload['performedById'] ?? '')) ?: $this->userId(),
+                evidenceIds: [],
+                approvedBy: null,
             ));
 
             return $this->json(
-                ['data' => ['serializedStockId' => trim((string) ($payload['outgoingSerializedStockId'] ?? ''))]],
+                ['data' => [
+                    'serializedStockId' => trim((string) ($payload['outgoingSerializedStockId'] ?? '')),
+                    'transformationId' => (string) $transformationId,
+                ]],
                 Response::HTTP_CREATED,
             );
-        } catch (\InvalidArgumentException | \LogicException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (ApplicationException | DomainException | \InvalidArgumentException $e) {
+            return $this->errorResponse($e);
         }
     }
 
@@ -66,5 +80,26 @@ final class ApiInventoryTransformationController extends AbstractController
         } catch (\RuntimeException $e) {
             return $this->json(['error' => 'Transformación no encontrada.'], Response::HTTP_NOT_FOUND);
         }
+    }
+
+    private function errorResponse(\Throwable $e): JsonResponse
+    {
+        $status = match (true) {
+            $e instanceof PartInstanceNotFoundException,
+            $e instanceof PartNumberRevisionNotFoundException,
+            $e instanceof ProductNotFoundException => Response::HTTP_NOT_FOUND,
+            $e instanceof DuplicatePartSerialException,
+            $e instanceof DuplicateSourceStockException => Response::HTTP_CONFLICT,
+            default => Response::HTTP_UNPROCESSABLE_ENTITY,
+        };
+
+        return $this->json(['error' => $e->getMessage()], $status);
+    }
+
+    private function userId(): string
+    {
+        $user = $this->getUser();
+
+        return $user instanceof SymfonySecurityUser ? (string) $user->getDomainUser()->id() : '';
     }
 }

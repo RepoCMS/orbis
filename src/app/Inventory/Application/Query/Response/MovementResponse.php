@@ -28,11 +28,16 @@ final readonly class MovementResponse
         public ?string $assignedToUserId = null,
         public ?string $rejectedAt = null,
         public ?string $rejectionReason = null,
+        public ?string $sourceLocationName = null,
+        public ?string $destinationLocationName = null,
     ) {
     }
 
-    public static function fromEntity(Movement $movement): self
-    {
+    public static function fromEntity(
+        Movement $movement,
+        ?string $sourceLocationName = null,
+        ?string $destinationLocationName = null,
+    ): self {
         $typeLabel = match ($movement->type()) {
             MovementType::ENTRY    => 'Entrada',
             MovementType::TRANSFER => 'Traslado',
@@ -54,6 +59,8 @@ final readonly class MovementResponse
             typeLabel:            $typeLabel,
             sourceLocationId:     $movement->sourceLocationId() !== null ? (string) $movement->sourceLocationId() : null,
             destinationLocationId: $movement->destinationLocationId() !== null ? (string) $movement->destinationLocationId() : null,
+            sourceLocationName:    $sourceLocationName,
+            destinationLocationName: $destinationLocationName,
             serializedStockId:    $movement->serializedStockId() !== null ? (string) $movement->serializedStockId() : null,
             quantity:             $movement->quantity(),
             status:               $movement->status()->value,

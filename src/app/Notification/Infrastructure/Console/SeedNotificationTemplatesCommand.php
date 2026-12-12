@@ -123,6 +123,30 @@ final class SeedNotificationTemplatesCommand extends Command
         [EventType::PART_REPAIRED, NotificationChannel::IN_APP, 'Repuesto reparado', 'El repuesto ha sido reparado.'],
         [EventType::PART_REPAIRED, NotificationChannel::EMAIL, 'Repuesto reparado', 'El repuesto con ID {{serializedStockId}} ha sido reparado y está disponible.'],
 
+        // ── Part Installed ────────────────────────────────────────────────
+        [EventType::PART_INSTALLED, NotificationChannel::IN_APP, 'Repuesto instalado', 'El repuesto fue instalado en la terminal {{terminalAssignmentId}}.'],
+        [EventType::PART_INSTALLED, NotificationChannel::EMAIL, 'Repuesto instalado', 'El repuesto {{partInstanceId}} fue instalado en la terminal {{terminalAssignmentId}} ({{modulePath}}).'],
+
+        // ── Part Removed ──────────────────────────────────────────────────
+        [EventType::PART_REMOVED, NotificationChannel::IN_APP, 'Repuesto removido', 'El repuesto fue removido de la terminal.'],
+        [EventType::PART_REMOVED, NotificationChannel::EMAIL, 'Repuesto removido', 'El repuesto {{partInstanceId}} fue removido de la terminal {{terminalAssignmentId}}. Motivo: {{reason}}.'],
+
+        // ── Part Returned ─────────────────────────────────────────────────
+        [EventType::PART_RETURNED, NotificationChannel::IN_APP, 'Repuesto retornado', 'El repuesto fue retornado con destino {{destination}}.'],
+        [EventType::PART_RETURNED, NotificationChannel::EMAIL, 'Repuesto retornado', 'El repuesto {{partInstanceId}} fue retornado con destino {{destination}}.'],
+
+        // ── Part Transformed ──────────────────────────────────────────────
+        [EventType::PART_TRANSFORMED, NotificationChannel::IN_APP, 'Repuesto transformado', 'El repuesto fue transformado en laboratorio.'],
+        [EventType::PART_TRANSFORMED, NotificationChannel::EMAIL, 'Repuesto transformado', 'La transformación {{transformationId}} fue completada para la parte {{sourcePartInstanceId}}.'],
+
+        // ── Part Scrapped ─────────────────────────────────────────────────
+        [EventType::PART_SCRAPPED, NotificationChannel::IN_APP, 'Repuesto dado de baja', 'El repuesto fue retirado del servicio ({{disposition}}).'],
+        [EventType::PART_SCRAPPED, NotificationChannel::EMAIL, 'Repuesto dado de baja', 'El repuesto {{partInstanceId}} fue retirado del servicio ({{disposition}}). Motivo: {{reason}}.'],
+
+        // ── Repair Limit Reached ──────────────────────────────────────────
+        [EventType::REPAIR_LIMIT_REACHED, NotificationChannel::IN_APP, 'Límite de reparaciones alcanzado', 'El repuesto alcanzó el límite de reparaciones ({{reconditionCount}}/{{maxReconditionSnapshot}}).'],
+        [EventType::REPAIR_LIMIT_REACHED, NotificationChannel::EMAIL, 'Límite de reparaciones alcanzado', 'El repuesto {{partInstanceId}} alcanzó el límite de reparaciones ({{reconditionCount}}/{{maxReconditionSnapshot}}). Requiere evaluación para reemplazo.'],
+
         // ── Employee Special Period Starting ───────────────────────────────────
         [EventType::EMPLOYEE_SPECIAL_PERIOD_STARTING, NotificationChannel::IN_APP, 'Periodo especial programado', 'Se ha programado un período especial de tipo {{type}} para el empleado.'],
         [EventType::EMPLOYEE_SPECIAL_PERIOD_STARTING, NotificationChannel::EMAIL, 'Periodo especial programado', 'Se ha programado un período especial ({{type}}) para el empleado {{employeeId}}.'],

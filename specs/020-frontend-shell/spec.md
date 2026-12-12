@@ -622,10 +622,10 @@ Reglas del seed:
 3. Frontend: `npm run check:full` verde y `public/openapi.json` sincronizado.
 4. CORS probado positivo y negativo; cookies/CSRF y native trust boundary probados.
 5. Seeds dev-only idempotentes y sin secretos en CI; orden de seeds documentado.
-6. Crear `docs/requirements.md` con `REQ-FE-*`; actualizar `docs/dependencies.md`, `docs/folder-structure.md`, `docs/architecture.md`, `docs/roles-permissions.md`, `specs/README.md` (índice con 020) y `tasks/TODO.md`.
+6. Crear `docs/requirements.md` con `REQ-FE-*`; actualizar `docs/dependencies.md`, `docs/folder-structure.md`, `docs/architecture.md`, `docs/roles-permissions.md`, `specs/README.md` (índice con 020) y `tasks/BOARD.md`.
 7. `.gitignore` cubre `frontend/node_modules`, `.expo`, `dist`, `coverage`, `playwright-report`, `test-results` y `.env.local`; `.env.example` y `frontend/.env.example` documentan CORS, cookies y `EXPO_PUBLIC_API_URL`.
 8. `docs/testing/frontend-test-checklist.md` actualizado con resultados PASS/FAIL/BLOCKED.
-9. `CONTEXT.md` y `tasks/IN_PROGRESS.md` reflejan el avance y el handoff.
+9. `CONTEXT.md` y `tasks/BOARD.md` reflejan el avance y el handoff.
 10. No hay credenciales, tokens ni secretos en el repo.
 
 ### 15.2 Backfill exacto de `ticket_assignments.released_at`

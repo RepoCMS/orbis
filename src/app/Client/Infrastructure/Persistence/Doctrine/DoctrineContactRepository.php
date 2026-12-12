@@ -42,6 +42,18 @@ final class DoctrineContactRepository implements ContactRepositoryInterface
             ->getOneOrNullResult();
     }
 
+    public function findByEmail(string $email): ?Contact
+    {
+        return $this->em->createQueryBuilder()
+            ->select('c')
+            ->from(Contact::class, 'c')
+            ->where('c.email = :email')
+            ->andWhere('c.deletedAt IS NULL')
+            ->setParameter('email', $email)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
     public function findByClientId(ClientIdValueObject $clientId): array
     {
         return $this->em->createQueryBuilder()

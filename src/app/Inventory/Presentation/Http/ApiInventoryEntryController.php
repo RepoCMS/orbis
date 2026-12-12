@@ -24,6 +24,7 @@ use App\Inventory\Application\Exception\PurchaseOrderNotReceivableException;
 use App\Inventory\Application\Exception\SerializedStockAlreadyExistsException;
 use App\Inventory\Application\Query\FindEntryById\FindEntryByIdHandler;
 use App\Inventory\Application\Query\ListEntries\ListEntriesHandler;
+use App\Inventory\Domain\Enums\EntryItemCondition;
 use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Enums\EntryStatus;
 use App\Shared\Exceptions\DomainException;
@@ -126,6 +127,17 @@ final class ApiInventoryEntryController extends AbstractController
             $serialNumbers = null;
         }
 
+        $condition = EntryItemCondition::tryFrom(
+            strtolower(trim((string) ($payload['condition'] ?? EntryItemCondition::GOOD->value))),
+        );
+
+        if ($condition === null) {
+            return $this->json(
+                ['error' => 'La condición del ítem debe ser good, damaged o incomplete.'],
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
+
         try {
             $itemIds = ($handler)(new AddEntryItemCommand(
                 entryId:             $id,
@@ -136,6 +148,8 @@ final class ApiInventoryEntryController extends AbstractController
                 quantity:            (int) ($payload['quantity'] ?? 1),
                 purchaseOrderItemId: $this->payloadString($payload, 'purchaseOrderItemId'),
                 unitCost:            $this->payloadString($payload, 'unitCost'),
+                condition:           $condition,
+                notes:               $this->payloadString($payload, 'notes'),
             ));
 
             return $this->json([

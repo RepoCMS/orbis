@@ -8,6 +8,7 @@ use App\Identity\Domain\Repositories\UserRepositoryInterface;
 use App\Organization\Application\Command\SoftDeleteEmployee\SoftDeleteEmployeeCommand;
 use App\Organization\Application\Command\SoftDeleteEmployee\SoftDeleteEmployeeHandler;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
+use App\Organization\Application\Service\TerminationVerificationServiceInterface;
 use App\Organization\Domain\Entities\Employee;
 use App\Organization\Domain\Enums\EmployeeProfile;
 use App\Organization\Domain\Events\EmployeeDeleted;
@@ -23,9 +24,9 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
     private const EMPLOYEE_ID  = '01JARZ3NDEKTSV4RRFFQ69G5FV';
     private const VALID_ID_NUM = '1710034065';
 
-    private function makeActiveEmployee(): Employee
+    private function makeInactiveEmployee(): Employee
     {
-        return Employee::hire(
+        $employee = Employee::hire(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID_NUM),
             firstName:            'Juan Carlos',
@@ -35,6 +36,10 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
             hiredAt:              new \DateTimeImmutable('2023-01-15'),
             profile:              EmployeeProfile::TECHNICIAN,
         );
+
+        $employee->terminate();
+
+        return $employee;
     }
 
     public function testSoftDeletesEmployeeSuccessfully(): void
@@ -43,7 +48,7 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
         $userRepo = $this->createMock(UserRepositoryInterface::class);
         $publisher = $this->createMock(DomainEventPublisherInterface::class);
 
-        $employee = $this->makeActiveEmployee();
+        $employee = $this->makeInactiveEmployee();
         $employeeRepo->method('findById')->willReturn($employee);
 
         $savedEmployee = null;
@@ -57,7 +62,7 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
             ->method('publish')
             ->with($this->isInstanceOf(EmployeeDeleted::class));
 
-        $handler = new SoftDeleteEmployeeHandler($employeeRepo, $userRepo, $publisher);
+        $handler = new SoftDeleteEmployeeHandler($employeeRepo, $userRepo, $publisher, $this->createMock(TerminationVerificationServiceInterface::class));
         ($handler)(new SoftDeleteEmployeeCommand(
             employeeId: self::EMPLOYEE_ID,
         ));
@@ -74,7 +79,7 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
 
         $employeeRepo->method('findById')->willReturn(null);
 
-        $handler = new SoftDeleteEmployeeHandler($employeeRepo, $userRepo, $publisher);
+        $handler = new SoftDeleteEmployeeHandler($employeeRepo, $userRepo, $publisher, $this->createMock(TerminationVerificationServiceInterface::class));
 
         $this->expectException(EmployeeNotFoundException::class);
         $this->expectExceptionMessage('Empleado con ID "' . self::EMPLOYEE_ID . '" no encontrado.');
@@ -88,7 +93,7 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
         $userRepo = $this->createMock(UserRepositoryInterface::class);
         $publisher = $this->createMock(DomainEventPublisherInterface::class);
 
-        $employee = $this->makeActiveEmployee();
+        $employee = $this->makeInactiveEmployee();
         $employeeRepo->method('findById')->willReturn($employee);
 
         $publisher->expects($this->once())
@@ -97,7 +102,7 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
                 return $event->employeeId === self::EMPLOYEE_ID;
             }));
 
-        $handler = new SoftDeleteEmployeeHandler($employeeRepo, $userRepo, $publisher);
+        $handler = new SoftDeleteEmployeeHandler($employeeRepo, $userRepo, $publisher, $this->createMock(TerminationVerificationServiceInterface::class));
         ($handler)(new SoftDeleteEmployeeCommand(
             employeeId: self::EMPLOYEE_ID,
         ));

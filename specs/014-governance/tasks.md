@@ -13,7 +13,7 @@
 | G-07 | `.github/workflows/ci.yml` (test, stan, cs, wiring, validate) | ✅ |
 | G-08 | `.github/workflows/security.yml` (composer audit) | ✅ |
 | G-09 | AGENTS.md + CLAUDE.md: flujo con gates de CI + DoD | ✅ |
-| G-10 | CONTEXT.md §gates + tasks/TODO.md + DONE.md + CHANGELOG_AI v1.3.0 | ✅ |
+| G-10 | CONTEXT.md §gates + tasks/BOARD.md + CHANGELOG_AI v1.3.0 | ✅ |
 | G-11 | Commit + push a main | ⬜ |
 
 **Evidencia requerida para cerrar:** comandos verdes locales + workflow YAML en repo + baseline versionado.

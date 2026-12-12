@@ -82,8 +82,8 @@
                                     style="transition: border-color .15s;">
                                 <option value="">— Seleccionar ciudad —</option>
                                 {% for city in cities %}
-                                    <option value="{{ city.name }}"
-                                            {% if (input.city ?? '') == city.name %}selected{% endif %}>
+                                    <option value="{{ city.id }}"
+                                            {% if (input.city ?? '') == city.id or (input.city ?? '') == city.name %}selected{% endif %}>
                                         {{ city.name }}
                                     </option>
                                 {% endfor %}
@@ -119,9 +119,9 @@
 
                     <div>
                         <label for="employee_id" class="block text-sm font-medium text-gray-700 mb-1">
-                            Responsable <span class="text-red-500">*</span>
+                            Responsable
                         </label>
-                        <select id="employee_id" name="employee_id" required
+                        <select id="employee_id" name="employee_id"
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white outline-none"
                                 onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
                                 style="transition: border-color .15s;">

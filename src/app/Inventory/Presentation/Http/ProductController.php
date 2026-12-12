@@ -18,7 +18,8 @@ use App\Inventory\Application\Exception\ProductNotFoundException;
 use App\Inventory\Application\Exception\StockNotFoundException;
 use App\Inventory\Application\Query\FindProductById\FindProductByIdHandler;
 use App\Inventory\Application\Query\ListLocations\ListLocationsHandler;
-use App\Inventory\Application\Query\ListProducts\ListProductsHandler;
+use App\Inventory\Application\Query\ListProducts\ListProductsPageHandler;
+use App\Inventory\Application\Query\ListProducts\ListProductsPageQuery;
 use App\Inventory\Application\Query\StockByProduct\StockByProductHandler;
 use App\Shared\Exceptions\DomainException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -32,10 +33,30 @@ final class ProductController extends AbstractController
 {
     #[IsGranted('inventory.view')]
     #[Route('', name: 'inventory_product_list', methods: ['GET'])]
-    public function list(ListProductsHandler $handler): Response
+    public function list(Request $request, ListProductsPageHandler $handler): Response
     {
+        $search       = trim((string) $request->query->get('search', ''));
+        $trackingType = trim((string) $request->query->get('tracking_type', ''));
+        $stock        = trim((string) $request->query->get('stock', ''));
+
+        $result = ($handler)(new ListProductsPageQuery(
+            search:       $search !== '' ? $search : null,
+            trackingType: $trackingType !== '' ? $trackingType : null,
+            stock:        in_array($stock, ['with', 'without'], true) ? $stock : null,
+            page:         max(1, (int) $request->query->get('page', 1)),
+            perPage:      20,
+        ));
+
+        $filters = [
+            'search'       => $search,
+            'trackingType' => $trackingType,
+            'stock'        => $stock,
+        ];
+
         return $this->render('inventory/product/list.html.twig', [
-            'products' => $handler(),
+            'result'  => $result,
+            'filters' => $filters,
+            'query'   => array_filter($filters, static fn (string $value): bool => $value !== ''),
         ]);
     }
 
@@ -175,7 +196,7 @@ final class ProductController extends AbstractController
         try {
             ($handler)(new DeleteProductCommand($id));
             $this->addFlash('success', 'Producto eliminado.');
-        } catch (ProductNotFoundException $e) {
+        } catch (ProductNotFoundException | ProductHasStockException $e) {
             $this->addFlash('error', $e->getMessage());
         }
 

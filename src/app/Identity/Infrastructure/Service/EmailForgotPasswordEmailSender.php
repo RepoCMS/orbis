@@ -18,7 +18,7 @@ final readonly class EmailForgotPasswordEmailSender implements ForgotPasswordEma
 
     public function sendPasswordResetEmail(string $toEmail, string $username, string $token): void
     {
-        $resetUrl = sprintf('%s/reset-password?token=%s', $this->getAppBaseUrl(), $token);
+        $resetUrl = sprintf('%s/forgot-password/reset-password?token=%s', $this->getAppBaseUrl(), $token);
 
         $email = (new Email())
             ->from($this->fromEmail)
@@ -59,8 +59,8 @@ HTML;
 
     private function getAppBaseUrl(): string
     {
-        $url = getenv('APP_BASE_URL');
+        $url = $_ENV['APP_BASE_URL'] ?? $_SERVER['APP_BASE_URL'] ?? getenv('APP_BASE_URL');
 
-        return $url ? rtrim($url, '/') : 'https://orbis.app';
+        return is_string($url) && $url !== '' ? rtrim($url, '/') : 'https://orbis.app';
     }
 }

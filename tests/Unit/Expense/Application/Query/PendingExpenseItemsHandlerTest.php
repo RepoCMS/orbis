@@ -20,13 +20,7 @@ final class PendingExpenseItemsHandlerTest extends TestCase
 {
     private static function ulid(): string
     {
-        $chars = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-        $ulid = '';
-        for ($i = 0; $i < 26; $i++) {
-            $ulid .= $chars[random_int(0, 31)];
-        }
-
-        return $ulid;
+        return (string) \Symfony\Component\Uid\Ulid::generate();
     }
     public function testReturnsPendingItemsFromSubmittedExpenses(): void
     {

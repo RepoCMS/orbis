@@ -55,6 +55,10 @@ final readonly class CreateEntryHandler
             if ($purchaseOrder->isCancelled()) {
                 throw PurchaseOrderNotReceivableException::cancelled($purchaseOrder->reference());
             }
+
+            if (!$purchaseOrder->canReceive()) {
+                throw PurchaseOrderNotReceivableException::notOpen($purchaseOrder->reference());
+            }
         } else {
             if ($purchaseOrderId !== null) {
                 throw InvalidEntrySourceException::purchaseOrderNotAllowed();

@@ -56,6 +56,8 @@ use App\Organization\Application\Query\ListEmployeeSpecialPeriods\ListEmployeeSp
 use App\Organization\Application\Query\ListEmployeeSpecialPeriods\ListEmployeeSpecialPeriodsQuery;
 use App\Organization\Application\Query\ListOvertimeRecordsByEmployee\ListOvertimeRecordsByEmployeeHandler;
 use App\Organization\Application\Query\ListOvertimeRecordsByEmployee\ListOvertimeRecordsByEmployeeQuery;
+use App\Organization\Application\Query\ListVacationRequests\ListVacationRequestsHandler;
+use App\Organization\Application\Query\ListVacationRequests\ListVacationRequestsQuery;
 use App\Organization\Application\Query\ListVacationRequestsByEmployee\ListVacationRequestsByEmployeeHandler;
 use App\Organization\Application\Query\ListVacationRequestsByEmployee\ListVacationRequestsByEmployeeQuery;
 use App\Organization\Domain\Enums\EmployeeProfile;
@@ -375,6 +377,23 @@ final class ApiOrganizationController extends AbstractController
     ): JsonResponse {
         return $this->json([
             'data' => $handler(new ListVacationRequestsByEmployeeQuery($id)),
+        ]);
+    }
+
+    #[IsGranted('employee.view')]
+    #[Route('/vacation-requests', name: 'api_organization_vacation_requests_list', methods: ['GET'])]
+    public function listAllVacationRequests(Request $request, ListVacationRequestsHandler $handler): JsonResponse
+    {
+        $status = $request->query->get('status');
+        $employeeId = $request->query->get('employeeId');
+        $limit = (int) $request->query->get('limit', 200);
+
+        return $this->json([
+            'data' => $handler(new ListVacationRequestsQuery(
+                status: $status !== null ? (string) $status : null,
+                employeeId: $employeeId !== null ? (string) $employeeId : null,
+                limit: $limit > 0 ? $limit : 200,
+            )),
         ]);
     }
 

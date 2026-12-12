@@ -151,18 +151,6 @@ parameters:
 			path: src/app/Identity/Infrastructure/Security/SymfonySecurityUser.php
 
 		-
-			message: '#^Call to an undefined method App\\Client\\Domain\\Repositories\\ContactRepositoryInterface\:\:findByEmail\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: src/app/Identity/Infrastructure/Service/CrossBcUserByEmailResolver.php
-
-		-
-			message: '#^Parameter \#1 \$id of class App\\Identity\\Domain\\ValueObjects\\UserIdValueObject constructor expects string, App\\Identity\\Domain\\ValueObjects\\UserIdValueObject given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/app/Identity/Infrastructure/Service/CrossBcUserByEmailResolver.php
-
-		-
 			message: '#^Parameter \#1 \$userId of method App\\Client\\Domain\\Repositories\\ContactRepositoryInterface\:\:findByUserId\(\) expects App\\Identity\\Domain\\ValueObjects\\UserIdValueObject, string given\.$#'
 			identifier: argument.type
 			count: 1
@@ -331,18 +319,6 @@ parameters:
 			path: src/app/Inventory/Application/Command/StartPhysicalCount/StartPhysicalCountHandler.php
 
 		-
-			message: '#^Parameter \#1 \$newType of method App\\Inventory\\Domain\\Entities\\Product\:\:changeTrackingType\(\) expects App\\Inventory\\Domain\\Enums\\ProductTrackingType, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/app/Inventory/Application/Command/UpdateProduct/UpdateProductHandler.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between string and App\\Inventory\\Domain\\Enums\\ProductTrackingType will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: src/app/Inventory/Application/Command/UpdateProduct/UpdateProductHandler.php
-
-		-
 			message: '#^Caught class Doctrine\\ORM\\ORMException not found\.$#'
 			identifier: class.notFound
 			count: 1
@@ -371,12 +347,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: src/app/Inventory/Application/Query/InventoryDashboardMetrics/InventoryDashboardMetricsHandler.php
-
-		-
-			message: '#^Match expression does not handle remaining value\: App\\Inventory\\Domain\\Enums\\LocationType\:\:CUSTODY$#'
-			identifier: match.unhandled
-			count: 1
-			path: src/app/Inventory/Application/Query/Response/LocationResponse.php
 
 		-
 			message: '#^Match expression does not handle remaining values\: App\\Inventory\\Domain\\Enums\\MovementType\:\:ADJUSTMENT\|App\\Inventory\\Domain\\Enums\\MovementType\:\:LOAN$#'
@@ -477,7 +447,7 @@ parameters:
 		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.expr
-			count: 3
+			count: 2
 			path: src/app/Inventory/Presentation/Http/MovementController.php
 
 		-
@@ -539,18 +509,6 @@ parameters:
 			identifier: class.notFound
 			count: 1
 			path: src/app/Notification/Presentation/Http/ApiNotificationTemplateController.php
-
-		-
-			message: '#^Deprecated in PHP 8\.0\: Required parameter \$hiredAt follows optional parameter \$status\.$#'
-			identifier: parameter.requiredAfterOptional
-			count: 1
-			path: src/app/Organization/Domain/Entities/Employee.php
-
-		-
-			message: '#^Deprecated in PHP 8\.0\: Required parameter \$terminatedAt follows optional parameter \$status\.$#'
-			identifier: parameter.requiredAfterOptional
-			count: 1
-			path: src/app/Organization/Domain/Entities/Employee.php
 
 		-
 			message: '#^Property App\\Organization\\Domain\\Entities\\Employee\:\:\$createdAt is unused\.$#'
@@ -642,11 +600,6 @@ parameters:
 			count: 1
 			path: src/app/Organization/Infrastructure/Console/SeedFullDataCommand.php
 
-		-
-			message: '#^Strict comparison using \=\=\= between ''dado de baja''\|''dañado''\|''disponible''\|''reservado''\|''sospechoso'' and ''available'' will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: src/app/Organization/Infrastructure/Console/SeedFullDataCommand.php
 
 		-
 			message: '#^Strict comparison using \=\=\= between non\-empty\-list\<App\\Client\\Domain\\Entities\\TerminalAssignment\> and false will always evaluate to false\.$#'
@@ -677,12 +630,6 @@ parameters:
 			identifier: property.phpDocType
 			count: 1
 			path: src/app/Shared/Application/Import/ImportResult.php
-
-		-
-			message: '#^Parameter \$stockAlerts of class App\\Shared\\Application\\Query\\Dashboard\\DashboardMetrics constructor expects array\<array\{productName\: string, code\: string, locationName\: string, current\: int, alert_threshold\: int\}\>, array\<array\{productName\: string, code\: string, locationName\: string, current\: int, minimum\: int\}\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/app/Shared/Application/Query/Dashboard/DashboardMetricsHandler.php
 
 		-
 			message: '#^Unsafe usage of new static\(\)\.$#'

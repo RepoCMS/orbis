@@ -26,12 +26,14 @@
                class="text-sm border border-gray-200 rounded-lg px-2 py-1.5 bg-white w-36 focus:outline-none focus:ring-2 focus:ring-blue-500"
                id="date-from"
                data-date-range-target="dateFrom"
+               data-action="change->date-range#updateCustom"
                {% if date_from %}value="{{ date_from }}"{% endif %}>
         <span class="text-gray-400">a</span>
         <input type="date"
                class="text-sm border border-gray-200 rounded-lg px-2 py-1.5 bg-white w-36 focus:outline-none focus:ring-2 focus:ring-blue-500"
                id="date-to"
                data-date-range-target="dateTo"
+               data-action="change->date-range#updateCustom"
                {% if date_to %}value="{{ date_to }}"{% endif %}>
     </div>
 </div>

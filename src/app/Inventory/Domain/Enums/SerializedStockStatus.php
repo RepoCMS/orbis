@@ -11,4 +11,6 @@ enum SerializedStockStatus: string
     case DAMAGED      = 'dañado';
     case SUSPECT      = 'sospechoso';
     case DECOMMISSIONED = 'dado de baja';
+    case INSTALLED    = 'instalado';
+    case IN_TRANSIT   = 'en_transito';
 }

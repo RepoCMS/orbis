@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\PartLifecycleEvent" table="inventory_part_lifecycle_events" read-only="true">
+
+        <id name="id" type="part_lifecycle_event_id" column="id" length="26" />
+
+        <field name="partInstanceId"          type="part_instance_id"                  column="part_instance_id"          length="26" />
+        <field name="partNumberRevisionId"    type="part_number_revision_id"           column="part_number_revision_id"    length="26" nullable="true" />
+        <field name="eventType"               type="inventory_part_lifecycle_event_type" column="event_type"             length="30" />
+        <field name="fromStatus"              type="inventory_part_instance_status"    column="from_status"               length="30" nullable="true" />
+        <field name="toStatus"                type="inventory_part_instance_status"    column="to_status"                 length="30" nullable="true" />
+        <field name="terminalAssignmentId"    type="string"                            column="terminal_assignment_id"    length="26" nullable="true" />
+        <field name="modulePath"              type="string"                            column="module_path"               length="255" nullable="true" />
+        <field name="positionCode"            type="string"                            column="position_code"             length="60" nullable="true" />
+        <field name="ticketId"                type="string"                            column="ticket_id"                 length="26" nullable="true" />
+        <field name="repairId"                type="string"                            column="repair_id"                 length="26" nullable="true" />
+        <field name="transformationId"        type="string"                            column="transformation_id"         length="26" nullable="true" />
+        <field name="actorId"                 type="user_id"                           column="actor_id"                  length="26" />
+        <field name="reason"                  type="text"                              column="reason"                    nullable="true" />
+        <field name="evidenceIds"             type="json"                              column="evidence_ids" />
+        <field name="occurredAt"              type="datetime_immutable"                column="occurred_at" />
+
+        <indexes>
+            <index name="idx_part_lifecycle_events_part_occurred" columns="part_instance_id,occurred_at" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

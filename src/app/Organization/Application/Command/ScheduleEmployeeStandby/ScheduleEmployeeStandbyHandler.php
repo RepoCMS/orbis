@@ -37,6 +37,12 @@ final readonly class ScheduleEmployeeStandbyHandler
             );
         }
 
+        if (!$employee->profile()->allowsStandby()) {
+            throw new EmployeeSpecialPeriodException(
+                'Solo los perfiles técnico y coordinador pueden tener standby programado.'
+            );
+        }
+
         $startedAt = new DateTimeImmutable($command->startedAt);
         $endedAt   = new DateTimeImmutable($command->endedAt);
 

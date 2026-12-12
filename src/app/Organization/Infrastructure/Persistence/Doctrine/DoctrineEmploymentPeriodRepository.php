@@ -10,6 +10,7 @@ use App\Organization\Domain\Repositories\EmploymentPeriodRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
 use App\Organization\Domain\ValueObjects\EmploymentPeriodIdValueObject;
 use Doctrine\ORM\EntityManagerInterface;
+use Override;
 
 final class DoctrineEmploymentPeriodRepository implements EmploymentPeriodRepositoryInterface
 {
@@ -61,5 +62,11 @@ final class DoctrineEmploymentPeriodRepository implements EmploymentPeriodReposi
             ->orderBy('p.startedAt', 'DESC')
             ->getQuery()
             ->getResult();
+    }
+
+    #[Override]
+    public function deleteByEmployee(EmployeeIdValueObject $employeeId): void
+    {
+        throw new \Exception('Not implemented');
     }
 }

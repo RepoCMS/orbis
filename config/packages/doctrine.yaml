@@ -51,7 +51,7 @@ doctrine:
             model_part_id:              App\Client\Infrastructure\Doctrine\Types\ModelPartIdType
             # Contact
             contact_status: App\Client\Infrastructure\Doctrine\Types\ContactStatusType
-            # Client — Site
+            # Client â€” Site
             site_id:            App\Client\Infrastructure\Doctrine\Types\SiteIdType
             site_status:        App\Client\Infrastructure\Doctrine\Types\SiteStatusType
             # Organization
@@ -85,10 +85,24 @@ doctrine:
             movement_id:            App\Inventory\Infrastructure\Doctrine\Types\MovementIdType
             purchase_order_id:      App\Inventory\Infrastructure\Doctrine\Types\PurchaseOrderIdType
             purchase_order_item_id: App\Inventory\Infrastructure\Doctrine\Types\PurchaseOrderItemIdType
+            supplier_id:            App\Inventory\Infrastructure\Doctrine\Types\SupplierIdType
             entry_id:               App\Inventory\Infrastructure\Doctrine\Types\EntryIdType
             entry_item_id:          App\Inventory\Infrastructure\Doctrine\Types\EntryItemIdType
+            cost_layer_id:          App\Inventory\Infrastructure\Doctrine\Types\CostLayerIdType
+            landed_cost_id:         App\Inventory\Infrastructure\Doctrine\Types\LandedCostIdType
+            cost_layer_adjustment_id: App\Inventory\Infrastructure\Doctrine\Types\CostLayerAdjustmentIdType
             repair_id:              App\Inventory\Infrastructure\Doctrine\Types\RepairIdType
             transformation_id:      App\Inventory\Infrastructure\Doctrine\Types\TransformationIdType
+            part_number_revision_id: App\Inventory\Infrastructure\Doctrine\Types\PartNumberRevisionIdType
+            part_instance_id:       App\Inventory\Infrastructure\Doctrine\Types\PartInstanceIdType
+            part_lifecycle_event_id: App\Inventory\Infrastructure\Doctrine\Types\PartLifecycleEventIdType
+            part_installation_id:   App\Inventory\Infrastructure\Doctrine\Types\PartInstallationIdType
+            part_return_id:         App\Inventory\Infrastructure\Doctrine\Types\PartReturnIdType
+            repair_policy_id:        App\Inventory\Infrastructure\Doctrine\Types\RepairPolicyIdType
+            model_bom_line_id:       App\Inventory\Infrastructure\Doctrine\Types\ModelBomLineIdType
+            part_compatibility_id:   App\Inventory\Infrastructure\Doctrine\Types\PartCompatibilityIdType
+            repair_template_id:      App\Inventory\Infrastructure\Doctrine\Types\RepairTemplateIdType
+            repair_suggested_part_id: App\Inventory\Infrastructure\Doctrine\Types\RepairSuggestedPartIdType
             request_id:             App\Inventory\Infrastructure\Doctrine\Types\RequestIdType
             request_item_id:        App\Inventory\Infrastructure\Doctrine\Types\RequestItemIdType
             stock_minimum_id:       App\Inventory\Infrastructure\Doctrine\Types\StockMinimumIdType
@@ -99,11 +113,33 @@ doctrine:
             inventory_movement_status:           App\Inventory\Infrastructure\Doctrine\Types\MovementStatusEnumType
             inventory_entry_status:              App\Inventory\Infrastructure\Doctrine\Types\EntryStatusEnumType
             inventory_entry_source_type:        App\Inventory\Infrastructure\Doctrine\Types\EntrySourceTypeEnumType
+            inventory_entry_item_condition:      App\Inventory\Infrastructure\Doctrine\Types\EntryItemConditionEnumType
+            inventory_cost_layer_status:         App\Inventory\Infrastructure\Doctrine\Types\CostLayerStatusEnumType
+            inventory_cost_layer_source:         App\Inventory\Infrastructure\Doctrine\Types\CostLayerSourceEnumType
+            inventory_landed_cost_type:          App\Inventory\Infrastructure\Doctrine\Types\LandedCostTypeEnumType
+            inventory_cost_allocation_method:    App\Inventory\Infrastructure\Doctrine\Types\CostAllocationMethodEnumType
+            inventory_landed_cost_status:        App\Inventory\Infrastructure\Doctrine\Types\LandedCostStatusEnumType
             inventory_request_status:            App\Inventory\Infrastructure\Doctrine\Types\RequestStatusEnumType
             request_item_status:                 App\Inventory\Infrastructure\Doctrine\Types\RequestItemStatusEnumType
             inventory_purchase_order_status:     App\Inventory\Infrastructure\Doctrine\Types\PurchaseOrderStatusEnumType
+            inventory_purchase_order_item_status: App\Inventory\Infrastructure\Doctrine\Types\PurchaseOrderItemStatusEnumType
             inventory_repair_status:             App\Inventory\Infrastructure\Doctrine\Types\RepairStatusEnumType
             inventory_repair_priority:           App\Inventory\Infrastructure\Doctrine\Types\RepairPriorityEnumType
+            inventory_repair_result:             App\Inventory\Infrastructure\Doctrine\Types\RepairResultEnumType
+            inventory_part_number_source:        App\Inventory\Infrastructure\Doctrine\Types\PartNumberSourceEnumType
+            inventory_part_number_status:        App\Inventory\Infrastructure\Doctrine\Types\PartNumberStatusEnumType
+            inventory_part_condition:            App\Inventory\Infrastructure\Doctrine\Types\PartConditionEnumType
+            inventory_commercial_condition:      App\Inventory\Infrastructure\Doctrine\Types\CommercialConditionEnumType
+            inventory_part_instance_status:      App\Inventory\Infrastructure\Doctrine\Types\PartInstanceStatusEnumType
+            inventory_part_lifecycle_event_type: App\Inventory\Infrastructure\Doctrine\Types\PartLifecycleEventTypeEnumType
+            inventory_part_installation_source:  App\Inventory\Infrastructure\Doctrine\Types\PartInstallationSourceEnumType
+            inventory_part_installation_status:  App\Inventory\Infrastructure\Doctrine\Types\PartInstallationStatusEnumType
+            inventory_part_return_reason:        App\Inventory\Infrastructure\Doctrine\Types\PartReturnReasonEnumType
+            inventory_part_return_destination:   App\Inventory\Infrastructure\Doctrine\Types\PartReturnDestinationEnumType
+            inventory_bom_scope_type:            App\Inventory\Infrastructure\Doctrine\Types\BomScopeTypeEnumType
+            inventory_bom_source:                App\Inventory\Infrastructure\Doctrine\Types\BomSourceEnumType
+            inventory_part_compatibility_relation: App\Inventory\Infrastructure\Doctrine\Types\PartCompatibilityRelationEnumType
+            inventory_suggested_part_role:       App\Inventory\Infrastructure\Doctrine\Types\SuggestedPartRoleEnumType
             inventory_nonserialized_stock_status: App\Inventory\Infrastructure\Doctrine\Types\NonserializedStockStatusEnumType
             inventory_serialized_stock_status:   App\Inventory\Infrastructure\Doctrine\Types\SerializedStockStatusEnumType
             inventory_serial_history_reason:     App\Inventory\Infrastructure\Doctrine\Types\SerialHistoryReasonEnumType
@@ -139,7 +175,7 @@ doctrine:
             support_waiting_category:   App\Support\Infrastructure\Doctrine\Types\WaitingCategoryType
             support_finding_type:       App\Support\Infrastructure\Doctrine\Types\FindingTypeType
             support_evidence_moment:    App\Support\Infrastructure\Doctrine\Types\EvidenceMomentType
-            # Support — ATM Module Tree (013)
+            # Support â€” ATM Module Tree (013)
             ticket_module_finding_id: App\Support\Infrastructure\Doctrine\Types\TicketModuleFindingIdType
             finding_evidence_id:      App\Support\Infrastructure\Doctrine\Types\FindingEvidenceIdType
             ticket_finding_component_id: App\Support\Infrastructure\Doctrine\Types\FindingComponentIdType

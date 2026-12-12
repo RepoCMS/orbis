@@ -13,6 +13,11 @@ final class PurchaseOrderNotReceivableException extends ApplicationException
         return new self(sprintf('La orden de compra "%s" está cancelada y no puede recibir stock.', $reference));
     }
 
+    public static function notOpen(string $reference): self
+    {
+        return new self(sprintf('La orden de compra "%s" no está abierta para recibir stock.', $reference));
+    }
+
     public static function missing(string $id): self
     {
         return new self(sprintf('La orden de compra o su línea con ID "%s" ya no está disponible.', $id));

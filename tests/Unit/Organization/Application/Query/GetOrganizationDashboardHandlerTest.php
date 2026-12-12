@@ -70,6 +70,15 @@ final class GetOrganizationDashboardHandlerTest extends TestCase
                 return 0;
             });
 
+        $connection->method('fetchFirstColumn')
+            ->willReturnCallback(function (string $sql): array {
+                if (str_contains($sql, 'ticket_assignments')) {
+                    return [];
+                }
+
+                return ['01CXZ5NDEKTSV4RRFFQ69G5ABC'];
+            });
+
         $handler = new GetOrganizationDashboardHandler($connection);
         $result = ($handler)(new GetOrganizationDashboardQuery());
 
@@ -310,6 +319,15 @@ final class GetOrganizationDashboardHandlerTest extends TestCase
                 }
 
                 return 0;
+            });
+
+        $connection->method('fetchFirstColumn')
+            ->willReturnCallback(function (string $sql): array {
+                if (str_contains($sql, 'ticket_assignments')) {
+                    return ['T1', 'T2'];
+                }
+
+                return ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
             });
 
         $handler = new GetOrganizationDashboardHandler($connection);

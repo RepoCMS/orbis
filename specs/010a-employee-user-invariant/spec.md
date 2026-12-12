@@ -2,8 +2,8 @@
 
 **Spec path**: `specs/010a-employee-user-invariant/spec.md`
 **Created**: 2026-06-17
-**Updated**: 2026-10-30
-**Status**: implemented (~95%)
+**Updated**: 2026-12-10
+**Status**: implemented (~95%); enmienda de borrado/restauración target, pendiente de implementación
 
 ---
 
@@ -20,8 +20,10 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 | EI‑01 | Un Employee puede tener 0 o 1 User vinculado | ✅ |
 | EI‑02 | Un User puede tener 0 o 1 Employee vinculado | ✅ |
 | EI‑03 | Al desvincular, el User queda huérfano → detectar y loguear (notificación real pendiente) | ⚠️ |
-| EI‑04 | Al eliminar Employee, desvincular User automáticamente | ✅ |
+| EI‑04 | Al eliminar lógicamente Employee, desvincular User automáticamente y soft-deletear el User | ✅ (implementado; target: exigir INACTIVE + blockers) |
 | EI‑05 | Comando `identity:detect-orphan-users` con scheduler nocturno | ✅ |
+| EI‑06 | Restaurar Employee **no** restaura el User ni el acceso; se reprovisiona con `ProvisionEmployeeAccess`/`LinkUserToEmployee` | ⬜ Target |
+| EI‑07 | La purga física de Employee exige que no exista User vinculado ni referencias cross-BC | ⬜ Target |
 
 ---
 
@@ -36,6 +38,8 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 - `LinkUserToEmployeeCommand` + `LinkUserToEmployeeHandler`
 - `UnlinkUserFromEmployeeCommand` + `UnlinkUserFromEmployeeHandler`
 - `EmployeeUserInvariantService` — validación cross-BC (no double-link, no duplicados)
+- **Target:** `RestoreEmployeeCommand` + `RestoreEmployeeHandler` — restaura el Employee a INACTIVE sin recrear el User
+- **Target:** `HardDeleteEmployeeCommand` + `HardDeleteEmployeeHandler` — purga CLI admin solo con cero referencias y User desvinculado
 
 ### Scheduler / Console
 - `DetectOrphanUsersCommand` (CLI: `identity:detect-orphan-users`)
@@ -60,3 +64,4 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 - Notificación cross-BC cuando se detectan huérfanos (actualmente solo log)
 - Detección bidireccional: hoy `OrphanUserChecker` solo encuentra Users sin Employee/Contact
 - No hay endpoint API de link directo; el alta se hace vía `provision-access`
+- **Target (ADR-021/spec 001 §2.1):** papelera + `RestoreEmployee`; restaurar no recrea el User; purga física solo CLI admin con cero referencias

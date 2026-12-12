@@ -96,6 +96,7 @@ final class EntryController extends AbstractController
             'products'        => $listProducts(),
             'locations'       => $listLocations(),
             'purchaseOrders'  => $listPurchaseOrders(),
+            'purchaseOrderId' => $purchaseOrderId,
             'prefillProductId' => $productId,
             'prefillLocationId' => $locationId,
         ]);
@@ -344,6 +345,7 @@ final class EntryController extends AbstractController
             'products'          => $listProducts(),
             'locations'         => $listLocations(),
             'purchaseOrders'    => $listPurchaseOrders(),
+            'purchaseOrderId'   => $input['purchaseOrderId'] ?? null,
             'prefillProductId'  => $productId,
             'prefillLocationId' => $locationId,
         ], new Response(null, $status));

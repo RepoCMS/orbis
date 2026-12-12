@@ -6,13 +6,13 @@
 
 {% block header_actions %}
     {% if is_granted('inventory.move_stock') %}
-    <a href="{{ path('inventory_movement_form') }}"
+    <a href="{{ path('inventory_stock_overview') }}"
        class="px-4 py-2 text-sm font-medium text-white rounded-lg shadow-sm flex items-center gap-1.5"
        style="background: #1e3585;" onmouseover="this.style.background='#152970'" onmouseout="this.style.background='#1e3585'">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 3M21 7.5H7.5"/>
         </svg>
-        Nuevo movimiento
+        Transferir stock
     </a>
     {% endif %}
 {% endblock %}

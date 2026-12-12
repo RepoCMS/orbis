@@ -27,6 +27,7 @@ final readonly class CreateLocationHandler
             city:    $command->city,
             address: $command->address,
             type:    LocationType::from($command->type),
+            employeeId: $command->employeeId !== '' ? $command->employeeId : null,
         );
 
         $this->locationRepository->save($location);

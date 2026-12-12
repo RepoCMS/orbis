@@ -8,7 +8,9 @@ use App\Shared\Exceptions\DomainException;
 
 abstract readonly class AbstractUlid
 {
-    private const ULID_PATTERN = '/^[0-9A-HJKMNP-TV-Z]{26}$/';
+    //private const ULID_PATTERN = '/^[0-9A-HJKMNP-TV-Z]{26}$/';
+
+    private const ULID_PATTERN = '/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/';
 
     private string $id;
 

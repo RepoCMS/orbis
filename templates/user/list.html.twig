@@ -4,6 +4,7 @@
 {% block title %}Usuarios{% endblock %}
 {% block page_title %}Gestión de Usuarios{% endblock %}
 
+{# No permitir la creacion de USER huerfanos
 {% block header_actions %}
     {% if is_granted('user.create') %}
         <a href="{{ path('user_new') }}"
@@ -16,6 +17,7 @@
         </a>
     {% endif %}
 {% endblock %}
+#}
 
 {% block body %}
     {% if users is empty %}

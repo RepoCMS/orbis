@@ -7,6 +7,7 @@ namespace App\Inventory\Infrastructure\Persistence\Doctrine;
 use App\Inventory\Domain\Entities\Movement;
 use App\Inventory\Domain\Enums\MovementStatus;
 use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\MovementIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use Doctrine\ORM\EntityManagerInterface;
@@ -55,6 +56,21 @@ final class DoctrineMovementRepository implements MovementRepositoryInterface
             ->orderBy('m.createdAt', 'DESC')
             ->getQuery()
             ->getResult();
+    }
+
+    public function hasPendingByLocation(LocationIdValueObject $locationId): bool
+    {
+        $count = $this->em->createQueryBuilder()
+            ->select('COUNT(m.id)')
+            ->from(Movement::class, 'm')
+            ->where('m.status IN (:statuses)')
+            ->andWhere('(m.sourceLocationId = :locationId OR m.destinationLocationId = :locationId)')
+            ->setParameter('statuses', [MovementStatus::PENDING->value, MovementStatus::IN_TRANSIT->value])
+            ->setParameter('locationId', $locationId, 'location_id')
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return (int) $count > 0;
     }
 
     public function save(Movement $movement): void

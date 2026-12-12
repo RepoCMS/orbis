@@ -76,7 +76,7 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    {% if employee.status == 'active' and is_granted('employee.update') and linkedUser is not null and linkedUser.status == 'active' %}
+                    {% if employee.status == 'active' and is_granted('employee.update') %}
                         <button type="button" onclick="openModal('modal-confirm-deactivate')"
                                 class="text-sm font-medium px-3 py-1.5 rounded-lg border text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100 transition-colors">
                             Desactivar
@@ -85,12 +85,10 @@
                                 class="text-sm font-medium px-3 py-1.5 rounded-lg border text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100 transition-colors">
                             Vacaciones
                         </button>
-                        {% if canStandby is defined and canStandby %}
-                            <button type="button" onclick="openModal('modal-standby')"
-                                    class="text-sm font-medium px-3 py-1.5 rounded-lg border text-violet-700 bg-violet-50 border-violet-200 hover:bg-violet-100 transition-colors">
-                                Standby
-                            </button>
-                        {% endif %}
+                        <button type="button" onclick="openModal('modal-standby')"
+                                class="text-sm font-medium px-3 py-1.5 rounded-lg border text-violet-700 bg-violet-50 border-violet-200 hover:bg-violet-100 transition-colors">
+                            Standby
+                        </button>
                     {% elseif employee.status == 'on_vacation' and is_granted('employee.update') %}
                         {% if activeVacationPeriod %}
                             <button type="button" onclick="openModal('modal-confirm-cancel-vacation')"
@@ -102,20 +100,13 @@
                                 class="text-sm font-medium px-3 py-1.5 rounded-lg border text-red-700 bg-red-50 border-red-200 hover:bg-red-100 transition-colors">
                             Desactivar
                         </button>
-                    {% elseif employee.status != 'active' and is_granted('employee.update') %}
-                        {% if linkedUser is not null and employee.status == 'inactive' %}
-                            <form method="POST" action="{{ path('employee_reactivate', {id: employee.id}) }}">
-                                <button type="submit"
-                                        class="text-sm font-medium px-3 py-1.5 rounded-lg border text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100 transition-colors">
-                                    Reactivar
-                                </button>
-                            </form>
-                        {% elseif linkedUser is null %}
-                            <button type="button" onclick="switchTab('access')"
-                                    class="text-sm font-medium px-3 py-1.5 rounded-lg border text-blue-700 bg-blue-50 border-blue-200 hover:bg-blue-100 transition-colors">
-                                Crear acceso para activar
+                    {% elseif employee.status == 'inactive' and is_granted('employee.update') %}
+                        <form method="POST" action="{{ path('employee_reactivate', {id: employee.id}) }}">
+                            <button type="submit"
+                                    class="text-sm font-medium px-3 py-1.5 rounded-lg border text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100 transition-colors">
+                                Reactivar
                             </button>
-                        {% endif %}
+                        </form>
                     {% endif %}
                     {% if is_granted('employee.delete') %}
                         <button type="button" onclick="openModal('modal-confirm-delete')"
@@ -333,7 +324,7 @@
                                 <label class="block text-xs font-medium text-gray-700 mb-1">Rol</label>
                                 <select name="role_id" class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
                                     <option value="">— Seleccione —</option>
-                                    {% for roleId, roleName in employeeRoles %}
+                                    {% for roleId, roleName in rolesById %}
                                         <option value="{{ roleId }}" {{ (createUserInput.roleId ?? '') == roleId ? 'selected' : '' }}>{{ roleName }}</option>
                                     {% endfor %}
                                 </select>

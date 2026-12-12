@@ -19,6 +19,7 @@ use App\Inventory\Domain\Entities\Product;
 use App\Inventory\Domain\Entities\PurchaseOrder;
 use App\Inventory\Domain\Entities\PurchaseOrderItem;
 use App\Inventory\Domain\Entities\SerializedStock;
+use App\Inventory\Domain\Enums\EntryItemCondition;
 use App\Inventory\Domain\Enums\EntrySourceType;
 use App\Inventory\Domain\Enums\LocationType;
 use App\Inventory\Domain\Enums\ProductTrackingType;
@@ -343,8 +344,43 @@ final class AddEntryItemHandlerTest extends TestCase
         ($handler)($this->command(quantity: 5, poItemId: self::PO_ITEM_ID));
     }
 
-    private function command(int $quantity, ?string $poItemId = null): AddEntryItemCommand
+    public function testPersistsConditionAndNotes(): void
     {
+        $entry   = $this->makeEntry();
+        $product = $this->makeProduct(ProductTrackingType::NON_SERIALIZED);
+
+        $saved = null;
+        $entryItemRepo = $this->createMock(EntryItemRepositoryInterface::class);
+        $entryItemRepo->method('findByEntry')->willReturn([]);
+        $entryItemRepo->expects($this->once())
+            ->method('save')
+            ->willReturnCallback(function (EntryItem $item) use (&$saved): void {
+                $saved = $item;
+            });
+
+        $handler = $this->makeHandler(
+            entry: $entry,
+            product: $product,
+            entryItemRepo: $entryItemRepo,
+            idGenerator: $this->idGenerator(self::ITEM_ID),
+        );
+
+        ($handler)($this->command(
+            quantity: 2,
+            condition: EntryItemCondition::DAMAGED,
+            notes: 'Empaque roto',
+        ));
+
+        self::assertInstanceOf(EntryItem::class, $saved);
+        self::assertSame(EntryItemCondition::DAMAGED, $saved->condition());
+        self::assertSame('Empaque roto', $saved->notes());
+    }
+    private function command(
+        int $quantity,
+        ?string $poItemId = null,
+        EntryItemCondition $condition = EntryItemCondition::GOOD,
+        ?string $notes = null,
+    ): AddEntryItemCommand {
         return new AddEntryItemCommand(
             entryId: self::ENTRY_ID,
             productId: self::PRODUCT_ID,
@@ -353,6 +389,8 @@ final class AddEntryItemHandlerTest extends TestCase
             serialNumbers: null,
             quantity: $quantity,
             purchaseOrderItemId: $poItemId,
+            condition: $condition,
+            notes: $notes,
         );
     }
 

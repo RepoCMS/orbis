@@ -1,0 +1,32 @@
+{% set from = total > 0 ? (page - 1) * perPage + 1 : 0 %}
+{% set to = page * perPage < total ? page * perPage : total %}
+
+<div class="px-4 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-sm">
+    <span class="text-gray-500">
+        Mostrando {{ from }}-{{ to }} de {{ total }}
+    </span>
+
+    {% if totalPages > 1 %}
+    <nav class="flex items-center gap-2" aria-label="Paginación">
+        {% if page > 1 %}
+        <a href="{{ path(route, query|merge({page: page - 1})) }}"
+           class="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">
+            Anterior
+        </a>
+        {% else %}
+        <span class="px-3 py-1.5 rounded-lg border border-gray-100 text-gray-300">Anterior</span>
+        {% endif %}
+
+        <span class="px-2 text-gray-500">Página {{ page }} de {{ totalPages }}</span>
+
+        {% if page < totalPages %}
+        <a href="{{ path(route, query|merge({page: page + 1})) }}"
+           class="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">
+            Siguiente
+        </a>
+        {% else %}
+        <span class="px-3 py-1.5 rounded-lg border border-gray-100 text-gray-300">Siguiente</span>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>

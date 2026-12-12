@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Inventory\Application\Command;
 use App\Inventory\Application\Command\ConfirmEntry\ConfirmEntryCommand;
 use App\Inventory\Application\Command\ConfirmEntry\ConfirmEntryHandler;
 use App\Inventory\Application\Exception\EntryNotFoundException;
+use App\Inventory\Domain\Entities\CostLayer;
 use App\Inventory\Domain\Entities\Entry;
 use App\Inventory\Domain\Entities\EntryItem;
 use App\Inventory\Domain\Entities\Movement;
@@ -19,7 +20,9 @@ use App\Inventory\Domain\Enums\EntryStatus;
 use App\Inventory\Domain\Enums\MovementType;
 use App\Inventory\Domain\Enums\PurchaseOrderStatus;
 use App\Inventory\Domain\Exceptions\EntryAlreadyConfirmedException;
+use App\Inventory\Domain\Repositories\CostLayerRepositoryInterface;
 use App\Inventory\Domain\Repositories\EntryItemRepositoryInterface;
+use App\Inventory\Domain\Repositories\EntryProcurementRepositoryInterface;
 use App\Inventory\Domain\Repositories\EntryRepositoryInterface;
 use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
@@ -139,6 +142,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -206,6 +211,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -264,6 +271,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -303,6 +312,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             purchaseOrderId: new PurchaseOrderIdValueObject(self::PO_ID),
             productId: new ProductIdValueObject(self::PRODUCT_ID),
             quantityOrdered: 10,
+            unitPrice: '12.50',
         );
 
         $poItems = [$poItem];
@@ -346,9 +356,19 @@ final class ConfirmEntryHandlerTest extends TestCase
         $idGenerator = $this->createMock(IdGeneratorInterface::class);
         $idGenerator->method('generate')->willReturn(self::MOVEMENT_ID);
 
+        $savedLayers = [];
+        $costLayerRepo = $this->createMock(CostLayerRepositoryInterface::class);
+        $costLayerRepo->expects($this->once())
+            ->method('save')
+            ->willReturnCallback(function (CostLayer $layer) use (&$savedLayers): void {
+                $savedLayers[] = $layer;
+            });
+
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $costLayerRepo,
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -360,6 +380,11 @@ final class ConfirmEntryHandlerTest extends TestCase
 
         ($handler)(new ConfirmEntryCommand(id: self::ENTRY_ID));
 
+        self::assertCount(1, $savedLayers);
+        self::assertSame(3, $savedLayers[0]->receivedQuantity());
+        self::assertSame('12.50', $savedLayers[0]->unitCost());
+        self::assertSame('12.50', $savedLayers[0]->baseUnitCost());
+        self::assertSame('USD', $savedLayers[0]->currency());
         self::assertSame(3, $poItem->quantityReceived());
         self::assertFalse($poItem->isFullyReceived(), 'Item with 3/10 should not be fully received');
         self::assertSame(PurchaseOrderStatus::PARTIAL, $po->status(), 'PO should be partial when some units were received');
@@ -382,6 +407,7 @@ final class ConfirmEntryHandlerTest extends TestCase
             purchaseOrderId: new PurchaseOrderIdValueObject(self::PO_ID),
             productId: new ProductIdValueObject(self::PRODUCT_ID),
             quantityOrdered: 10,
+            unitPrice: '12.50',
         );
 
         $po = PurchaseOrder::create(
@@ -420,6 +446,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -453,6 +481,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -488,6 +518,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,
@@ -540,6 +572,8 @@ final class ConfirmEntryHandlerTest extends TestCase
         $handler = new ConfirmEntryHandler(
             entryRepository: $entryRepo,
             entryItemRepository: $entryItemRepo,
+            entryProcurementRepository: $this->createMock(EntryProcurementRepositoryInterface::class),
+            costLayerRepository: $this->createMock(CostLayerRepositoryInterface::class),
             serializedStockRepository: $serializedRepo,
             nonserializedStockRepository: $nonserializedRepo,
             movementRepository: $movementRepo,

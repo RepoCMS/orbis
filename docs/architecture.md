@@ -94,7 +94,7 @@ Regla de `services.yaml`: el autowiring por BC excluye `Domain/` (clases puras s
 | **Client** | ~95% | Clientes, contactos (mínimo 1 activo), terminales ATM (asignaciones, garantías, modelos), contratos, sitios, SLA por cliente+contrato |
 | **Organization** | ~95% | Empleados (perfil descriptivo no autorizativo; `Employee.userId` apunta a User), zonas de servicio, vacaciones, sobretiempo, períodos especiales (STANDBY), auto-actualización de `Employee.status` por ciclo |
 | **Support** | ~85% | Tickets con máquina de 11 estados, jornadas, findings + spare-parts (endpoints separados), reassign solo desde CREATED/ASSIGNED, ATM Module Tree (013) |
-| **Inventory** | ~95% | Productos (serializado / no serializado), stock, órdenes de compra, entradas, transferencias (Transfer Lifecycle), reparaciones, transformaciones, solicitudes, conteos físicos, mínimos de stock, mochilas auto-creadas |
+| **Inventory** | ~98% | Productos (serializado / no serializado), proveedores (016), stock, órdenes de compra (016: draft/send), entradas, transferencias (Transfer Lifecycle), reparaciones, transformaciones, solicitudes, conteos físicos, mínimos de stock, mochilas auto-creadas, trazabilidad de partes (015: `PartInstance`, revisiones, instalaciones, retornos, BOM, políticas/plantillas de reparación) |
 | **Expense** | 100% base (rediseño viáticos) | Gastos operativos con rechazo por item, evidencia obligatoria por tipo, anticipos de caja, liquidación |
 | **Location** | ~95% (API-only) | Geografía: regiones, provincias, ciudades (solo queries de lectura + seed). 37 archivos PHP, 1 solo controller |
 | **Notification** | ~85% | Notificaciones fire-and-forget, retención 3 meses, contactos resueltos desde BC origen vía tagged resolvers, WhatsApp stub (Logger-only) |
@@ -188,12 +188,12 @@ Domain Entity (BC A) → domainEvent (se acumula en pullDomainEvents)
 
 | Mecanismo | Detalle verificado |
 |-----------|--------------------|
-| **Mappings** | Doctrine XML: `src/app/{BC}/Infrastructure/Persistence/Doctrine/Mapping/{Entity}.orm.xml` — 9 directorios Mapping configurados en `doctrine.yaml` (Identity, Client, Organization, Inventory, Location, Support, Expense, Notification, Shared). ⚠️ El de **Shared está vacío** (0 .orm.xml en disco). Conteo real: Client 8, Identity 8, Inventory 15, Support 19, Organization 7, Expense 3, Location 3, Notification 3 = 66 mappings |
-| **DBAL custom types** | **152 tipos registrados** en `config/packages/doctrine.yaml` (conteo verificado). Patrón: `AbstractStringValueObjectType` (IDs/VOs) y `AbstractStringEnumType` (enums string-backed — prohibido `type="string"` en ORM) |
+| **Mappings** | Doctrine XML: `src/app/{BC}/Infrastructure/Persistence/Doctrine/Mapping/{Entity}.orm.xml` — 9 directorios Mapping configurados en `doctrine.yaml` (Identity, Client, Organization, Inventory, Location, Support, Expense, Notification, Shared). Conteo real (2026-11-25): Client 8, Identity 8, Inventory 32, Support 19, Organization 7, Expense 3, Location 3, Notification 3, Shared 1 = 84 mappings |
+| **DBAL custom types** | **178 tipos registrados** en `config/packages/doctrine.yaml` (conteo verificado). Patrón: `AbstractStringValueObjectType` (IDs/VOs) y `AbstractStringEnumType` (enums string-backed — prohibido `type="string"` en ORM) |
 | **IDs** | ULID VARCHAR(26) — `AbstractUlid` (Shared/Domain), `AbstractUlidType` (Shared/Infrastructure/Doctrine/Types), generados por `UlidGenerator` (`IdGeneratorInterface`) |
 | **Soft-deletes** | ADR-008. `TimestampableInterface` + `TimestampsSubscriber` (auditoría de fechas). Soft-delete por comando (`SoftDeleteUser`, `SoftDeleteEmployee`) |
 | **Naming** | `doctrine.orm.naming_strategy.underscore_number_aware` (ADR-011: prefijos de tabla por BC ⚠️ verificar en migraciones) |
-| **Migraciones** | 31 migraciones en `migrations/` (Version2026…; formato `VersionYYYYMMDDHHMMSS.php`) |
+| **Migraciones** | 38 migraciones en `migrations/` (Version2026…; formato `VersionYYYYMMDDHHMMSS.php`); 015 aplicada en test (`Version20261113152240` + `Version20261116120000`) |
 | **schema_filter** | Excluye `role_permissions` y `messenger_messages` |
 
 ### Messenger (config/packages/messenger.yaml — verificado)
@@ -257,10 +257,11 @@ Fuente: `docs/adr/README.md` + archivos en `docs/adr/`.
 | ADR-012 | API-first, front universal React/Expo y retiro progresivo de Twig | Accepted (2026-10-23) |
 | ADR-013 | Entry como recepción canónica de stock y relación con GoodsReceipt (016) | Accepted (2026-10-28) |
 | ADR-014 | Tracking como Bounded Context de soporte | Accepted (2026-11-11) |
-| ADR-015 | Migración de SerializedStock a PartInstance y convivencia 1:1 | Accepted (2026-11-11) |
+| ADR-015 | Migración de SerializedStock a PartInstance y convivencia 1:1 | Accepted (2026-11-11); implementado en 015 (2026-11-24) |
 | ADR-016 | Capa agentica ARP sobre la Application layer | Accepted (2026-11-11) |
 | ADR-017 | CRM como Bounded Context de soporte sobre Client y Support | Accepted (2026-11-11) |
 | ADR-018 | Analytics como módulo transversal read-only sobre los BCs | Accepted (2026-11-12) |
+| ADR-019 | Política de redondeo y residuo para costos FIFO (016) | Accepted (2026-11-25) |
 
 ---
 
@@ -272,7 +273,7 @@ Fuente: `docs/adr/README.md` + archivos en `docs/adr/`.
 | 2 | **Alpine.js** | Mencionado en documentación previa pero no registrado en `importmap.php` |
 | 3 | **compose.yaml** | Usa imagen **PostgreSQL 16** (scaffold Symfony por defecto), pero la base real es **MySQL 8.0** según `.env.example` (db `cmscomec_orbis`). El override solo expone puertos y añade Mailpit |
 | 4 | **DeviceCatalog** | Autoload PSR-4 declarado en composer.json pero el directorio `src/app/DeviceCatalog/` no existe |
-| 5 | **Mapping XML de Shared** | Configurado en `doctrine.yaml` pero el directorio está vacío (0 archivos) |
+| 5 | **Mapping XML de Shared** | Resuelto 2026-11-25: `ProcessedCommand.orm.xml` agregado (tabla `processed_commands`) |
 | 6 | **Contador de archivos** | CONTEXT.md reporta 2.382 archivos indexados (CodeGraph); el conteo en disco incluye legacy/vendor y no es una métrica contractual |
 
 ---

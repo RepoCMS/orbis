@@ -11,6 +11,7 @@ final readonly class UpdateLocationCommand
         public string $name,
         public string $city,
         public string $address,
+        public ?string $employeeId = null,
     ) {
     }
 }

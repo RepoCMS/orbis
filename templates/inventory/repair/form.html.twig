@@ -56,7 +56,7 @@
                                 {% if loc.type == 'laboratory' %}
                                 <option value="{{ loc.id }}"
                                     {{ (input.laboratory_id ?? '') == loc.id ? 'selected' : '' }}>
-                                    {{ loc.name }}{% if loc.city %} — {{ loc.city }}{% endif %}
+                                    {{ loc.name }}{% if loc.cityName %} — {{ loc.cityName }}{% endif %}
                                 </option>
                                 {% endif %}
                             {% endfor %}

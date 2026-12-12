@@ -174,7 +174,7 @@ final readonly class InventoryDashboardMetricsHandler
     private function countPendingPhysicalCounts(): int
     {
         return (int) $this->connection->fetchOne(
-            "SELECT COUNT(*) FROM stock_physical_counts WHERE status = 'pending_approval'",
+            "SELECT COUNT(*) FROM inventory_physical_counts WHERE status = 'pending_approval'",
         );
     }
 

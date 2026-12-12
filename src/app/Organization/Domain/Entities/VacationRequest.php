@@ -34,6 +34,7 @@ final class VacationRequest
         private ?EmployeeIdValueObject $reviewedBy = null,
         private ?string $rejectionReason = null,
         private ?DateTimeImmutable $reviewedAt = null,
+        private ?EmployeeIdValueObject $requestedBy = null,
     ) {
         if ($endDate <= $startDate) {
             throw new VacationRequestException(
@@ -49,8 +50,9 @@ final class VacationRequest
         EmployeeIdValueObject $employeeId,
         DateTimeImmutable $startDate,
         DateTimeImmutable $endDate,
+        ?EmployeeIdValueObject $requestedBy = null,
     ): self {
-        return new self($id, $employeeId, $startDate, $endDate);
+        return new self($id, $employeeId, $startDate, $endDate, requestedBy: $requestedBy);
     }
 
     /**
@@ -133,6 +135,11 @@ final class VacationRequest
     public function status(): VacationRequestStatus
     {
         return $this->status;
+    }
+
+    public function requestedBy(): ?EmployeeIdValueObject
+    {
+        return $this->requestedBy;
     }
 
     public function reviewedBy(): ?EmployeeIdValueObject

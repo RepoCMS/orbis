@@ -33,6 +33,15 @@ final readonly class CreatePurchaseOrderHandler
             createdBy: new UserIdValueObject($command->createdBy),
         );
 
+        dump([
+            'id' => (string) $purchaseOrder->id(),
+            'length' => strlen((string) $purchaseOrder->id()),
+            'valid' => preg_match(
+                '/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/',
+                (string) $purchaseOrder->id()
+            ),
+        ]);
+
         $this->purchaseOrderRepository->save($purchaseOrder);
     }
 }

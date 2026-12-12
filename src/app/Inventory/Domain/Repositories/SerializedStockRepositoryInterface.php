@@ -30,6 +30,9 @@ interface SerializedStockRepositoryInterface
     /** @return SerializedStock[] */
     public function findByLocation(LocationIdValueObject $locationId): array;
 
+    /** @return SerializedStock[] */
+    public function findWithoutPartInstance(int $limit = 100, ?SerializedStockIdValueObject $afterId = null): array;
+
     public function countAvailableByProductAndLocation(
         ProductIdValueObject $productId,
         LocationIdValueObject $locationId,

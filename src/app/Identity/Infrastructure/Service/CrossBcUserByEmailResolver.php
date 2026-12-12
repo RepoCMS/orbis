@@ -31,12 +31,12 @@ final readonly class CrossBcUserByEmailResolver implements UserByEmailResolverIn
     {
         $employee = $this->employeeRepository->findByEmail($email);
         if ($employee !== null && $employee->userId() !== null) {
-            return new UserIdValueObject($employee->userId());
+            return $employee->userId();
         }
 
         $contact = $this->contactRepository->findByEmail($email);
         if ($contact !== null && $contact->userId() !== null) {
-            return new UserIdValueObject($contact->userId());
+            return $contact->userId();
         }
 
         return null;

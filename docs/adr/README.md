@@ -24,6 +24,9 @@ This directory contains Architecture Decision Records (ADRs) for the Orbis proje
 | ADR-016 | Capa agentica ARP sobre la Application layer | Accepted | 2026-11-11 |
 | ADR-017 | CRM como Bounded Context de soporte sobre Client y Support | Accepted | 2026-11-11 |
 | ADR-018 | Analytics como módulo transversal read-only sobre los BCs | Accepted | 2026-11-12 |
+| ADR-019 | Política de redondeo y residuo para costos FIFO (016) | Accepted | 2026-11-25 |
+| ADR-020 | Entrada de aduana multi-OC | Accepted | 2026-12-09 |
+| ADR-021 | Separación de inactivación, eliminación lógica y purga física de empleados | Proposed | 2026-12-10 |
 
 ---
 

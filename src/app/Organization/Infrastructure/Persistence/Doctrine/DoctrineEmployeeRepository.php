@@ -12,6 +12,7 @@ use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
+use Override;
 
 final class DoctrineEmployeeRepository implements EmployeeRepositoryInterface
 {
@@ -159,4 +160,23 @@ final class DoctrineEmployeeRepository implements EmployeeRepositoryInterface
             ->getQuery()
             ->execute();
     }
+
+    #[Override]
+    public function findByIdIncludingDeleted(EmployeeIdValueObject $id): ?Employee
+    {
+        throw new \Exception('Not implemented');
+    }
+
+    #[Override]
+    public function findDeleted(): array
+    {
+        throw new \Exception('Not implemented');
+    }
+
+    #[Override]
+    public function hardDelete(EmployeeIdValueObject $id): void
+    {
+        throw new \Exception('Not implemented');
+    }
+
 }

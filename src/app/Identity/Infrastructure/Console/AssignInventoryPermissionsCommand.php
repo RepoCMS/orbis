@@ -38,6 +38,20 @@ final class AssignInventoryPermissionsCommand extends Command
         'inventory.update',
         'inventory.delete',
         'inventory.move_stock',
+        'inventory.report',
+        'inventory.import',
+        'inventory.manage',
+        'inventory.purchase_order.create',
+        'inventory.purchase_order.update',
+        'inventory.purchase_order.close',
+        'inventory.purchase_order.receive_override',
+        'inventory.cost.view',
+        'inventory.cost.create',
+        'inventory.cost.allocate',
+        'inventory.cost.approve',
+        'inventory.price.view',
+        'inventory.price.manage',
+        'inventory.price.snapshot',
     ];
 
     public function __construct(

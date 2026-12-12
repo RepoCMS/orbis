@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Inventory\Presentation\Http;
 
-use App\Inventory\Application\Command\AssignRepair\AssignRepairCommand;
-use App\Inventory\Application\Command\AssignRepair\AssignRepairHandler;
+use App\Identity\Infrastructure\Security\SymfonySecurityUser;
 use App\Inventory\Application\Command\CompleteRepair\CompleteRepairCommand;
 use App\Inventory\Application\Command\CompleteRepair\CompleteRepairHandler;
 use App\Inventory\Application\Command\MarkRepairUnrepairable\MarkRepairUnrepairableCommand;
 use App\Inventory\Application\Command\MarkRepairUnrepairable\MarkRepairUnrepairableHandler;
+use App\Inventory\Application\Command\SendPartToLab\SendPartToLabCommand;
+use App\Inventory\Application\Command\SendPartToLab\SendPartToLabHandler;
 use App\Inventory\Application\Command\StartRepair\StartRepairCommand;
 use App\Inventory\Application\Command\StartRepair\StartRepairHandler;
 use App\Inventory\Application\Exception\RepairNotFoundException;
@@ -54,16 +55,23 @@ final class RepairController extends AbstractController
     #[Route('', name: 'inventory_repair_create', methods: ['POST'])]
     public function assign(
         Request $request,
-        AssignRepairHandler $handler,
+        SendPartToLabHandler $handler,
         ListLocationsHandler $listLocations,
     ): Response {
         $serializedStockId = trim((string) $request->request->get('serialized_stock_id', ''));
         $laboratoryId      = trim((string) $request->request->get('laboratory_id', ''));
         $notes             = trim((string) $request->request->get('notes', '')) ?: null;
-        $userId            = $this->getUser()?->getUserIdentifier() ?? '';
+        $userId            = $this->userId();
 
         try {
-            ($handler)(new AssignRepairCommand($serializedStockId, $laboratoryId, $userId, $notes));
+            ($handler)(new SendPartToLabCommand(
+                partInstanceId: null,
+                serializedStockId: $serializedStockId,
+                laboratoryId: $laboratoryId,
+                assignedById: $userId,
+                priority: null,
+                notes: $notes,
+            ));
             $this->addFlash('success', 'Reparación asignada.');
 
             return $this->redirectToRoute('inventory_repair_list');
@@ -95,7 +103,7 @@ final class RepairController extends AbstractController
     #[Route('/{id}/start', name: 'inventory_repair_start', methods: ['POST'])]
     public function start(string $id, StartRepairHandler $handler): Response
     {
-        $userId = $this->getUser()?->getUserIdentifier() ?? '';
+        $userId = $this->userId();
 
         try {
             ($handler)(new StartRepairCommand($id, $userId));
@@ -143,5 +151,12 @@ final class RepairController extends AbstractController
         }
 
         return $this->redirectToRoute('inventory_repair_show', ['id' => $id]);
+    }
+
+    private function userId(): string
+    {
+        $user = $this->getUser();
+
+        return $user instanceof SymfonySecurityUser ? (string) $user->getDomainUser()->id() : '';
     }
 }

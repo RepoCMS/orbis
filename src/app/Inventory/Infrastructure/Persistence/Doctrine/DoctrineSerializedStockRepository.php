@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Inventory\Infrastructure\Persistence\Doctrine;
 
+use App\Inventory\Domain\Entities\PartInstance;
 use App\Inventory\Domain\Entities\SerializedStock;
 use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
@@ -93,6 +94,24 @@ final class DoctrineSerializedStockRepository implements SerializedStockReposito
             ->setParameter('locationId', $locationId)
             ->getQuery()
             ->getResult();
+    }
+
+    public function findWithoutPartInstance(int $limit = 100, ?SerializedStockIdValueObject $afterId = null): array
+    {
+        $qb = $this->em->createQueryBuilder()
+            ->select('s')
+            ->from(SerializedStock::class, 's')
+            ->where('s.deletedAt IS NULL')
+            ->andWhere('NOT EXISTS (SELECT p.id FROM ' . PartInstance::class . ' p WHERE p.sourceSerializedStockId = s.id)')
+            ->orderBy('s.id', 'ASC')
+            ->setMaxResults($limit);
+
+        if ($afterId !== null) {
+            $qb->andWhere('s.id > :afterId')
+                ->setParameter('afterId', $afterId, 'serialized_stock_id');
+        }
+
+        return $qb->getQuery()->getResult();
     }
 
     public function countAvailableByProductAndLocation(

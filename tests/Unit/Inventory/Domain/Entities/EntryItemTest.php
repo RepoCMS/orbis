@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Inventory\Domain\Entities;
 
 use App\Inventory\Domain\Entities\EntryItem;
+use App\Inventory\Domain\Enums\EntryItemCondition;
 use App\Inventory\Domain\Exceptions\InvalidEntryCostException;
+use App\Inventory\Domain\Exceptions\InvalidEntryItemNotesException;
 use App\Inventory\Domain\Exceptions\InvalidEntryItemQuantityException;
 use App\Inventory\Domain\ValueObjects\EntryIdValueObject;
 use App\Inventory\Domain\ValueObjects\EntryItemIdValueObject;
@@ -72,8 +74,37 @@ final class EntryItemTest extends TestCase
         $this->serializedItem(unitCost: '12.345');
     }
 
-    private function serializedItem(?string $unitCost = null): EntryItem
+    public function testConditionDefaultsToGoodAndNotesAreNormalized(): void
     {
+        $item = $this->serializedItem();
+
+        self::assertSame(EntryItemCondition::GOOD, $item->condition());
+        self::assertNull($item->notes());
+    }
+
+    public function testStoresConditionAndNotes(): void
+    {
+        $item = $this->serializedItem(
+            condition: EntryItemCondition::DAMAGED,
+            notes: '  Caja golpeada  ',
+        );
+
+        self::assertSame(EntryItemCondition::DAMAGED, $item->condition());
+        self::assertSame('Caja golpeada', $item->notes());
+    }
+
+    public function testRejectsNotesLongerThanLimit(): void
+    {
+        $this->expectException(InvalidEntryItemNotesException::class);
+
+        $this->serializedItem(notes: str_repeat('a', 501));
+    }
+
+    private function serializedItem(
+        ?string $unitCost = null,
+        EntryItemCondition $condition = EntryItemCondition::GOOD,
+        ?string $notes = null,
+    ): EntryItem {
         return EntryItem::createSerialized(
             id: new EntryItemIdValueObject(self::ITEM_ID),
             entryId: new EntryIdValueObject(self::ENTRY_ID),
@@ -81,11 +112,17 @@ final class EntryItemTest extends TestCase
             locationId: new LocationIdValueObject(self::LOCATION_ID),
             serialNumber: new StockSerialNumberValueObject('SN-001'),
             unitCost: $unitCost,
+            condition: $condition,
+            notes: $notes,
         );
     }
 
-    private function nonserializedItem(int $quantity, ?string $unitCost = null): EntryItem
-    {
+    private function nonserializedItem(
+        int $quantity,
+        ?string $unitCost = null,
+        EntryItemCondition $condition = EntryItemCondition::GOOD,
+        ?string $notes = null,
+    ): EntryItem {
         return EntryItem::createNonserialized(
             id: new EntryItemIdValueObject(self::ITEM_ID),
             entryId: new EntryIdValueObject(self::ENTRY_ID),
@@ -93,6 +130,8 @@ final class EntryItemTest extends TestCase
             locationId: new LocationIdValueObject(self::LOCATION_ID),
             quantity: $quantity,
             unitCost: $unitCost,
+            condition: $condition,
+            notes: $notes,
         );
     }
 }

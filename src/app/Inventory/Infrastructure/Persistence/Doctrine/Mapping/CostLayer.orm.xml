@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\CostLayer" table="inventory_cost_layers">
+
+        <id name="id" type="cost_layer_id" column="id" length="26" />
+
+        <field name="entryId"             type="entry_id"                       column="entry_id"              length="26" nullable="true" />
+        <field name="entryItemId"         type="entry_item_id"                  column="entry_item_id"         length="26" nullable="true" />
+        <field name="productId"           type="product_id"                     column="product_id"            length="26" />
+        <field name="partInstanceId"      type="part_instance_id"               column="part_instance_id"      length="26" nullable="true" />
+        <field name="receivedQuantity"    type="integer"                        column="received_quantity" />
+        <field name="remainingQuantity"   type="integer"                        column="remaining_quantity" />
+        <field name="unitCost"            type="decimal"                        column="unit_cost"             precision="12" scale="2" />
+        <field name="allocatedLandedCost" type="decimal"                        column="allocated_landed_cost" precision="12" scale="2" />
+        <field name="landedUnitCost"      type="decimal"                        column="landed_unit_cost"      precision="12" scale="2" />
+        <field name="currency"            type="string"                         column="currency"              length="3" />
+        <field name="exchangeRate"        type="decimal"                        column="exchange_rate"         precision="18" scale="6" />
+        <field name="baseUnitCost"        type="decimal"                        column="base_unit_cost"        precision="12" scale="2" />
+        <field name="receivedAt"          type="date_immutable"                 column="received_at" />
+        <field name="status"              type="inventory_cost_layer_status"    column="status"                length="20" />
+        <field name="source"              type="inventory_cost_layer_source"    column="source"                length="20" />
+        <field name="createdAt"           type="datetime_immutable"             column="created_at" />
+
+        <unique-constraints>
+            <unique-constraint name="uq_inventory_cost_layers_entry_item" columns="entry_item_id" />
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_inventory_cost_layers_product_status" columns="product_id,status" />
+            <index name="idx_inventory_cost_layers_entry" columns="entry_id" />
+            <index name="idx_inventory_cost_layers_received_at" columns="received_at" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

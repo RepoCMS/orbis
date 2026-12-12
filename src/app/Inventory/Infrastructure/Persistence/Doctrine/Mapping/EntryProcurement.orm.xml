@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\EntryProcurement" table="inventory_entry_procurement">
+
+        <id name="entryId" type="entry_id" column="entry_id" length="26" />
+
+        <field name="supplierInvoice" type="string" column="supplier_invoice" length="255" nullable="true" />
+        <field name="packingList"     type="string" column="packing_list"     length="255" nullable="true" />
+        <field name="currency"        type="string" column="currency"         length="3" />
+        <field name="exchangeRate"    type="decimal" column="exchange_rate"   precision="18" scale="6" />
+        <field name="receivedAt"      type="date_immutable" column="received_at" />
+        <field name="receivedBy"      type="user_id" column="received_by"     length="26" />
+        <field name="evidenceIds"     type="json" column="evidence_ids" />
+        <field name="notes"           type="string" column="notes"            length="500" nullable="true" />
+        <field name="createdAt"       type="datetime_immutable" column="created_at" />
+        <field name="updatedAt"       type="datetime_immutable" column="updated_at" />
+
+        <indexes>
+            <index name="idx_inventory_entry_procurement_received_by" columns="received_by" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

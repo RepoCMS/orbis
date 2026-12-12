@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\RepairSuggestedPart" table="inventory_repair_suggested_parts">
+
+        <id name="id" type="repair_suggested_part_id" column="id" length="26" />
+
+        <field name="repairTemplateId" type="repair_template_id" column="repair_template_id" length="26" />
+        <field name="bomLineId"        type="string"              column="bom_line_id"        length="26" nullable="true" />
+        <field name="productId"        type="product_id"          column="product_id"         length="26" />
+        <field name="role"             type="inventory_suggested_part_role" column="role"     length="20" />
+        <field name="quantity"         type="integer"             column="quantity" />
+        <field name="notes"            type="text"                column="notes"              nullable="true" />
+        <field name="order"            type="integer"             column="display_order" />
+
+        <indexes>
+            <index name="idx_repair_suggested_template" columns="repair_template_id,display_order" />
+            <index name="idx_repair_suggested_product" columns="product_id" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

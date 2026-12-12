@@ -22,7 +22,7 @@ orbis/
 ├── public/                   # Document root (index.php, assets instalados)
 ├── specs/                    # 14 specs por BC (spec.md + tasks.md)
 ├── src/                      # Código: app/ (BCs) + legacy raíz
-├── tasks/                    # Tablero: TODO.md, IN_PROGRESS.md, DONE.md
+├── tasks/                    # Tablero único: BOARD.md (TODO / IN PROGRESS / DONE)
 ├── templates/                # 124 templates Twig
 ├── tests/                    # Unit / Integration / Functional
 ├── var/                      # Cache, logs, reports (app.reports_dir)
@@ -56,11 +56,11 @@ src/
     ├── Client/               #   294 php · 8 mappings XML
     ├── Expense/              #   139 php · 3 mappings XML
     ├── Identity/             #   252 php · 8 mappings XML
-    ├── Inventory/            #   459 php · 15 mappings XML
+    ├── Inventory/            #   459 php · 32 mappings XML
     ├── Location/             #    37 php · 3 mappings XML
     ├── Notification/         #    96 php · 3 mappings XML
     ├── Organization/         #   216 php · 7 mappings XML
-    ├── Shared/               #    44 php · 0 mappings XML (dir Mapping vacío)
+    ├── Shared/               #    44 php · 1 mapping XML (ProcessedCommand)
     └── Support/              #   324 php · 19 mappings XML
 ```
 
@@ -463,8 +463,8 @@ docs/
 | 1 | `src/Controller`, `src/Entity`, `src/Repository` son **legacy vacíos** (solo `.gitignore`) — el código vive en `src/app/{BC}/Presentation/Http/` |
 | 2 | `config/routes/` solo contiene framework + security — las rutas se definen **por atributos** `#[Route]` en los controllers |
 | 3 | `docs/api/`, `docs/bc/`, `docs/runbooks/` existen pero están **vacíos** |
-| 4 | `tasks/` contiene el tablero (`TODO.md`, `IN_PROGRESS.md`, `DONE.md`); `.ai/` fue eliminado (2026-10-22) |
-| 5 | `src/app/Shared/Infrastructure/Persistence/Doctrine/Mapping/` está configurado en doctrine.yaml pero **vacío** |
+| 4 | `tasks/` contiene el tablero único (`BOARD.md` con TODO / IN PROGRESS / DONE); `.ai/` fue eliminado (2026-10-22) |
+| 5 | `src/app/Shared/Infrastructure/Persistence/Doctrine/Mapping/` contiene `ProcessedCommand.orm.xml` (idempotencia) desde 2026-11-25 |
 | 6 | CodeGraph indexa **2.382** archivos (2026-10-22); el conteo en disco incluye código legacy no indexado |
 
 ---

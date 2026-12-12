@@ -26,11 +26,20 @@
 
             <form method="POST" action="{{ path('inventory_entry_create') }}" novalidate>
 
-                {% if purchaseOrderId %}
+                {% if purchaseOrderId ?? false %}
                 <input type="hidden" name="purchase_order_id" value="{{ purchaseOrderId }}">
+                <input type="hidden" name="source_type" value="purchase_order">
                 <div class="mb-5 bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <p class="text-sm text-blue-700">Esta entrada se crear&aacute; vinculada a la orden de compra.</p>
                 </div>
+                {% endif %}
+
+                {% if prefillProductId ?? false %}
+                <input type="hidden" name="product_id" value="{{ prefillProductId }}">
+                {% endif %}
+
+                {% if prefillLocationId ?? false %}
+                <input type="hidden" name="location_id" value="{{ prefillLocationId }}">
                 {% endif %}
 
                 <div class="space-y-5">
@@ -49,6 +58,42 @@
                                required autocomplete="off">
                     </div>
 
+                    {% if not (purchaseOrderId ?? false) %}
+                    <div>
+                        <label for="source_type" class="block text-sm font-medium text-gray-700 mb-1">
+                            Origen <span class="text-red-500">*</span>
+                        </label>
+                        <select id="source_type" name="source_type" required
+                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white outline-none"
+                                onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
+                                style="transition: border-color .15s;">
+                            <option value="">- Seleccionar -</option>
+                            {% for type in sourceTypes %}
+                                {% if type.value != 'purchase_order' %}
+                                <option value="{{ type.value }}"
+                                        {% if (input.sourceType ?? '') == type.value %}selected{% endif %}>
+                                    {{ type.label }}
+                                </option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="origin_reference" class="block text-sm font-medium text-gray-700 mb-1">
+                            Referencia de origen <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="origin_reference" name="origin_reference"
+                               value="{{ input.originReference ?? '' }}"
+                               maxlength="255"
+                               class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm outline-none"
+                               onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
+                               style="transition: border-color .15s;"
+                               placeholder="ej: Hallazgo bodega 2026-12-09"
+                               required autocomplete="off">
+                    </div>
+                    {% endif %}
+
                     <div>
                         <label for="notes" class="block text-sm font-medium text-gray-700 mb-1">Notas</label>
                         <textarea id="notes" name="notes" rows="3"
@@ -61,6 +106,7 @@
                     <div>
                         <label for="total_cost" class="block text-sm font-medium text-gray-700 mb-1">Costo total de entrada ($)</label>
                         <input type="number" id="total_cost" name="total_cost" step="0.01" min="0"
+                               value="{{ input.totalCost ?? '' }}"
                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm shadow-sm outline-none"
                                onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
                                style="transition: border-color .15s;"

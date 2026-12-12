@@ -6,6 +6,7 @@ namespace App\Inventory\Application\Command\UpdateProduct;
 
 use App\Inventory\Application\Exception\ProductHasStockException;
 use App\Inventory\Application\Exception\ProductNotFoundException;
+use App\Inventory\Domain\Enums\ProductTrackingType;
 use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
 use App\Inventory\Domain\Repositories\ProductRepositoryInterface;
 use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
@@ -32,15 +33,19 @@ final readonly class UpdateProductHandler
             description: $command->description,
         );
 
-        if ($command->trackingType !== null && $command->trackingType !== $product->trackingType()) {
-            $hasStock = !empty($this->serializedStockRepository->findByProduct($id))
-                || !empty($this->nonserializedStockRepository->findByProduct($id));
+        if ($command->trackingType !== null) {
+            $newType = ProductTrackingType::from($command->trackingType);
 
-            if ($hasStock) {
-                throw ProductHasStockException::cannotChangeTrackingType();
+            if ($newType !== $product->trackingType()) {
+                $hasStock = !empty($this->serializedStockRepository->findByProduct($id))
+                    || !empty($this->nonserializedStockRepository->findByProduct($id));
+
+                if ($hasStock) {
+                    throw ProductHasStockException::cannotChangeTrackingType();
+                }
+
+                $product->changeTrackingType($newType);
             }
-
-            $product->changeTrackingType($command->trackingType);
         }
 
         $this->productRepository->save($product);

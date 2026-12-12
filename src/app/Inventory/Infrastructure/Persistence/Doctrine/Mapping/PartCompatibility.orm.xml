@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\PartCompatibility" table="inventory_part_compatibilities">
+
+        <id name="id" type="part_compatibility_id" column="id" length="26" />
+
+        <field name="partProductId"       type="product_id"                              column="part_product_id"       length="26" />
+        <field name="compatibleProductId" type="product_id"                              column="compatible_product_id" length="26" />
+        <field name="relation"            type="inventory_part_compatibility_relation"   column="relation"              length="20" />
+        <field name="notes"               type="text"                                    column="notes"                 nullable="true" />
+        <field name="active"              type="boolean"                                 column="active"                default="true" />
+
+        <unique-constraints>
+            <unique-constraint name="uq_part_compatibility_pair" columns="part_product_id,compatible_product_id,relation" />
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_part_compatibility_product" columns="part_product_id,active" />
+            <index name="idx_part_compatibility_target" columns="compatible_product_id,active" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

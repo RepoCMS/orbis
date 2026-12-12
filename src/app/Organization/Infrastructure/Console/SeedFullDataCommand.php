@@ -53,6 +53,7 @@ use App\Inventory\Domain\Enums\MovementStatus;
 use App\Inventory\Domain\Enums\MovementType;
 use App\Inventory\Domain\Enums\ProductTrackingType;
 use App\Inventory\Domain\Enums\RepairStatus;
+use App\Inventory\Domain\Enums\SerializedStockStatus;
 use App\Inventory\Domain\Repositories\LocationRepositoryInterface;
 use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
 use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
@@ -831,7 +832,7 @@ HELP);
             ->where('s.deletedAt IS NULL')
             ->getQuery()
             ->getResult();
-        $availableStock = array_filter($allSerialized, fn (SerializedStock $s) => $s->status()->value === 'available');
+        $availableStock = array_filter($allSerialized, fn (SerializedStock $s) => $s->status() === SerializedStockStatus::AVAILABLE);
         $availableStock = array_values($availableStock);
 
         if (empty($availableStock)) {

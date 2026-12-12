@@ -25,4 +25,9 @@ interface EmploymentPeriodRepositoryInterface
      * @return EmploymentPeriod[]
      */
     public function findAllByEmployee(EmployeeIdValueObject $employeeId): array;
+
+    /**
+     * Elimina todos los períodos laborales del empleado (purga física).
+     */
+    public function deleteByEmployee(EmployeeIdValueObject $employeeId): void;
 }

@@ -9,6 +9,7 @@ use App\Inventory\Domain\Exceptions\InsufficientStockException;
 use App\Inventory\Domain\Exceptions\StockReservedException;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\NonserializedStockIdValueObject;
+use App\Inventory\Domain\ValueObjects\PartNumberRevisionIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use DateTimeImmutable;
 
@@ -39,6 +40,7 @@ final class NonserializedStock
         private LocationIdValueObject $locationId,
         private int $quantity,
         private NonserializedStockStatus $status,
+        private ?PartNumberRevisionIdValueObject $partNumberRevisionId = null,
     ) {
         $this->createdAt = new DateTimeImmutable();
     }
@@ -48,8 +50,16 @@ final class NonserializedStock
         ProductIdValueObject $productId,
         LocationIdValueObject $locationId,
         int $initialQuantity = 0,
+        ?PartNumberRevisionIdValueObject $partNumberRevisionId = null,
     ): self {
-        return new self($id, $productId, $locationId, $initialQuantity, NonserializedStockStatus::AVAILABLE);
+        return new self(
+            $id,
+            $productId,
+            $locationId,
+            $initialQuantity,
+            NonserializedStockStatus::AVAILABLE,
+            $partNumberRevisionId,
+        );
     }
 
     // ─── Getters ─────────────────────────────────────────────────────────────
@@ -77,6 +87,11 @@ final class NonserializedStock
     public function status(): NonserializedStockStatus
     {
         return $this->status;
+    }
+
+    public function partNumberRevisionId(): ?PartNumberRevisionIdValueObject
+    {
+        return $this->partNumberRevisionId;
     }
 
     // ─── State helpers ───────────────────────────────────────────────────────
@@ -233,9 +248,20 @@ final class NonserializedStock
                 sprintf('Solo se puede liberar un lote RESERVED, estado actual: "%s".', $this->status->value)
             );
         }
-
         $this->status   = NonserializedStockStatus::AVAILABLE;
         $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function relocateTo(LocationIdValueObject $destination): void
+    {
+        if (!$this->isAvailable()) {
+            throw new StockReservedException(
+                sprintf('Solo se puede reubicar stock disponible (estado: "%s").', $this->status->value),
+            );
+        }
+
+        $this->locationId = $destination;
+        $this->updatedAt  = new DateTimeImmutable();
     }
 
     /**

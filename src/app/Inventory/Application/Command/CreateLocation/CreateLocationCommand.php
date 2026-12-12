@@ -11,6 +11,7 @@ final readonly class CreateLocationCommand
         public string $city,
         public string $address,
         public string $type,
+        public ?string $employeeId = null,
     ) {
     }
 }

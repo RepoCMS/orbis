@@ -21,6 +21,7 @@ final readonly class EmployeeResponse
         public string $status,
         public string $profile,
         public ?string $serviceZoneId,
+        public ?string $deletedAt = null,
     ) {
     }
 
@@ -44,6 +45,7 @@ final readonly class EmployeeResponse
             status:               $employee->status()->value,
             profile:              $employee->profile()->value,
             serviceZoneId:        $employee->serviceZoneId() !== null ? (string) $employee->serviceZoneId() : null,
+            deletedAt:            $employee->deletedAt()?->format('Y-m-d H:i:s'),
         );
     }
 }

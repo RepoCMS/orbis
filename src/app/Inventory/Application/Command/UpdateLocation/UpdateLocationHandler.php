@@ -21,7 +21,12 @@ final readonly class UpdateLocationHandler
         $location = $this->locationRepository->findById($id)
             ?? throw LocationNotFoundException::withId($command->id);
 
-        $location->update($command->name, $command->city, $command->address);
+        $location->update(
+            $command->name,
+            $command->city,
+            $command->address,
+            $command->employeeId !== '' ? $command->employeeId : null,
+        );
 
         $this->locationRepository->save($location);
     }

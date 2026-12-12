@@ -27,6 +27,12 @@ enum EventType: string
     case STOCK_BELOW_THRESHOLD = 'stock_below_threshold';
     case EMERGENCY_PART_USED = 'emergency_part_used';
     case PART_REPAIRED = 'part_repaired';
+    case PART_INSTALLED = 'part_installed';
+    case PART_REMOVED = 'part_removed';
+    case PART_RETURNED = 'part_returned';
+    case PART_TRANSFORMED = 'part_transformed';
+    case PART_SCRAPPED = 'part_scrapped';
+    case REPAIR_LIMIT_REACHED = 'repair_limit_reached';
     case EMPLOYEE_SPECIAL_PERIOD_STARTING = 'employee_special_period_starting';
     case SLA_ABOUT_TO_EXPIRE = 'sla_about_to_expire';
     case SLA_BREACHED = 'sla_breached';
@@ -151,6 +157,12 @@ enum EventType: string
             self::STOCK_BELOW_THRESHOLD => 'Stock por debajo del umbral',
             self::EMERGENCY_PART_USED => 'Repuesto de emergencia usado',
             self::PART_REPAIRED => 'Repuesto reparado',
+            self::PART_INSTALLED => 'Repuesto instalado',
+            self::PART_REMOVED => 'Repuesto removido',
+            self::PART_RETURNED => 'Repuesto retornado',
+            self::PART_TRANSFORMED => 'Repuesto transformado',
+            self::PART_SCRAPPED => 'Repuesto dado de baja',
+            self::REPAIR_LIMIT_REACHED => 'Límite de reparaciones alcanzado',
             self::EMPLOYEE_SPECIAL_PERIOD_STARTING => 'Periodo especial de empleado próximo',
             self::SLA_ABOUT_TO_EXPIRE => 'SLA próximo a vencer',
             self::SLA_BREACHED => 'SLA vencido',

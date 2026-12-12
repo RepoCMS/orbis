@@ -474,6 +474,38 @@ final class ApiInventoryEntryControllerTest extends FunctionalTestCase
         self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
     }
 
+    public function testAddItemPersistsConditionAndNotes(): void
+    {
+        $entryId = $this->createFoundEntry();
+
+        $response = $this->addItem($entryId, [
+            'productId'  => $this->productIds[0],
+            'locationId' => $this->locationIds[0],
+            'quantity'   => 1,
+            'condition'  => 'damaged',
+            'notes'      => 'Empaque roto',
+        ]);
+
+        self::assertSame(Response::HTTP_CREATED, $response->getStatusCode(), (string) $response->getContent());
+
+        $show = $this->decodeJsonResponse($this->api('GET', self::API . '/' . $entryId));
+        self::assertSame('damaged', $show['data']['items'][0]['condition']);
+        self::assertSame('Empaque roto', $show['data']['items'][0]['notes']);
+    }
+
+    public function testAddItemRejectsInvalidCondition(): void
+    {
+        $entryId = $this->createFoundEntry();
+
+        $response = $this->addItem($entryId, [
+            'productId'  => $this->productIds[0],
+            'locationId' => $this->locationIds[0],
+            'quantity'   => 1,
+            'condition'  => 'broken',
+        ]);
+
+        self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+    }
     public function testTotalCostZeroIsPreserved(): void
     {
         $response = $this->createEntry([

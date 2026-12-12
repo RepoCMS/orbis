@@ -20,6 +20,7 @@ final readonly class VacationRequestResponse
         public ?string $reviewedAt,
         public string $createdAt,
         public ?string $updatedAt,
+        public ?string $requestedBy = null,
     ) {
     }
 
@@ -37,6 +38,7 @@ final readonly class VacationRequestResponse
             reviewedAt:      $request->reviewedAt()?->format('Y-m-d H:i:s'),
             createdAt:       $request->createdAt()->format('Y-m-d H:i:s'),
             updatedAt:       $request->updatedAt()?->format('Y-m-d H:i:s'),
+            requestedBy:     $request->requestedBy() !== null ? (string) $request->requestedBy() : null,
         );
     }
 }

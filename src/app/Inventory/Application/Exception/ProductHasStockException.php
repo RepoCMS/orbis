@@ -14,4 +14,11 @@ final class ProductHasStockException extends ApplicationException
             'El producto tiene stock registrado. Vacíe todo el stock antes de cambiar el tipo de rastreo.'
         );
     }
+
+    public static function cannotDelete(): self
+    {
+        return new self(
+            'El producto tiene stock registrado. Vacíe todo el stock antes de eliminarlo.'
+        );
+    }
 }

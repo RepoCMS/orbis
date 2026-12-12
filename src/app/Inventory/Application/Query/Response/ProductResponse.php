@@ -14,6 +14,7 @@ final readonly class ProductResponse
         public string $name,
         public string $description,
         public string $trackingType,
+        public ?string $lastPurchasePrice,
     ) {
     }
 
@@ -23,8 +24,9 @@ final readonly class ProductResponse
             id:           (string) $product->id(),
             code:         (string) $product->productCode(),
             name:         (string) $product->name(),
-            description:  $product->description(),
-            trackingType: $product->trackingType()->value,
+            description:      $product->description(),
+            trackingType:     $product->trackingType()->value,
+            lastPurchasePrice: $product->lastPurchasePrice(),
         );
     }
 }

@@ -97,6 +97,8 @@ final readonly class AddEntryItemHandler
                         quantity:            $quantity,
                         purchaseOrderItemId: $poItemId,
                         unitCost:            $command->unitCost,
+                        condition:           $command->condition,
+                        notes:               $command->notes,
                     )
                     : EntryItem::createSerialized(
                         id:                  $itemId,
@@ -106,6 +108,8 @@ final readonly class AddEntryItemHandler
                         serialNumber:        new StockSerialNumberValueObject($serialNumbers[$index]),
                         purchaseOrderItemId: $poItemId,
                         unitCost:            $command->unitCost,
+                        condition:           $command->condition,
+                        notes:               $command->notes,
                     );
 
                 $this->entryItemRepository->save($item);
@@ -241,6 +245,10 @@ final readonly class AddEntryItemHandler
 
         if ($purchaseOrder->isCancelled()) {
             throw PurchaseOrderNotReceivableException::cancelled($purchaseOrder->reference());
+        }
+
+        if (!$purchaseOrder->canReceive()) {
+            throw PurchaseOrderNotReceivableException::notOpen($purchaseOrder->reference());
         }
 
         $alreadyInDraft = 0;

@@ -8,6 +8,7 @@ use App\Inventory\Domain\Enums\ProductTrackingType;
 use App\Inventory\Domain\ValueObjects\ProductCodeAssignedBySupplierValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductNameValueObject;
+use App\Inventory\Domain\ValueObjects\RepairPolicyIdValueObject;
 use DateTimeImmutable;
 
 final class Product
@@ -27,6 +28,8 @@ final class Product
         private ProductTrackingType $trackingType,
         private ?string $lastPurchasePrice = null,
         private bool $isTransformable = false,
+        private ?string $category = null,
+        private ?RepairPolicyIdValueObject $defaultRepairPolicyId = null,
     ) {
         $this->createdAt = new DateTimeImmutable();
     }
@@ -39,8 +42,20 @@ final class Product
         ProductTrackingType $trackingType,
         ?string $lastPurchasePrice = null,
         bool $isTransformable = false,
+        ?string $category = null,
+        ?RepairPolicyIdValueObject $defaultRepairPolicyId = null,
     ): self {
-        return new self($id, $productCode, $name, $description, $trackingType, $lastPurchasePrice, $isTransformable);
+        return new self(
+            $id,
+            $productCode,
+            $name,
+            $description,
+            $trackingType,
+            $lastPurchasePrice,
+            $isTransformable,
+            $category,
+            $defaultRepairPolicyId,
+        );
     }
 
     public function id(): ProductIdValueObject
@@ -88,6 +103,39 @@ final class Product
         $this->name        = $name;
         $this->description = $description;
         $this->updatedAt   = new DateTimeImmutable();
+    }
+
+    /**
+     * Updates the commercial code projection after a part-number supersession.
+     * Product identity remains unchanged.
+     */
+    public function changeProductCode(ProductCodeAssignedBySupplierValueObject $productCode): void
+    {
+        $this->productCodeBySupplier = $productCode;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function assignCategory(?string $category): void
+    {
+        $category = $category !== null ? trim($category) : null;
+        $this->category = $category !== '' ? $category : null;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function assignDefaultRepairPolicy(?RepairPolicyIdValueObject $policyId): void
+    {
+        $this->defaultRepairPolicyId = $policyId;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function category(): ?string
+    {
+        return $this->category;
+    }
+
+    public function defaultRepairPolicyId(): ?RepairPolicyIdValueObject
+    {
+        return $this->defaultRepairPolicyId;
     }
 
     public function changeTrackingType(ProductTrackingType $newType): void

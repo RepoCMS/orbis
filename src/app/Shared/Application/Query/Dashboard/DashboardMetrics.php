@@ -24,6 +24,8 @@ final class DashboardMetrics
         public readonly int   $stockMovementsYesterday,
         public readonly array $stockAlerts,
         public readonly array $recentTickets,
+        public readonly string $rangeLabel = 'hoy',
+        public readonly string $comparisonLabel = 'ayer',
     ) {
     }
 

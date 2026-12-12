@@ -50,7 +50,7 @@ UNVERIFIED → ACTIVE → INACTIVE → (soft delete)
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | `PermissionIdValueObject` (ULID) | Unique identifier |
-| `key` | `PermissionKeyValueObject` | `resource.action` format |
+| `key` | `PermissionKeyValueObject` | `module.action` or `module.resource.action` format |
 | `description` | `string` | Human-readable description |
 
 ### Other Entities

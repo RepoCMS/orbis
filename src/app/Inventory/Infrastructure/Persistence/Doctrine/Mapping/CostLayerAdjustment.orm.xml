@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\CostLayerAdjustment" table="inventory_cost_layer_adjustments">
+
+        <id name="id" type="cost_layer_adjustment_id" column="id" length="26" />
+
+        <field name="costLayerId"             type="cost_layer_id"        column="cost_layer_id"              length="26" />
+        <field name="landedCostId"            type="landed_cost_id"       column="landed_cost_id"             length="26" />
+        <field name="quantity"                type="integer"              column="quantity" />
+        <field name="previousLandedUnitCost"  type="decimal"              column="previous_landed_unit_cost"  precision="12" scale="2" />
+        <field name="newLandedUnitCost"       type="decimal"              column="new_landed_unit_cost"       precision="12" scale="2" />
+        <field name="amount"                  type="decimal"              column="amount"                     precision="12" scale="2" />
+        <field name="reason"                  type="string"               column="reason"                     length="255" />
+        <field name="createdAt"               type="datetime_immutable"   column="created_at" />
+        <field name="createdBy"               type="user_id"              column="created_by"                 length="26" />
+
+        <indexes>
+            <index name="idx_inventory_cost_layer_adjustments_layer" columns="cost_layer_id" />
+            <index name="idx_inventory_cost_layer_adjustments_landed_cost" columns="landed_cost_id" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

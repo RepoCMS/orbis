@@ -12,6 +12,7 @@ use App\Inventory\Domain\Entities\Repair;
 use App\Inventory\Domain\Entities\SerializedStock;
 use App\Inventory\Domain\Enums\RepairStatus;
 use App\Inventory\Domain\Enums\SerializedStockStatus;
+use App\Inventory\Domain\Repositories\PartInstanceRepositoryInterface;
 use App\Inventory\Domain\Repositories\RepairRepositoryInterface;
 use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
@@ -57,7 +58,11 @@ final class MarkRepairUnrepairableHandlerTest extends TestCase
         $repairRepo->expects($this->once())->method('save')->with($repair);
         $stockRepo->expects($this->once())->method('save')->with($stock);
 
-        $handler = new MarkRepairUnrepairableHandler($repairRepo, $stockRepo);
+        $handler = new MarkRepairUnrepairableHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+        );
         ($handler)(new MarkRepairUnrepairableCommand(
             id:    self::REPAIR_ID,
             notes: 'Componente irreversiblemente dañado.',
@@ -66,7 +71,7 @@ final class MarkRepairUnrepairableHandlerTest extends TestCase
         self::assertSame(RepairStatus::UNREPAIRABLE, $repair->status());
         self::assertNotNull($repair->completedAt());
         self::assertSame(SerializedStockStatus::DECOMMISSIONED, $stock->status());
-        self::assertSame(1, $stock->repairCount());
+        self::assertSame(0, $stock->repairCount());
     }
 
     public function testThrowsWhenRepairNotFound(): void
@@ -76,7 +81,11 @@ final class MarkRepairUnrepairableHandlerTest extends TestCase
 
         $repairRepo->method('findById')->willReturn(null);
 
-        $handler = new MarkRepairUnrepairableHandler($repairRepo, $stockRepo);
+        $handler = new MarkRepairUnrepairableHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+        );
 
         $this->expectException(RepairNotFoundException::class);
 
@@ -105,7 +114,11 @@ final class MarkRepairUnrepairableHandlerTest extends TestCase
         $repairRepo->expects($this->once())->method('save')->with($repair);
         $stockRepo->expects($this->never())->method('save');
 
-        $handler = new MarkRepairUnrepairableHandler($repairRepo, $stockRepo);
+        $handler = new MarkRepairUnrepairableHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+        );
         ($handler)(new MarkRepairUnrepairableCommand(
             id:    self::REPAIR_ID,
             notes: 'Sin stock asociado.',
@@ -132,7 +145,11 @@ final class MarkRepairUnrepairableHandlerTest extends TestCase
         $repairRepo->expects($this->once())->method('save');
         $stockRepo->expects($this->never())->method('save');
 
-        $handler = new MarkRepairUnrepairableHandler($repairRepo, $stockRepo);
+        $handler = new MarkRepairUnrepairableHandler(
+            $repairRepo,
+            $stockRepo,
+            $this->createMock(PartInstanceRepositoryInterface::class),
+        );
         ($handler)(new MarkRepairUnrepairableCommand(
             id:    self::REPAIR_ID,
             notes: null,

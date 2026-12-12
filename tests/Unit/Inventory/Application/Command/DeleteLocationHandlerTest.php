@@ -7,9 +7,13 @@ namespace App\Tests\Unit\Inventory\Application\Command;
 use App\Inventory\Application\Command\DeleteLocation\DeleteLocationCommand;
 use App\Inventory\Application\Command\DeleteLocation\DeleteLocationHandler;
 use App\Inventory\Application\Exception\LocationNotFoundException;
+use App\Inventory\Application\Service\LocationStockSummaryResolver;
 use App\Inventory\Domain\Entities\Location;
 use App\Inventory\Domain\Enums\LocationType;
 use App\Inventory\Domain\Repositories\LocationRepositoryInterface;
+use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
+use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\LocationNameValueObject;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +21,20 @@ use PHPUnit\Framework\TestCase;
 final class DeleteLocationHandlerTest extends TestCase
 {
     private const LOCATION_ID = '01JARZ3NDEKTSV4RRFFQ69G5FV';
+
+    private function makeStockSummaryResolver(): LocationStockSummaryResolver
+    {
+        $serialized = $this->createMock(SerializedStockRepositoryInterface::class);
+        $serialized->method('findByLocation')->willReturn([]);
+
+        $nonserialized = $this->createMock(NonserializedStockRepositoryInterface::class);
+        $nonserialized->method('findByLocation')->willReturn([]);
+
+        $movements = $this->createMock(MovementRepositoryInterface::class);
+        $movements->method('hasPendingByLocation')->willReturn(false);
+
+        return new LocationStockSummaryResolver($serialized, $nonserialized, $movements);
+    }
 
     public function testDeletesLocation(): void
     {
@@ -32,7 +50,9 @@ final class DeleteLocationHandlerTest extends TestCase
         $repo->method('findById')->willReturn($location);
         $repo->expects($this->once())->method('save');
 
-        $handler = new DeleteLocationHandler($repo);
+        $stockSummary = $this->makeStockSummaryResolver();
+
+        $handler = new DeleteLocationHandler($repo, $stockSummary);
         ($handler)(new DeleteLocationCommand(id: self::LOCATION_ID));
 
         self::assertTrue($location->isDeleted());
@@ -43,7 +63,9 @@ final class DeleteLocationHandlerTest extends TestCase
         $repo = $this->createMock(LocationRepositoryInterface::class);
         $repo->method('findById')->willReturn(null);
 
-        $handler = new DeleteLocationHandler($repo);
+        $stockSummary = $this->makeStockSummaryResolver();
+
+        $handler = new DeleteLocationHandler($repo, $stockSummary);
 
         $this->expectException(LocationNotFoundException::class);
 

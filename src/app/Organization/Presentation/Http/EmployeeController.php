@@ -38,10 +38,11 @@ use App\Organization\Application\Command\UpdateEmployee\UpdateEmployeeHandler;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
 use App\Organization\Application\Query\FindEmployeeById\FindEmployeeByIdHandler;
 use App\Organization\Application\Query\FindEmployeeById\FindEmployeeByIdQuery;
-use App\Organization\Application\Query\ListEmployees\ListEmployeesHandler;
-use App\Organization\Application\Query\ListEmployees\ListEmployeesQuery;
 use App\Organization\Application\Query\ListEmployeeSpecialPeriods\ListEmployeeSpecialPeriodsHandler;
 use App\Organization\Application\Query\ListEmployeeSpecialPeriods\ListEmployeeSpecialPeriodsQuery;
+use App\Organization\Application\Query\ListEmployeesView\ListEmployeesViewHandler;
+use App\Organization\Application\Query\ListEmployeesView\ListEmployeesViewQuery;
+use App\Organization\Domain\Enums\EmployeeProfile;
 use App\Shared\Exceptions\DomainException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -54,16 +55,13 @@ final class EmployeeController extends AbstractController
 {
     #[IsGranted('employee.view_all')]
     #[Route('', name: 'employee_list', methods: ['GET'])]
-    public function list(ListEmployeesHandler $listEmployees, ListUsersHandler $listUsers): Response
+    public function list(ListEmployeesViewHandler $listEmployeesView): Response
     {
-        $usernamesById = [];
-        foreach ($listUsers(new ListUsersQuery()) as $user) {
-            $usernamesById[$user->id] = $user->username;
-        }
+        $view = $listEmployeesView(new ListEmployeesViewQuery());
 
         return $this->render('employee/list.html.twig', [
-            'employees'     => $listEmployees(new ListEmployeesQuery())->items,
-            'usernamesById' => $usernamesById,
+            'employees'     => $view->employees,
+            'usernamesById' => $view->usernamesById,
         ]);
     }
 
@@ -72,8 +70,9 @@ final class EmployeeController extends AbstractController
     public function newForm(): Response
     {
         return $this->render('employee/form.html.twig', [
-            'errors' => [],
-            'input'  => [],
+            'errors'   => [],
+            'input'    => [],
+            'profiles' => EmployeeProfile::cases(),
         ]);
     }
 
@@ -112,8 +111,9 @@ final class EmployeeController extends AbstractController
         }
 
         return $this->render('employee/form.html.twig', [
-            'errors' => $errors,
-            'input'  => compact('identificationNumber', 'firstName', 'lastName', 'email', 'phoneNumber', 'hiredAt', 'profile'),
+            'errors'   => $errors,
+            'input'    => compact('identificationNumber', 'firstName', 'lastName', 'email', 'phoneNumber', 'hiredAt', 'profile'),
+            'profiles' => EmployeeProfile::cases(),
         ], new Response(null, Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 

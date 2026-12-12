@@ -9,7 +9,9 @@ use App\Inventory\Application\Command\DeleteProduct\DeleteProductHandler;
 use App\Inventory\Application\Exception\ProductNotFoundException;
 use App\Inventory\Domain\Entities\Product;
 use App\Inventory\Domain\Enums\ProductTrackingType;
+use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
 use App\Inventory\Domain\Repositories\ProductRepositoryInterface;
+use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\ProductCodeAssignedBySupplierValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductNameValueObject;
@@ -33,7 +35,13 @@ final class DeleteProductHandlerTest extends TestCase
         $repo->method('findById')->willReturn($product);
         $repo->expects($this->once())->method('save');
 
-        $handler = new DeleteProductHandler($repo);
+        $serializedRepo = $this->createMock(SerializedStockRepositoryInterface::class);
+        $serializedRepo->method('findByProduct')->willReturn([]);
+
+        $nonserializedRepo = $this->createMock(NonserializedStockRepositoryInterface::class);
+        $nonserializedRepo->method('findByProduct')->willReturn([]);
+
+        $handler = new DeleteProductHandler($repo, $serializedRepo, $nonserializedRepo);
         ($handler)(new DeleteProductCommand(id: self::PRODUCT_ID));
 
         self::assertTrue($product->isDeleted());
@@ -44,7 +52,10 @@ final class DeleteProductHandlerTest extends TestCase
         $repo = $this->createMock(ProductRepositoryInterface::class);
         $repo->method('findById')->willReturn(null);
 
-        $handler = new DeleteProductHandler($repo);
+        $serializedRepo = $this->createMock(SerializedStockRepositoryInterface::class);
+        $nonserializedRepo = $this->createMock(NonserializedStockRepositoryInterface::class);
+
+        $handler = new DeleteProductHandler($repo, $serializedRepo, $nonserializedRepo);
 
         $this->expectException(ProductNotFoundException::class);
 

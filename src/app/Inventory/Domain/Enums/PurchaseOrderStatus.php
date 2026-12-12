@@ -14,8 +14,10 @@ namespace App\Inventory\Domain\Enums;
  */
 enum PurchaseOrderStatus: string
 {
+    case DRAFT     = 'draft';
     case OPEN      = 'open';
     case PARTIAL   = 'partial';
     case COMPLETED = 'completed';
+    case CLOSED    = 'closed';
     case CANCELLED = 'cancelled';
 }

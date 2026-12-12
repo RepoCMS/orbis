@@ -45,7 +45,24 @@ interface EmployeeRepositoryInterface
         ?string $serviceZoneId = null,
     ): int;
 
+    /**
+     * Busca un empleado incluyendo los eliminados lógicamente (papelera).
+     */
+    public function findByIdIncludingDeleted(EmployeeIdValueObject $id): ?Employee;
+
+    /**
+     * Lista los empleados en papelera (deletedAt no nulo), más recientes primero.
+     *
+     * @return Employee[]
+     */
+    public function findDeleted(): array;
+
     public function save(Employee $employee): void;
 
     public function delete(EmployeeIdValueObject $id): void;
+
+    /**
+     * Purga física irreversible. Solo para super_admin y tras validar referencias.
+     */
+    public function hardDelete(EmployeeIdValueObject $id): void;
 }

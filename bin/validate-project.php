@@ -61,7 +61,7 @@ fwrite(STDOUT, "=======================\n\n");
 
 // ── 1. Archivos esenciales ────────────────────────────────────────────────
 fwrite(STDOUT, "1. Archivos esenciales\n");
-$required = ['CONTEXT.md', 'tasks/TODO.md', 'tasks/IN_PROGRESS.md', 'tasks/DONE.md', 'AGENTS.md', 'docs/ai-protocol.md', 'composer.json', 'phpstan.neon', 'phpstan-baseline.neon', '.php-cs-fixer.dist.php', 'specs/README.md', 'specs/_template.md', 'specs/.spec-check-baseline.txt', 'bin/spec-check.php'];
+$required = ['CONTEXT.md', 'tasks/BOARD.md', 'AGENTS.md', 'docs/ai-protocol.md', 'composer.json', 'phpstan.neon', 'phpstan-baseline.neon', '.php-cs-fixer.dist.php', 'specs/README.md', 'specs/_template.md', 'specs/.spec-check-baseline.txt', 'bin/spec-check.php'];
 foreach ($required as $f) {
     file_exists("$root/$f") ? ok($f) : fail("$f faltante");
 }
@@ -243,11 +243,18 @@ if (count(array_filter($forbidden, fn ($d) => is_dir("$root/$d"))) === 0 && coun
 
 // ── 11. Tablero sincronizado (básico) ────────────────────────────────────
 fwrite(STDOUT, "\n11. Tablero de tareas\n");
-$todo = (string) file_get_contents("$root/tasks/TODO.md");
-if (preg_match('/\[ \]/', $todo)) {
-    ok('tasks/TODO.md con backlog activo');
+$board = (string) file_get_contents("$root/tasks/BOARD.md");
+$sections = ['## TODO', '## IN PROGRESS', '## DONE'];
+$missing = array_values(array_filter($sections, fn ($s) => !str_contains($board, $s)));
+if ($missing === []) {
+    ok('tasks/BOARD.md con secciones TODO / IN PROGRESS / DONE');
 } else {
-    fail('tasks/TODO.md sin tareas pendientes — revisar si el backlog esta vacio o el formato cambio', false);
+    fail('tasks/BOARD.md sin secciones esperadas: '.implode(', ', $missing), false);
+}
+if (preg_match('/\[ \]|\|\s*Pendiente\s*\|/i', $board)) {
+    ok('tasks/BOARD.md con tareas abiertas');
+} else {
+    fail('tasks/BOARD.md sin tareas abiertas ([ ] o "Pendiente") — revisar si el formato cambio', false);
 }
 
 // ── Resumen ──────────────────────────────────────────────────────────────

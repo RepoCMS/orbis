@@ -15,6 +15,8 @@
         <field name="trackingType"          type="product_tracking_type"             column="tracking_type" length="20" />
         <field name="lastPurchasePrice"     type="string"             column="last_purchase_price" length="20" nullable="true" />
         <field name="isTransformable"       type="boolean"            column="is_transformable" default="false" />
+        <field name="category"              type="string"             column="category"        length="80" nullable="true" />
+        <field name="defaultRepairPolicyId" type="repair_policy_id"   column="default_repair_policy_id" length="26" nullable="true" />
         <field name="createdAt"             type="datetime_immutable" column="created_at" />
         <field name="updatedAt"             type="datetime_immutable" column="updated_at"    nullable="true" />
         <field name="deletedAt"             type="datetime_immutable" column="deleted_at"    nullable="true" />

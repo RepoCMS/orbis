@@ -12,6 +12,7 @@ use Doctrine\ORM\Event\PreUpdateEventArgs;
 use Doctrine\ORM\Events;
 use ReflectionProperty;
 
+// Esto es un Listener no un Subscriber
 #[AsDoctrineListener(event: Events::prePersist)]
 #[AsDoctrineListener(event: Events::preUpdate)]
 final class TimestampsSubscriber

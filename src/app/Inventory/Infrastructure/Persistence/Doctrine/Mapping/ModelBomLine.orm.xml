@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\ModelBomLine" table="inventory_model_bom_lines">
+
+        <id name="id" type="model_bom_line_id" column="id" length="26" />
+
+        <field name="scopeType"       type="inventory_bom_scope_type" column="scope_type"       length="20" />
+        <field name="atmModelId"      type="string"                   column="atm_model_id"      length="26" nullable="true" />
+        <field name="modelFamily"     type="string"                   column="model_family"      length="80" nullable="true" />
+        <field name="moduleType"      type="string"                   column="module_type"       length="40" nullable="true" />
+        <field name="moduleNodeId"    type="string"                   column="module_node_id"    length="26" nullable="true" />
+        <field name="modulePath"      type="string"                   column="module_path"       length="255" nullable="true" />
+        <field name="positionCode"    type="string"                   column="position_code"     length="60" nullable="true" />
+        <field name="partProductId"   type="product_id"               column="part_product_id"   length="26" />
+        <field name="partLabel"       type="string"                   column="part_label"        length="255" nullable="true" />
+        <field name="quantity"        type="integer"                  column="quantity" />
+        <field name="optional"        type="boolean"                  column="optional"          default="false" />
+        <field name="consumable"      type="boolean"                  column="consumable"        default="false" />
+        <field name="effectiveFrom"   type="date_immutable"           column="effective_from" />
+        <field name="effectiveTo"     type="date_immutable"           column="effective_to"      nullable="true" />
+        <field name="source"          type="inventory_bom_source"     column="source"            length="20" />
+        <field name="sourceVersion"   type="string"                   column="source_version"    length="80" nullable="true" />
+        <field name="sourcePage"      type="integer"                  column="source_page"       nullable="true" />
+        <field name="active"          type="boolean"                  column="active"            default="true" />
+
+        <indexes>
+            <index name="idx_bom_effective" columns="active,effective_from,effective_to" />
+            <index name="idx_bom_model" columns="atm_model_id" />
+            <index name="idx_bom_module" columns="module_type,module_node_id" />
+            <index name="idx_bom_part" columns="part_product_id" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

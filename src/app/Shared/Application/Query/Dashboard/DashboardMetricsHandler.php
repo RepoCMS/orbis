@@ -17,26 +17,132 @@ final readonly class DashboardMetricsHandler
     ) {
     }
 
-    public function __invoke(): DashboardMetrics
+    public function __invoke(string $range = 'today', ?string $dateFrom = null, ?string $dateTo = null): DashboardMetrics
     {
         $today      = (new \DateTimeImmutable())->format('Y-m-d');
         $yesterday  = (new \DateTimeImmutable('-1 day'))->format('Y-m-d');
         $monthStart = (new \DateTimeImmutable('first day of this month'))->format('Y-m-d');
 
+        if ($range === 'today') {
+            return new DashboardMetrics(
+                ticketsOpenTotal:            $this->countTicketsOpen(),
+                ticketsCreatedToday:         $this->countTicketsCreatedToday($today),
+                ticketsCreatedYesterday:     $this->countTicketsCreatedToday($yesterday),
+                ticketsByServiceType:        $this->ticketsByServiceType(),
+                ticketsClosedThisMonth:      $this->countTicketsClosedThisMonth($monthStart),
+                repairsInProgress:           $this->countRepairsInProgress(),
+                repairsCompletedToday:       $this->countRepairsCompletedOn($today),
+                repairsCompletedYesterday:   $this->countRepairsCompletedOn($yesterday),
+                stockMovementsToday:         $this->countStockMovementsToday($today),
+                stockMovementsYesterday:     $this->countStockMovementsToday($yesterday),
+                stockAlerts:                 $this->getStockAlerts(),
+                recentTickets:               $this->getRecentTickets(),
+            );
+        }
+
+        $period = $this->resolvePeriod($range, $dateFrom, $dateTo);
+
         return new DashboardMetrics(
             ticketsOpenTotal:            $this->countTicketsOpen(),
-            ticketsCreatedToday:         $this->countTicketsCreatedToday($today),
-            ticketsCreatedYesterday:     $this->countTicketsCreatedToday($yesterday),
+            ticketsCreatedToday:         $this->countTicketsScheduledBetween($period['from'], $period['to']),
+            ticketsCreatedYesterday:     $this->countTicketsScheduledBetween($period['previousFrom'], $period['previousTo']),
             ticketsByServiceType:        $this->ticketsByServiceType(),
             ticketsClosedThisMonth:      $this->countTicketsClosedThisMonth($monthStart),
             repairsInProgress:           $this->countRepairsInProgress(),
-            repairsCompletedToday:       $this->countRepairsCompletedOn($today),
-            repairsCompletedYesterday:   $this->countRepairsCompletedOn($yesterday),
-            stockMovementsToday:         $this->countStockMovementsToday($today),
-            stockMovementsYesterday:     $this->countStockMovementsToday($yesterday),
+            repairsCompletedToday:       $this->countRepairsCompletedBetween($period['from'], $period['to']),
+            repairsCompletedYesterday:   $this->countRepairsCompletedBetween($period['previousFrom'], $period['previousTo']),
+            stockMovementsToday:         $this->countStockMovementsBetween($period['from'], $period['to']),
+            stockMovementsYesterday:     $this->countStockMovementsBetween($period['previousFrom'], $period['previousTo']),
             stockAlerts:                 $this->getStockAlerts(),
             recentTickets:               $this->getRecentTickets(),
+            rangeLabel:                  $period['label'],
+            comparisonLabel:             $period['comparisonLabel'],
         );
+    }
+
+    /**
+     * @return array{from: string, to: string, previousFrom: string, previousTo: string, label: string, comparisonLabel: string}
+     */
+    private function resolvePeriod(string $range, ?string $dateFrom, ?string $dateTo): array
+    {
+        $today = new \DateTimeImmutable('today');
+
+        $from = match ($range) {
+            'yesterday'   => $today->modify('-1 day'),
+            'this_week'   => $today->modify('monday this week'),
+            'last_week'   => $today->modify('monday last week'),
+            'this_month'  => $today->modify('first day of this month'),
+            'last_month'  => $today->modify('first day of last month'),
+            default       => null,
+        };
+
+        $label = match ($range) {
+            'yesterday'   => 'ayer',
+            'this_week'   => 'esta semana',
+            'last_week'   => 'semana pasada',
+            'this_month'  => 'este mes',
+            'last_month'  => 'mes pasado',
+            'custom'      => 'rango seleccionado',
+            default       => 'hoy',
+        };
+
+        $comparisonLabel = match ($range) {
+            'yesterday'   => 'anteayer',
+            'this_week'   => 'semana pasada',
+            'last_week'   => 'semana anterior',
+            'this_month'  => 'mes pasado',
+            'last_month'  => 'mes anterior',
+            'custom'      => 'período anterior',
+            default       => 'ayer',
+        };
+
+        if ($range === 'last_week') {
+            $from = $today->modify('monday last week');
+            $to   = $today->modify('sunday last week');
+        } elseif ($range === 'last_month') {
+            $from = $today->modify('first day of last month');
+            $to   = $today->modify('last day of last month');
+        } elseif ($range === 'custom') {
+            $from = $this->parseDate($dateFrom);
+            $to   = $this->parseDate($dateTo);
+
+            if ($from === null || $to === null) {
+                $from = $today;
+                $to   = $today;
+                $label = 'hoy';
+                $comparisonLabel = 'ayer';
+            }
+        } else {
+            $to = $range === 'yesterday' ? $from : $today;
+        }
+
+        if ($to < $from) {
+            [$from, $to] = [$to, $from];
+        }
+
+        $days       = (int) $from->diff($to)->days + 1;
+        $previousTo = $from->modify('-1 day');
+        $previousFrom = $previousTo->modify(sprintf('-%d days', $days - 1));
+
+        return [
+            'from'            => $from->format('Y-m-d'),
+            'to'              => $to->format('Y-m-d'),
+            'previousFrom'    => $previousFrom->format('Y-m-d'),
+            'previousTo'      => $previousTo->format('Y-m-d'),
+            'label'           => $label,
+            'comparisonLabel' => $comparisonLabel,
+        ];
+    }
+
+    private function parseDate(?string $date): ?\DateTimeImmutable
+    {
+        if ($date === null || $date === '') {
+            return null;
+        }
+
+        $parsed = \DateTimeImmutable::createFromFormat('Y-m-d', $date);
+
+        return $parsed === false ? null : $parsed;
     }
 
     private function countTicketsOpen(): int
@@ -51,6 +157,14 @@ final readonly class DashboardMetricsHandler
         // Tickets are identified by ULIDs (no explicit created_at); use scheduled_at as proxy
         $sql = 'SELECT COUNT(*) FROM tickets WHERE DATE(scheduled_at) = :d AND deleted_at IS NULL';
         $result = $this->connection->fetchOne($sql, ['d' => $date]);
+
+        return (int) ($result ?? 0);
+    }
+
+    private function countTicketsScheduledBetween(string $from, string $to): int
+    {
+        $sql = 'SELECT COUNT(*) FROM tickets WHERE DATE(scheduled_at) BETWEEN :from AND :to AND deleted_at IS NULL';
+        $result = $this->connection->fetchOne($sql, ['from' => $from, 'to' => $to]);
 
         return (int) ($result ?? 0);
     }
@@ -100,7 +214,23 @@ final readonly class DashboardMetricsHandler
         return (int) ($result ?? 0);
     }
 
-    /** @return array<array{productName: string, code: string, locationName: string, current: int, minimum: int}> */
+    private function countRepairsCompletedBetween(string $from, string $to): int
+    {
+        $sql = "SELECT COUNT(*) FROM repairs WHERE status = 'completed' AND DATE(completed_at) BETWEEN :from AND :to";
+        $result = $this->connection->fetchOne($sql, ['from' => $from, 'to' => $to]);
+
+        return (int) ($result ?? 0);
+    }
+
+    private function countStockMovementsBetween(string $from, string $to): int
+    {
+        $sql = 'SELECT COUNT(*) FROM stock_movements WHERE DATE(created_at) BETWEEN :from AND :to';
+        $result = $this->connection->fetchOne($sql, ['from' => $from, 'to' => $to]);
+
+        return (int) ($result ?? 0);
+    }
+
+    /** @return array<array{productName: string, code: string, locationName: string, current: int, alert_threshold: int}> */
     private function getStockAlerts(): array
     {
         // Stock items below minimum threshold

@@ -17,6 +17,7 @@
         <id name="id" type="nonserialized_stock_id" column="id" length="26" />
 
         <field name="productId"  type="product_id"                 column="product_id"  length="26" />
+        <field name="partNumberRevisionId" type="part_number_revision_id" column="part_number_revision_id" length="26" nullable="true" />
         <field name="locationId" type="location_id"                column="location_id" length="26" />
         <field name="quantity"   type="integer"                    column="quantity" />
         <field name="status"     type="inventory_nonserialized_stock_status" column="status" length="20" />

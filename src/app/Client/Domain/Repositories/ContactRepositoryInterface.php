@@ -20,6 +20,8 @@ interface ContactRepositoryInterface
 
     public function findByUserId(UserIdValueObject $userId): ?Contact;
 
+    public function findByEmail(string $email): ?Contact;
+
     /**
      * @return Contact[]
      */

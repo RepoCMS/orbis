@@ -14,7 +14,15 @@
 
         <id name="id" type="repair_id" column="id" length="26" />
 
-        <field name="serializedStockId" type="serialized_stock_id" column="serialized_stock_id" length="26" />
+        <field name="serializedStockId" type="serialized_stock_id" column="serialized_stock_id" length="26" nullable="true" />
+        <field name="partInstanceId"    type="part_instance_id"    column="part_instance_id"    length="26" nullable="true" />
+        <field name="repairNumber"      type="integer"             column="repair_number"       default="1" />
+        <field name="diagnosis"         type="text"                column="diagnosis"           nullable="true" />
+        <field name="actions"           type="text"                column="actions"             nullable="true" />
+        <field name="tests"             type="text"                column="tests"               nullable="true" />
+        <field name="result"            type="inventory_repair_result" column="result"         length="20" default="pending" />
+        <field name="cost"              type="decimal"             column="cost"                precision="12" scale="2" nullable="true" />
+        <field name="approvedBy"        type="user_id"             column="approved_by"         length="26" nullable="true" />
         <field name="laboratoryId"      type="location_id"         column="laboratory_id"       length="26" />
         <field name="assignedById"      type="user_id"             column="assigned_by_id"      length="26" />
         <field name="technicianId"      type="user_id"             column="technician_id"       length="26" nullable="true" />
@@ -27,6 +35,7 @@
 
         <indexes>
             <index name="idx_repairs_serialized_stock_id" columns="serialized_stock_id" />
+            <index name="idx_repairs_part_instance_id" columns="part_instance_id" />
             <index name="idx_repairs_laboratory_id"       columns="laboratory_id" />
             <index name="idx_repairs_status"              columns="status" />
             <index name="idx_repairs_assigned_by_id"      columns="assigned_by_id" />

@@ -56,13 +56,6 @@ final class MovementController extends AbstractController
     }
 
     #[IsGranted('inventory.move_stock')]
-    #[Route('/new', name: 'inventory_movement_form', methods: ['GET'])]
-    public function form(): Response
-    {
-        return $this->render('inventory/movement/form.html.twig');
-    }
-
-    #[IsGranted('inventory.move_stock')]
     #[Route('/transfer-from-stock', name: 'inventory_movement_transfer', methods: ['POST'])]
     public function transferFromStock(Request $request, CreateTransferHandler $handler): Response
     {
@@ -104,50 +97,6 @@ final class MovementController extends AbstractController
             $this->addFlash('error', $e->getMessage());
 
             return $this->redirectToRoute('inventory_stock_overview');
-        }
-
-        $this->addFlash('success', 'Transferencia creada correctamente.');
-
-        return $this->redirectToRoute('inventory_movement_list');
-    }
-
-    #[IsGranted('inventory.move_stock')]
-    #[Route('/new', name: 'inventory_movement_create', methods: ['POST'])]
-    public function create(Request $request, CreateTransferHandler $handler): Response
-    {
-        $user      = $this->getUser();
-        $createdBy = $user instanceof SymfonySecurityUser ? (string) $user->getDomainUser()->id() : '';
-
-        $rawItems = $request->request->all('items') ?? [];
-
-        /** @var array<array{stockId: string, type: string, productId: string, quantity?: int}> $items */
-        $items = [];
-        foreach ($rawItems as $item) {
-            if (empty($item['stockId']) || empty($item['productId']) || empty($item['type'])) {
-                continue;
-            }
-            $items[] = [
-                'stockId'   => trim((string) $item['stockId']),
-                'type'      => trim((string) $item['type']),
-                'productId' => trim((string) $item['productId']),
-                'quantity'  => isset($item['quantity']) ? (int) $item['quantity'] : 1,
-            ];
-        }
-
-        try {
-            ($handler)(new CreateTransferCommand(
-                destinationLocationId: trim((string) $request->request->get('destinationLocationId', '')),
-                items:                 $items,
-                notes:                 $request->request->get('notes') ? trim((string) $request->request->get('notes')) : null,
-                createdBy:             $createdBy,
-            ));
-        } catch (DomainException | \InvalidArgumentException $e) {
-            $this->addFlash('error', $e->getMessage());
-
-            return $this->render('inventory/movement/form.html.twig', [
-                'errors' => [$e->getMessage()],
-                'input'  => $request->request->all(),
-            ]);
         }
 
         $this->addFlash('success', 'Transferencia creada correctamente.');

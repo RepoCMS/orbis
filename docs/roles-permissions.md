@@ -7,10 +7,23 @@
 ## Principios
 
 1. **Rol = capacidad funcional.** No define qué filas ve el usuario; el scoping se resuelve en Application Services (`*ViewScopeResolver`) y en el Domain.
-2. **Permiso = acción atómica.** Los permisos se agrupan por recurso (`ticket.*`, `inventory.*`, etc.).
+2. **Permiso = acción atómica.** Los permisos se agrupan por recurso (`ticket.*`, `inventory.*`, etc.). La clave admite dos o tres segmentos (`módulo.acción` o `módulo.recurso.acción`), por ejemplo `inventory.purchase_order.create`.
 3. **Supervisor no restringe por permiso.** El `SupervisorPortfolio` (cliente/zona) limita la operación; el rol conserva validación global del parque.
 4. **Cliente portal no usa `view_all`.** Usa `ticket.view_own`; `ClientPortalController` filtra lista/detalle por el `Contact` activo del usuario. El permiso por sí solo no filtra filas. La web legacy de tickets exige `ticket.view_all`; la API mantiene el gate OR y su `TicketViewScopeResolver`. No habilitar el portal en producción hasta probar el aislamiento entre clientes.
 5. **Slugs estables.** `super_admin`, `admin`, etc. no se renombran; el nombre visible sí puede cambiar.
+
+## Rol vs perfil de empleado (no confundir)
+
+| Concepto | BC | Naturaleza | ¿Autoriza acciones? | Dónde se usa |
+|---|---|---|---|---|
+| `Role` + `Permission` | Identity | Capacidad funcional y acción atómica | **Sí** (`#[IsGranted]`, firewall/JWT) | Control de acceso a endpoints y UI |
+| `EmployeeProfile` | Organization | Atributo operativo del empleado (`technician`, `coordinator`, `administrative`) | **No** como permiso | Comportamiento y alcance operativo |
+
+1. Un `User` tiene **un solo `Role`**; sus permisos efectivos salen de ese rol.
+2. El `EmployeeProfile` **no se consulta en `#[IsGranted]`** ni concede permisos.
+3. El profile sí condiciona **comportamiento y alcance de datos**: solo `technician` recibe mochila (`AutoCreateBackpackHandler`), puede transferir desde su mochila (`TransferAuthorizationService`) y los `*ViewScopeResolver` limitan su stock/movimientos/repuestos a esa mochila.
+4. Al crear el acceso de un `Employee` se elige el `Role` por separado; **no se deriva del profile ni viceversa**. Ejemplo: un `coordinator` puede tener rol `coordinador` o `supervisor_tecnico`; un `technician` normalmente `tecnico`.
+5. Cambiar el profile **no** cambia permisos; cambiar el rol **no** cambia el perfil. Son operaciones independientes y auditables.
 
 ## Roles base (11)
 

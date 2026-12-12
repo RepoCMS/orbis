@@ -7,11 +7,14 @@ namespace App\Tests\Unit\Inventory\Application\Command;
 use App\Inventory\Application\Command\WriteOffNonserializedStock\WriteOffNonserializedStockCommand;
 use App\Inventory\Application\Command\WriteOffNonserializedStock\WriteOffNonserializedStockHandler;
 use App\Inventory\Application\Exception\StockNotFoundException;
+use App\Inventory\Application\Service\CostLayerAllocationService;
 use App\Inventory\Domain\Entities\NonserializedStock;
+use App\Inventory\Domain\Repositories\CostLayerRepositoryInterface;
 use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\NonserializedStockIdValueObject;
 use App\Inventory\Domain\ValueObjects\ProductIdValueObject;
+use App\Shared\Domain\Service\IdGeneratorInterface;
 use PHPUnit\Framework\TestCase;
 
 final class WriteOffNonserializedStockHandlerTest extends TestCase
@@ -40,6 +43,10 @@ final class WriteOffNonserializedStockHandlerTest extends TestCase
 
         $handler = new WriteOffNonserializedStockHandler(
             nonserializedStockRepository: $nonserializedRepo,
+            costLayerAllocationService: new CostLayerAllocationService(
+                $this->createMock(CostLayerRepositoryInterface::class),
+                $this->createMock(IdGeneratorInterface::class),
+            ),
         );
 
         ($handler)(new WriteOffNonserializedStockCommand(
@@ -60,6 +67,10 @@ final class WriteOffNonserializedStockHandlerTest extends TestCase
 
         $handler = new WriteOffNonserializedStockHandler(
             nonserializedStockRepository: $nonserializedRepo,
+            costLayerAllocationService: new CostLayerAllocationService(
+                $this->createMock(CostLayerRepositoryInterface::class),
+                $this->createMock(IdGeneratorInterface::class),
+            ),
         );
 
         ($handler)(new WriteOffNonserializedStockCommand(
@@ -77,6 +88,10 @@ final class WriteOffNonserializedStockHandlerTest extends TestCase
 
         $handler = new WriteOffNonserializedStockHandler(
             nonserializedStockRepository: $nonserializedRepo,
+            costLayerAllocationService: new CostLayerAllocationService(
+                $this->createMock(CostLayerRepositoryInterface::class),
+                $this->createMock(IdGeneratorInterface::class),
+            ),
         );
 
         $this->expectException(StockNotFoundException::class);
@@ -96,6 +111,10 @@ final class WriteOffNonserializedStockHandlerTest extends TestCase
 
         $handler = new WriteOffNonserializedStockHandler(
             nonserializedStockRepository: $nonserializedRepo,
+            costLayerAllocationService: new CostLayerAllocationService(
+                $this->createMock(CostLayerRepositoryInterface::class),
+                $this->createMock(IdGeneratorInterface::class),
+            ),
         );
 
         $this->expectException(\InvalidArgumentException::class);

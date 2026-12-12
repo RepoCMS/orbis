@@ -213,23 +213,26 @@ final readonly class GetOrganizationDashboardHandler
 
     private function countAvailableTechnicians(): int
     {
-        $sql = "
-            SELECT COUNT(*)
-            FROM employees e
-            WHERE e.profile = 'technician'
-              AND e.status = 'active'
-              AND e.deleted_at IS NULL
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM ticket_assignments ta
-                  JOIN tickets t ON ta.ticket_id = t.id
-                  WHERE ta.employee_id = e.id
-                    AND t.deleted_at IS NULL
-                    AND t.status NOT IN ('closed', 'cancelled')
-              )
+        $activeSql = "
+            SELECT id
+            FROM employees
+            WHERE profile = 'technician'
+              AND status = 'active'
+              AND deleted_at IS NULL
         ";
 
-        return (int) $this->connection->fetchOne($sql);
+        $busySql = "
+            SELECT DISTINCT ta.employee_id
+            FROM ticket_assignments ta
+            JOIN tickets t ON ta.ticket_id = t.id
+            WHERE t.deleted_at IS NULL
+              AND t.status NOT IN ('closed', 'cancelled')
+        ";
+
+        $activeIds = $this->connection->fetchFirstColumn($activeSql);
+        $busyIds   = $this->connection->fetchFirstColumn($busySql);
+
+        return count(array_diff($activeIds, $busyIds));
     }
 
     private function countTotalTechnicians(): int

@@ -1,0 +1,41 @@
+<div id="{{ id }}" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+     onclick="if (event.target === this) closeModal('{{ id }}')">
+    <div class="bg-white rounded-2xl shadow-xl p-6 max-w-md w-full mx-4" onclick="event.stopPropagation()">
+        <h3 class="text-lg font-semibold text-gray-800 mb-2">Reubicar stock y eliminar</h3>
+        <p class="text-sm text-gray-600 mb-4">
+            La ubicación <strong>{{ source.name }}</strong> tiene
+            {{ source.serializedStockCount }} serializado(s) y
+            {{ source.nonserializedStockQuantity }} no serializado(s).
+            Seleccione la ubicación de destino antes de eliminarla.
+        </p>
+        <form method="POST" action="{{ path('inventory_location_relocate', {id: source.id}) }}">
+            <label class="block text-xs font-medium text-gray-500 mb-1" for="destination-{{ source.id }}">
+                Ubicación de destino
+            </label>
+            <select id="destination-{{ source.id }}" name="destination_location" required
+                    class="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">Seleccione una ubicación</option>
+                {% for location in locations %}
+                    {% if location.id != source.id %}
+                        <option value="{{ location.id }}">
+                            {{ location.name }}{% if location.type == 'warehouse' %} (almacén){% endif %}
+                        </option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+            <p class="text-xs text-gray-400 mt-2">
+                Solo se puede reubicar stock disponible. Si hay movimientos pendientes, primero ciérrelos.
+            </p>
+            <div class="flex justify-end gap-3 mt-5">
+                <button type="button" onclick="closeModal('{{ id }}')"
+                        class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
+                    Volver
+                </button>
+                <button type="submit"
+                        class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700">
+                    Reubicar y eliminar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

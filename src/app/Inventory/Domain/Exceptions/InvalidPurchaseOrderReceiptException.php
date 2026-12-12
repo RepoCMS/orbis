@@ -12,4 +12,9 @@ final class InvalidPurchaseOrderReceiptException extends DomainException
     {
         return new self('La cantidad a recibir debe ser mayor que cero.');
     }
+
+    public static function backorderClosed(): self
+    {
+        return new self('La línea de orden de compra está cerrada por backorder y no puede recibir stock.');
+    }
 }

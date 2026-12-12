@@ -2,7 +2,7 @@
 #
 # Errores preexistentes CONOCIDOS: se reportan como WARN y no bloquean CI.
 # La política es reducirlo a cero progresivamente (ver specs/014-governance §6).
-# Formato: {regla}|{archivo} — agregar fila SOLO con justificación (ver tasks/TODO.md).
+# Formato: {regla}|{archivo} — agregar fila SOLO con justificación (ver tasks/BOARD.md).
 # Reglas: regla1 (strict_types), regla2 (enum lowercase), regla6 (final readonly),
 #         regla9 (sufijo ValueObject), secrets, wiring, dupglobal.
 

@@ -28,14 +28,25 @@ final class ListPurchaseOrdersHandlerTest extends TestCase
         PurchaseOrderStatus $status,
         ?string $notes = null,
     ): PurchaseOrder {
-        return new PurchaseOrder(
-            new PurchaseOrderIdValueObject($id),
-            $reference,
-            $status,
-            $notes,
-            new UserIdValueObject(self::USER_ID),
-            new DateTimeImmutable('2025-01-15 10:00:00'),
+        $po = PurchaseOrder::create(
+            id: new PurchaseOrderIdValueObject($id),
+            reference: $reference,
+            notes: $notes,
+            createdBy: new UserIdValueObject(self::USER_ID),
         );
+
+        if ($status === PurchaseOrderStatus::PARTIAL) {
+            $po->markPartial();
+        } elseif ($status === PurchaseOrderStatus::COMPLETED) {
+            $po->markCompleted();
+        } elseif ($status === PurchaseOrderStatus::CANCELLED) {
+            $po->cancel();
+        }
+
+        (new \ReflectionProperty(PurchaseOrder::class, 'createdAt'))
+            ->setValue($po, new DateTimeImmutable('2025-01-15 10:00:00'));
+
+        return $po;
     }
 
     public function testReturnsAllPurchaseOrders(): void

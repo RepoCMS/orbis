@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\PartReturn" table="inventory_part_returns">
+
+        <id name="id" type="part_return_id" column="id" length="26" />
+
+        <field name="partInstanceId"       type="part_instance_id"                 column="part_instance_id"       length="26" />
+        <field name="ticketId"             type="string"                           column="ticket_id"              length="26" nullable="true" />
+        <field name="terminalAssignmentId" type="string"                           column="terminal_assignment_id" length="26" nullable="true" />
+        <field name="reason"               type="inventory_part_return_reason"     column="reason"                 length="30" />
+        <field name="diagnosis"            type="text"                             column="diagnosis"              nullable="true" />
+        <field name="receivedAt"           type="datetime_immutable"               column="received_at" />
+        <field name="receivedBy"           type="user_id"                          column="received_by"            length="26" />
+        <field name="destination"          type="inventory_part_return_destination" column="destination"           length="20" />
+        <field name="destinationLocationId" type="location_id"                     column="destination_location_id" length="26" nullable="true" />
+        <field name="evidenceIds"          type="json"                             column="evidence_ids" />
+
+        <indexes>
+            <index name="idx_part_returns_part_received" columns="part_instance_id,received_at" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

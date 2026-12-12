@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\PartInstallation" table="inventory_part_installations">
+
+        <id name="id" type="part_installation_id" column="id" length="26" />
+
+        <field name="partInstanceId"        type="part_instance_id"              column="part_instance_id"        length="26" nullable="true" />
+        <field name="terminalAssignmentId"  type="string"                        column="terminal_assignment_id"  length="26" />
+        <field name="moduleNodeId"          type="string"                        column="module_node_id"          length="26" nullable="true" />
+        <field name="modulePath"            type="string"                        column="module_path"             length="255" />
+        <field name="positionCode"          type="string"                        column="position_code"           length="60" nullable="true" />
+        <field name="partNumberRevisionId"  type="part_number_revision_id"       column="part_number_revision_id" length="26" nullable="true" />
+        <field name="partNumberSnapshot"    type="string"                        column="part_number_snapshot"    length="100" nullable="true" />
+        <field name="partSerialSnapshot"    type="string"                        column="part_serial_snapshot"    length="100" nullable="true" />
+        <field name="source"                type="inventory_part_installation_source" column="source"             length="20" />
+        <field name="status"                type="inventory_part_installation_status" column="status"             length="20" />
+        <field name="installedAt"           type="datetime_immutable"            column="installed_at" />
+        <field name="installedBy"           type="user_id"                       column="installed_by"            length="26" />
+        <field name="ticketId"              type="string"                        column="ticket_id"               length="26" nullable="true" />
+        <field name="removedAt"             type="datetime_immutable"            column="removed_at"              nullable="true" />
+        <field name="removedBy"             type="user_id"                       column="removed_by"              length="26" nullable="true" />
+        <field name="removalReason"         type="text"                          column="removal_reason"          nullable="true" />
+        <field name="evidenceIds"           type="json"                          column="evidence_ids" />
+
+        <indexes>
+            <index name="idx_part_installations_terminal_position" columns="terminal_assignment_id,module_path,position_code" />
+            <index name="idx_part_installations_part" columns="part_instance_id" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

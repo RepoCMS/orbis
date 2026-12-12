@@ -19,15 +19,6 @@
 <div data-controller="dashboard"
      data-dashboard-current-range-value="{{ range ?? 'today' }}">
 
-    {# ── Barra de filtros ── #}
-    <div class="mb-4">
-        {% include 'components/_date_filter.html.twig' with {
-            current_range: range ?? 'today',
-            date_from: date_from ?? '',
-            date_to: date_to ?? '',
-        } %}
-    </div>
-
     {# ── Contenido del dashboard (Turbo Frame para recarga async) ── #}
     <turbo-frame id="dashboard-content" data-dashboard-target="contentFrame">
     <div class="space-y-6">
@@ -54,15 +45,15 @@
             {# Tickets agendados hoy #}
             <div class="bg-white rounded-xl shadow-sm p-5 flex flex-col gap-2">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Agendados hoy</span>
+                    <span class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Agendados {{ metrics.rangeLabel }}</span>
                     {% set diff = metrics.ticketsTodayVsYesterdayDiff() %}
                     <span class="text-xs font-semibold px-2 py-0.5 rounded-full
                                  {{ diff > 0 ? 'bg-red-50 text-red-600' : (diff < 0 ? 'bg-green-50 text-green-600' : 'bg-gray-100 text-gray-400') }}">
-                        {{ diff > 0 ? '+' : '' }}{{ diff }} vs ayer
+                        {{ diff > 0 ? '+' : '' }}{{ diff }} vs {{ metrics.comparisonLabel }}
                     </span>
                 </div>
                 <span class="text-4xl font-bold text-gray-800">{{ metrics.ticketsCreatedToday|orbis_format_number }}</span>
-                <span class="text-xs text-gray-400">ayer: {{ metrics.ticketsCreatedYesterday|orbis_format_number }}</span>
+                <span class="text-xs text-gray-400">{{ metrics.comparisonLabel }}: {{ metrics.ticketsCreatedYesterday|orbis_format_number }}</span>
             </div>
 
             {# Reparaciones en curso #}
@@ -72,11 +63,11 @@
                     {% set rdiff = metrics.repairsVsYesterdayDiff() %}
                     <span class="text-xs font-semibold px-2 py-0.5 rounded-full
                                  {{ rdiff > 0 ? 'bg-green-50 text-green-600' : (rdiff < 0 ? 'bg-red-50 text-red-600' : 'bg-gray-100 text-gray-400') }}">
-                        {{ rdiff > 0 ? '+' : '' }}{{ rdiff }} vs ayer
+                        {{ rdiff > 0 ? '+' : '' }}{{ rdiff }} vs {{ metrics.comparisonLabel }}
                     </span>
                 </div>
                 <span class="text-4xl font-bold text-gray-800">{{ metrics.repairsInProgress|orbis_format_number }}</span>
-                <span class="text-xs text-gray-400">completadas hoy: {{ metrics.repairsCompletedToday|orbis_format_number }}</span>
+                <span class="text-xs text-gray-400">completadas {{ metrics.rangeLabel }}: {{ metrics.repairsCompletedToday|orbis_format_number }}</span>
             </div>
 
             {# Movimientos de stock hoy #}
@@ -86,11 +77,11 @@
                     {% set mdiff = metrics.movementsVsYesterdayDiff() %}
                     <span class="text-xs font-semibold px-2 py-0.5 rounded-full
                                  {{ mdiff > 0 ? 'bg-green-50 text-green-600' : (mdiff < 0 ? 'bg-gray-100 text-gray-400' : 'bg-gray-100 text-gray-400') }}">
-                        {{ mdiff > 0 ? '+' : '' }}{{ mdiff }} vs ayer
+                        {{ mdiff > 0 ? '+' : '' }}{{ mdiff }} vs {{ metrics.comparisonLabel }}
                     </span>
                 </div>
                 <span class="text-4xl font-bold text-gray-800">{{ metrics.stockMovementsToday|orbis_format_number }}</span>
-                <span class="text-xs text-gray-400">ayer: {{ metrics.stockMovementsYesterday|orbis_format_number }}</span>
+                <span class="text-xs text-gray-400">{{ metrics.comparisonLabel }}: {{ metrics.stockMovementsYesterday|orbis_format_number }}</span>
             </div>
 
         </div>

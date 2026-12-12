@@ -18,6 +18,8 @@ final readonly class EntryItemResponse
         public bool $serialized,
         public ?string $purchaseOrderItemId,
         public ?string $unitCost,
+        public string $condition,
+        public ?string $notes,
     ) {
     }
 
@@ -33,6 +35,8 @@ final readonly class EntryItemResponse
             serialized:          $item->isSerialized(),
             purchaseOrderItemId: $item->purchaseOrderItemId() !== null ? (string) $item->purchaseOrderItemId() : null,
             unitCost:            $item->unitCost(),
+            condition:           $item->condition()->value,
+            notes:               $item->notes(),
         );
     }
 }

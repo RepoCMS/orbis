@@ -211,6 +211,18 @@ final class SerializedStock
         $this->updatedAt  = new DateTimeImmutable();
     }
 
+    public function relocateTo(LocationIdValueObject $destination): void
+    {
+        if (!$this->isAvailable()) {
+            throw new StockReservedException(
+                sprintf('Solo se puede reubicar stock serializado disponible (estado: "%s").', $this->status->value),
+            );
+        }
+
+        $this->locationId = $destination;
+        $this->updatedAt  = new DateTimeImmutable();
+    }
+
     public function markDamaged(): void
     {
         $this->status    = SerializedStockStatus::DAMAGED;
@@ -229,8 +241,29 @@ final class SerializedStock
         $this->updatedAt = new DateTimeImmutable();
     }
 
+    public function markInstalled(): void
+    {
+        $this->status    = SerializedStockStatus::INSTALLED;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function markInTransit(): void
+    {
+        $this->status    = SerializedStockStatus::IN_TRANSIT;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
+    public function markRemovedFromService(): void
+    {
+        $this->status    = SerializedStockStatus::DECOMMISSIONED;
+        $this->updatedAt = new DateTimeImmutable();
+    }
+
     /**
-     * Aplica una transformación de laboratorio: cambia producto y/o número de serie.
+     * @deprecated Use TransformPartHandler; phase 2 removes this mutator.
+     */
+    /**
+     * @deprecated Use TransformPartHandler instead. Mutating an existing stock product/serial is forbidden since 015.
      */
     public function transform(
         ?ProductIdValueObject $newProductId,

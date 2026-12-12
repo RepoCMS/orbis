@@ -4,9 +4,9 @@
 
 **Created**: 2026-06-17
 
-**Status**: implemented (base ~95%; G-10..G-15 pendientes; revisado 2026-10-27)
+**Status**: implemented (base ~95%; G-10..G-16 pendientes; enmienda de borrado 2026-12-10 pendiente de implementación)
 
-> **Nota de trazabilidad:** Spec revisado contra el código el 2026-10-27. Conteos verificados: 33 Commands, 8 Queries, 8 Controllers (3 API + 5 web), 3 Reportes, 1 Importer, 25 Domain Events, 7 ORM mappings, 61 archivos de test. El invariante Employee↔User está especificado por separado en `specs/010a-employee-user-invariant/spec.md`.
+> **Nota de trazabilidad:** Spec revisado contra el código el 2026-10-27. Conteos verificados: 33 Commands implementados (+2 target de borrado), 8 Queries implementadas (+2 target de papelera), 8 Controllers (3 API + 5 web), 3 Reportes, 1 Importer, 25 Domain Events (+1 target `EmployeeRestored`), 7 ORM mappings, 61 archivos de test. El invariante Employee↔User está especificado por separado en `specs/010a-employee-user-invariant/spec.md`. La enmienda 2026-12-10 (ADR-021 propuesto) define la separación inactivación / eliminación lógica con papelera / purga física; el código de restauración y purga aún no existe.
 
 ---
 
@@ -34,20 +34,55 @@ Responsabilidades:
 |---|-------|-------------|
 | OR‑01 | **Identificación única** | No pueden existir dos empleados con la misma identificación. |
 | OR‑02 | **Email único** | El email corporativo debe ser único por empleado. |
-| OR‑03 | **Ciclo de vida empleado** | ACTIVE → INACTIVE (al terminar). ON_VACATION se actualiza automáticamente por el proceso de períodos. |
+| OR‑03 | **Ciclo de vida empleado** | ACTIVE ↔ INACTIVE (terminar/reactivar). ON_VACATION se actualiza automáticamente por el proceso de períodos. `deletedAt` es un estado de archivo separado y no cambia el status laboral. |
 | OR‑04 | **Vinculación única con User** | Un empleado puede vincularse a un User de Identity BC (1:1). Ver spec 010a. |
 | OR‑05 | **Perfil solo descriptivo** | El profile (technician/coordinator/administrative) es informativo, no autorizativo. La autorización va por Role en Identity BC. |
 | OR‑06 | **Zona de servicio** | Solo técnicos pueden ser asignados a una zona (`Employee::assignToZone` lanza si no es technician). Un empleado pertenece a una sola zona; múltiples técnicos por zona. |
 | OR‑07 | **Vacaciones** | Solicitud → Aprobación → Período especial VACATION → ON_VACATION (al iniciar). Rechazo mantiene ACTIVE. |
 | OR‑08 | **Standby** | Período de trabajo en feriado/fin de semana. NO cambia el status del empleado. |
 | OR‑09 | **Horas extras** | Registro → Revisión → Aprobación/Rechazo. Puede solicitar corrección (IN_REVIEW → PENDING). |
-| OR‑10 | **Terminación bloqueada** | Un empleado con tickets abiertos (Support) o períodos especiales activos no puede ser terminado (`TerminationVerificationService`). |
+| OR‑10 | **Terminación bloqueada** | Un empleado con tickets abiertos (Support) o períodos especiales activos no puede ser inactivado ni eliminado lógicamente (`TerminationVerificationService`). La purga física exige además cero referencias. |
 | OR‑11 | **Procesamiento automático** | `org:process-special-periods` (cron) auto-procesa transiciones SCHEDULED→IN_PROGRESS→COMPLETED. VACATION cambia status del empleado (ON_VACATION / ACTIVE); STANDBY no. |
-| OR‑12 | **Cascada Employee → User** | Desactivar/eliminar/reactivar un empleado cascada a su User vinculado (Identity) vía Messenger async (`EmployeeStatusCascadeHandler`). |
+| OR‑12 | **Cascada Employee → User** | Desactivar, eliminar lógicamente y reactivar un empleado cascada a su User vinculado (Identity) vía Messenger async (`EmployeeStatusCascadeHandler`). Restaurar un empleado **no** restaura el User ni el acceso; la purga física no aplica cascada. |
 | OR‑13 | **Período especial válido** | `endedAt` debe ser posterior a `startedAt`. Si `startedAt` ya pasó, el período nace en IN_PROGRESS. |
 | OR‑14 | **Cambio de perfil** | Si un técnico deja de ser técnico, se desvincula de su zona automáticamente (`changeProfile`). |
 | OR‑15 | **Equipo de servicio** | `ServiceTeam` agrupa técnicos; puede cubrir uno o varios clientes/zonas. Su supervisor es opcional (0..1). Un técnico puede pertenecer a más de un equipo. |
 | OR‑16 | **Portafolio de supervisión** | `SupervisorPortfolio` define la responsabilidad principal de un supervisor por **cliente** (ej. Pichincha Quito), con rol `primary`/`secondary`/`backup`. No restringe visibilidad: el rol de supervisor conserva validación global del parque; el portafolio solo prioriza seguimiento, alertas y escalamiento. |
+| OR‑17 | **Borrado de empleado en tres niveles** | Inactivar (`DeactivateEmployee`) es la baja operativa reversible; eliminar lógicamente (`SoftDeleteEmployee`) archiva en papelera y es restaurable; purgar (`HardDeleteEmployee`) es físico, solo CLI admin y solo sin referencias. Ver §2.1. |
+
+### 2.1 Política de borrado de empleados (target 2026-12-10)
+
+La política separa tres operaciones que hoy están mezcladas. Solo **Inactivar** es parte del ciclo laboral; las otras dos son operaciones administrativas de archivo/purga.
+
+| Nivel | Comando | Regla | Recuperable | User |
+|---|---|---|---|---|
+| **Inactivar** | `DeactivateEmployee` | Baja operativa. Bloqueada por tickets abiertos o períodos activos. Cierra `EmploymentPeriod`. | Sí, con `ReactivateEmployee` | INACTIVE |
+| **Eliminar lógico** | `SoftDeleteEmployee` | Solo desde INACTIVE y sin blockers abiertos. Marca `deletedAt`; oculta de listados normales y la mueve a papelera. | Sí, con `RestoreEmployee` | Se desvincula y se soft-deletea |
+| **Purgar** | `HardDeleteEmployee` | Solo `super_admin` (`employee.hard_delete`) por UI/API o CLI; exige cero referencias (históricas u operativas) en otros BCs y confirmación fuerte. | No | Debe estar desvinculado |
+
+**Definiciones:**
+
+- **Data operativa abierta:** tickets no terminales, períodos especiales SCHEDULED/IN_PROGRESS, anticipos/gastos abiertos, stock/custodia asignada y asignaciones de zona activas.
+- **User vinculado:** no bloquea el soft delete porque el handler lo desvincula y soft-deletea; sí debe estar desvinculado para la purga física.
+- **Referencia histórica:** cualquier fila en otro BC que apunte al `employeeId`, aunque esté cerrada. Bloquea la **purga física**, no la eliminación lógica.
+- **Soft delete no cambia el status:** un empleado eliminado lógicamente debe estar INACTIVE; `deletedAt` es ortogonal al ciclo laboral.
+- **Historial:** las lecturas históricas deben resolver empleados soft-deleted por ID (`findByIdIncludingDeleted`); los listados operativos los excluyen.
+- **Restauración:** `RestoreEmployee` limpia `deletedAt`, deja al empleado en INACTIVE y **no** restaura el User ni el acceso. El acceso se reprovisiona con `ProvisionEmployeeAccess`/`LinkUserToEmployee`.
+- **Purga:** se ejecuta desde UI/API con permiso `employee.hard_delete` **exclusivo de `super_admin`**, o por CLI `organization:purge-employee --force` (mismo handler y mismo checker). La UI exige confirmación fuerte (escribir el nombre del empleado) y CSRF; la API exige el permiso y un header de confirmación explícito. Los registros propios del agregado (`EmploymentPeriod`) se eliminan en la misma transacción; cualquier referencia cross-BC bloquea. Toda purga registra actor, snapshot del empleado y referencias verificadas.
+
+**Criterios de aceptación (target):**
+
+| ID | Criterio |
+|---|---|
+| CA‑DEL‑01 | `DeactivateEmployee` de un empleado ACTIVE/ON_VACATION sin blockers lo deja INACTIVE, cierra el `EmploymentPeriod` y deja el User INACTIVE. |
+| CA‑DEL‑02 | `DeactivateEmployee` con ticket abierto o período activo responde error de dominio y no modifica nada. |
+| CA‑DEL‑03 | `ReactivateEmployee` solo aplica a INACTIVE no eliminado; crea nuevo `EmploymentPeriod` y deja el User ACTIVE. |
+| CA‑DEL‑04 | `SoftDeleteEmployee` solo acepta INACTIVE sin blockers; marca `deletedAt`, desvincula el User y soft-deletea el User. |
+| CA‑DEL‑05 | Un empleado soft-deleted no aparece en `ListEmployees` ni `FindEmployeeById`, pero sí en `ListDeletedEmployees` y `FindEmployeeByIdIncludingDeleted`. |
+| CA‑DEL‑06 | `SoftDeleteEmployee` sobre un empleado ACTIVE/ON_VACATION, con blockers o ya eliminado responde error y no modifica nada. |
+| CA‑DEL‑07 | `RestoreEmployee` solo acepta soft-deleted; limpia `deletedAt`, deja INACTIVE y no recrea el User. |
+| CA‑DEL‑08 | `HardDeleteEmployee` solo corre con `employee.hard_delete` (exclusivo `super_admin`) por UI/API o CLI, exige cero referencias cross-BC y confirmación fuerte. |
+| CA‑DEL‑09 | Toda operación de borrado/restauración/purga registra auditoría y publica el evento correspondiente (`EmployeeDeleted`, `EmployeeRestored` o log de purga). |
 
 ---
 
@@ -70,11 +105,13 @@ Responsabilidades:
 | `serviceZoneId` | `?ServiceZoneIdValueObject` |
 | `hiredAt` | `DateTimeImmutable` |
 | `terminatedAt` | `?DateTimeImmutable` |
-| `deletedAt` | `?DateTimeImmutable` (soft delete) |
+| `deletedAt` | `?DateTimeImmutable` (soft delete; ortogonal al status; visible solo en papelera) |
 
 **Factory:** `Employee::hire(id, identificationNumber, firstName, lastName, email, phoneNumber, hiredAt, status, userId, profile): self`
 
-**State transitions (verificadas):** `linkUser()`, `unlinkUser()`, `canLinkUser()`, `assignToZone()` (solo técnicos), `removeFromZone()`, `terminate()`, `reactivate()`, `startVacation()` (solo ACTIVE), `returnFromVacation()` (solo ON_VACATION), `changeProfile()` (desvincula zona si deja de ser técnico), `changeFirstName()`, `changeLastName()`, `changePhoneNumber()`, `changeEmail()`, `softDelete()`
+**State transitions (verificadas):** `linkUser()`, `unlinkUser()`, `canLinkUser()`, `assignToZone()` (solo técnicos), `removeFromZone()`, `terminate()`, `reactivate()`, `startVacation()` (solo ACTIVE), `returnFromVacation()` (solo ON_VACATION), `changeProfile()` (desvincula zona si deja de ser técnico), `changeFirstName()`, `changeLastName()`, `changePhoneNumber()`, `changeEmail()`, `softDelete()`, `restore()` (target)
+
+**Borrado (target ADR‑021):** `softDelete()` solo es válido desde INACTIVE y sin blockers abiertos; **no** cambia `status`. `restore()` limpia `deletedAt` y deja INACTIVE. La purga física no es un método del agregado: la ejecuta el handler CLI después de validar referencias cross-BC.
 
 ### 3.2 ServiceZone
 
@@ -193,7 +230,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 
 ## 4. Commands
 
-> Verificado en disco: **33 commands** en `src/app/Organization/Application/Command/` (32 documentados + `UnlinkUserFromEmployee` que faltaba).
+> Verificado en disco: **33 commands implementados** en `src/app/Organization/Application/Command/` (32 documentados + `UnlinkUserFromEmployee` que faltaba) + **2 commands target** de la enmienda de borrado (`RestoreEmployee`, `HardDeleteEmployee`).
 
 | ID | Command | Handler | Caller real (wiring) |
 |----|---------|---------|----------------------|
@@ -201,7 +238,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | C‑02 | `UpdateEmployee` | Actualiza datos | `ApiOrganizationController.php:147`, `EmployeeController.php:235` |
 | C‑03 | `DeactivateEmployee` | Termina + cierra EmploymentPeriod + verifica blockers | `ApiOrganizationController.php:171`, `EmployeeController.php:340` |
 | C‑04 | `ReactivateEmployee` | Reactiva | `ApiOrganizationController.php:193`, `EmployeeController.php:356` |
-| C‑05 | `SoftDeleteEmployee` | Soft delete | `ApiOrganizationController.php:210`, `EmployeeController.php:372` |
+| C‑05 | `SoftDeleteEmployee` | Eliminación lógica a papelera: solo INACTIVE sin blockers, desvincula User | `ApiOrganizationController.php:210`, `EmployeeController.php:372` |
 | C‑06 | `LinkUserToEmployee` | Vincula User de Identity | `EmployeeController.php:184` |
 | C‑07 | `ProvisionEmployeeAccess` | Crea User en Identity + vincula | `ApiOrganizationController.php:621`, `EmployeeController.php:299` |
 | C‑08 | `ImportEmployees` | Importa CSV (sync; dry-run) | `ApiOrganizationImportController.php:38`, `OrganizationImportController.php:50`, `OrganizationImportEmployeesCliCommand.php:43` |
@@ -230,12 +267,14 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | C‑31 | `CancelEmployeeSpecialPeriod` | Cancela período | `EmployeeController.php:429` |
 | C‑32 | `EditEmployeeSpecialPeriod` | Edita período | `ApiOrganizationController.php:292` |
 | C‑33 | `UnlinkUserFromEmployee` | Desvincula User | `ApiOrganizationController.php:643`, `EmployeeController.php:206` |
+| C‑34 | `RestoreEmployee` | **Target:** restaura soft-deleted a INACTIVE; no restaura User | `EmployeeController::restore` · `ApiOrganizationController::restoreEmployee` (target) |
+| C‑35 | `HardDeleteEmployee` | **Target:** purga física `super_admin` solo sin referencias cross-BC | `EmployeeController::purge` · `ApiOrganizationController::purgeEmployee` · `organization:purge-employee` (target) |
 
 ---
 
 ## 5. Queries
 
-> Verificado en disco: **8 queries** en `src/app/Organization/Application/Query/`.
+> Verificado en disco: **8 queries implementadas** en `src/app/Organization/Application/Query/` + **2 queries target** de papelera (`ListDeletedEmployees`, `FindEmployeeByIdIncludingDeleted`).
 
 | ID | Query | Response | Caller real (wiring) |
 |----|-------|----------|----------------------|
@@ -247,6 +286,8 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | Q‑06 | `ListVacationRequestsByEmployee` | `VacationRequestResponse[]` | `ApiOrganizationController.php:365` |
 | Q‑07 | `ListEmployeeSpecialPeriods` | `EmployeeSpecialPeriodResponse[]` | `ApiOrganizationController.php:124, 227` |
 | Q‑08 | `GetOrganizationDashboard` | KPIs summary (array) | `ApiOrganizationController.php:661`, `OrganizationDashboardController.php:28` |
+| Q‑09 | `ListDeletedEmployees` | **Target:** `EmployeeResponse[]` solo soft-deleted | `EmployeeController::trash` · `ApiOrganizationController::listDeletedEmployees` (target) |
+| Q‑10 | `FindEmployeeByIdIncludingDeleted` | **Target:** `EmployeeResponse` incluyendo soft-deleted | `EmployeeController::restore` · `RestoreEmployeeHandler` (target) |
 
 **Q‑01 ListEmployeesQuery** (firma real): `profile`, `status`, `search`, `serviceZoneId`, `page`, `limit`.
 **G‑06 resuelto:** el handler usa todos los parámetros; el API mapea `q` a `search` y los callers con `limit: 500` funcionan.
@@ -260,12 +301,13 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | BC | Tipo | Interacción | Consumidor real |
 |----|------|-------------|-----------------|
 | **Identity** | Escritura | `ProvisionEmployeeAccess` crea User en Identity | `ProvisionEmployeeAccessHandler` (+ `ProvisionEmployeeAccessHandlerInterface`) |
-| **Identity** | Escritura | Cascada Employee→User (deactivate/delete/reactivate) | `Organization/Infrastructure/Messenger/Handler/EmployeeStatusCascadeHandler.php` (async, escucha `EmployeeDeactivated`, `EmployeeDeleted`, `EmployeeReactivated`) |
+| **Identity** | Escritura | Cascada Employee→User (deactivate/delete/reactivate); restore no restaura User | `Organization/Infrastructure/Messenger/Handler/EmployeeStatusCascadeHandler.php` (async, escucha `EmployeeDeactivated`, `EmployeeDeleted`, `EmployeeReactivated`) |
 | **Identity** | Lectura | Invariante de vinculación 1:1 (spec 010a) | `EmployeeUserInvariantService` + `UserBindingCheckerInterface` |
-| **Support** | Lectura | `TerminationVerificationService` consulta tickets abiertos (bloqueo de terminación) | `TerminationVerificationService.php` (usa `TicketRepositoryInterface`) |
+| **Support** | Lectura | `TerminationVerificationService` consulta tickets abiertos (bloqueo de inactivación y soft delete) | `TerminationVerificationService.php` (usa `TicketRepositoryInterface`) |
 | **Inventory** | Escritura | `EmployeeCreated` → auto-crea mochila de técnico | `Inventory/Infrastructure/Messenger/Handler/AutoCreateBackpackHandler.php` |
 | **Expense** | Escritura | `EmployeeDeactivated` → gestión de gastos del empleado | `Expense/Infrastructure/Messenger/Handler/EmployeeDeactivatedHandler.php` |
-| **Notification** | Escritura | 25 eventos de Organization → notificaciones | `Notification/Infrastructure/Messenger/Handler/CrossBcDomainEventHandler.php` (CityTransferred, EmployeeAccessProvisioned, EmployeeCreated, EmployeeDeactivated, EmployeeDeleted, EmployeeReactivated, EmployeeUserLinked, EmployeeUserUnlinked, Overtime* ×5, ServiceZoneCreated/Deactivated/Reactivated, SpecialPeriod* ×5, Vacation* ×4) |
+| **Support / Inventory / Expense / Identity** | Lectura | **Target:** verificación de referencias antes de purga física | `EmployeeReferenceCheckerInterface` (target; solo IDs entre BCs) |
+| **Notification** | Escritura | 25 eventos de Organization → notificaciones (+1 target `EmployeeRestored`) | `Notification/Infrastructure/Messenger/Handler/CrossBcDomainEventHandler.php` (CityTransferred, EmployeeAccessProvisioned, EmployeeCreated, EmployeeDeactivated, EmployeeDeleted, EmployeeReactivated, EmployeeUserLinked, EmployeeUserUnlinked, Overtime* ×5, ServiceZoneCreated/Deactivated/Reactivated, SpecialPeriod* ×5, Vacation* ×4) |
 | **Location** | Lectura | `cityId` (ULID) en ServiceZoneAssignment referencia Location | Solo IDs entre BCs |
 | **Client** | Lectura | `serviceZoneId` en Site (Client BC) referencia Organization | — |
 
@@ -283,7 +325,10 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | `PATCH` | `/employees/{id}` | `employee.update` |
 | `POST` | `/employees/{id}/terminate` | `employee.manage` |
 | `POST` | `/employees/{id}/reactivate` | `employee.update` |
-| `DELETE` | `/employees/{id}` | `employee.delete` |
+| `DELETE` | `/employees/{id}` | `employee.delete` (eliminación lógica) |
+| `GET` | `/employees/trash` | `employee.view` (**target:** papelera) |
+| `POST` | `/employees/{id}/restore` | `employee.delete` (**target:** restaurar soft-deleted) |
+| `DELETE` | `/employees/{id}/purge` | `employee.hard_delete` (**target:** solo `super_admin`, header de confirmación) |
 | `GET` | `/employees/{id}/special-periods` | `employee.view` |
 | `POST` | `/employees/{id}/special-periods` | `employee.update` |
 | `PATCH` | `/employees/{id}/special-periods/{periodId}` | `employee.update` |
@@ -302,6 +347,8 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | `POST` | `/employees/{id}/provision-access` | `employee.manage` |
 | `POST` | `/employees/{id}/unlink-user` | `employee.update` |
 | `GET` | `/dashboard/summary` | `employee.view` |
+
+> **Purga física:** `HardDeleteEmployee` se expone en API/web solo para `super_admin` con `employee.hard_delete`, confirmación fuerte y CSRF; también existe CLI con el mismo handler.
 
 ### API Service Zones (`/api/v1/organization/service-zones` — `ApiServiceZoneController`)
 
@@ -327,7 +374,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 
 | Controller | Rutas |
 |------------|-------|
-| `EmployeeController` (`/employees`) | list, new, create, show, link-user, unlink-user, edit, create-user, deactivate, reactivate, delete, vacation/schedule, standby/schedule, periods/{periodId}/cancel |
+| `EmployeeController` (`/employees`) | list, new, create, show, link-user, unlink-user, edit, create-user, deactivate, reactivate, delete, trash (**target**), restore (**target**), purge (**target**), vacation/schedule, standby/schedule, periods/{periodId}/cancel |
 | `ServiceZoneController` (`/service-zones`) | list, new, create, show, edit, deactivate, reactivate, assign-technician, remove-technician/{technicianId}, add-city, remove-city/{cityId} |
 | `OrganizationDashboardController` (`/organization/dashboard`) | index (KPIs web) |
 | `OrganizationImportController` (`/organization/import`) | index (form), employees (POST web) |
@@ -347,6 +394,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 |---------|-------|-----------|
 | `org:process-special-periods` | `ProcessEmployeeSpecialPeriodsCommand` | Auto-procesa SCHEDULED→IN_PROGRESS→COMPLETED (VACATION cambia status del empleado; STANDBY no) |
 | `organization:import:employees` | `OrganizationImportEmployeesCliCommand` | Importa empleados CSV (arg `file`, opt `--dry-run`) |
+| `organization:purge-employee` | `PurgeEmployeeCommand` (**target**) | Purga física de un empleado soft-deleted; exige `--force`, permiso `employee.hard_delete` y cero referencias cross-BC |
 | `seed:dev` | `SeedDevCommand` | Datos de desarrollo |
 | `seed:demo` | `SeedDemoDataCommand` | Datos demo |
 | `seed:full` | `SeedFullDataCommand` | Dataset completo |
@@ -360,19 +408,20 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | **Domain — Entities** | ✅ Implementado | 7 entidades (Employee, ServiceZone, VacationRequest, OvertimeRecord, EmployeeSpecialPeriod, EmploymentPeriod, ServiceZoneAssignment) |
 | **Domain — ValueObjects** | ✅ Implementado | 10 VOs |
 | **Domain — Enums** | ✅ Implementado | 8 enums string-backed (custom DBAL types) |
-| **Domain — Events** | ✅ Implementado | 25 eventos; todos publican desde handlers/consolas (`SpecialPeriodAutoProcessed` → `org:process-special-periods`, CLI; requiere scheduler externo) |
+| **Domain — Events** | ✅ Implementado | 25 eventos; todos publican desde handlers/consolas (`SpecialPeriodAutoProcessed` → `org:process-special-periods`, CLI; requiere scheduler externo). Target: `EmployeeRestored` |
 | **Domain — Exceptions** | ✅ Implementado | 20 excepciones de dominio + 5 de aplicación |
 | **Domain — Repositories** | ✅ Implementado | 7 interfaces |
-| **Application — Commands** | ✅ Implementado | 33 commands + handlers, todos con caller real (wiring-check 0 huérfanos) |
-| **Application ‑ Queries** | ✅ Implementado | 8 queries; Q‑01 acepta `serviceZoneId`, `page` y `limit` (G-06 resuelto) |
-| **Application — Services** | ✅ Implementado | `TerminationVerificationService` (+interfaz), `EmployeeUserInvariantService` |
+| **Application — Commands** | ✅ Implementado + target | 33 commands implementados con caller real; target `RestoreEmployee` y `HardDeleteEmployee` |
+| **Application ‑ Queries** | ✅ Implementado + target | 8 queries implementadas; Q‑01 acepta `serviceZoneId`, `page` y `limit` (G-06 resuelto); target `ListDeletedEmployees` y `FindEmployeeByIdIncludingDeleted` |
+| **Application — Services** | ✅ Implementado + target | `TerminationVerificationService` (+interfaz), `EmployeeUserInvariantService`; target `EmployeeReferenceCheckerInterface` |
 | **Application — Reportes** | ✅ Implementado | 3 generadores (ActivePersonnel, Overtime, ScheduledVacations) — DBAL directo, `ReportGeneratorInterface` |
 | **Infrastructure — Persistence** | ✅ Implementado | 7 Doctrine repos + 7 ORM mappings XML + 17 DBAL types (verificado en `doctrine.yaml` + disco) |
 | **Infrastructure — Import** | ✅ Implementado | `EmployeeCsvFileParser`, `EmployeeRowValidator`, handler sync |
 | **Infrastructure — Messenger** | ✅ Implementado | `EmployeeStatusCascadeHandler` (async) |
-| **Infrastructure — Console** | ✅ Implementado | 5 comandos |
-| **Presentation — API** | ✅ Implementado | 3 controllers API (employees/zones/import) |
-| **Presentation — Web** | ✅ Implementado | 5 controllers web + 8 templates |
+| **Infrastructure — Console** | ✅ Implementado + target | 5 comandos; target `organization:purge-employee` |
+| **Presentation — API** | ✅ Implementado + target | 3 controllers API (employees/zones/import); target trash/restore |
+| **Presentation — Web** | ✅ Implementado + target | 5 controllers web + 8 templates; target papelera/restaurar en `EmployeeController` |
+| **Borrado de empleados** | ⚠️ Gap | Soft delete actual sin guards, sin papelera y sin restauración; `status` queda ACTIVE. Target OR‑17/CA‑DEL (ADR‑021 propuesto) |
 | **Dashboard** | ✅ Implementado | Web (`OrganizationDashboardController`) + API (`/dashboard/summary`); 7 KPIs de analytics.md F.1.2 Organization todos cubiertos |
 | **Reportes exportables** | ✅ Implementado | xlsx (3) + pdf (2: ActivePersonnel, ScheduledVacations) |
 | **Tests** | ✅ Implementado | 61 archivos de test; no quedan duplicados `*-DESKTOP-GU1L412.php` (G-09 resuelto) |
@@ -419,6 +468,8 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | CancelEmployeeSpecialPeriod | EmployeeController:429 |
 | EditEmployeeSpecialPeriod | ApiOrganizationController:292 |
 | UnlinkUserFromEmployee | ApiOrganizationController:643 · EmployeeController:206 |
+| RestoreEmployee (**target**) | EmployeeController::restore · ApiOrganizationController::restoreEmployee |
+| HardDeleteEmployee (**target**) | EmployeeController::purge · ApiOrganizationController::purgeEmployee · organization:purge-employee |
 
 ### 10.2 Queries → callers
 
@@ -432,6 +483,8 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | ListVacationRequestsByEmployee | ApiOrganizationController:365 |
 | ListEmployeeSpecialPeriods | ApiOrganizationController:124, 227 |
 | GetOrganizationDashboard | ApiOrganizationController:661 · OrganizationDashboardController:28 |
+| ListDeletedEmployees (**target**) | EmployeeController::trash · ApiOrganizationController::listDeletedEmployees |
+| FindEmployeeByIdIncludingDeleted (**target**) | EmployeeController::restore · RestoreEmployeeHandler |
 
 ### 10.3 Domain Events → publicadores / consumidores
 
@@ -441,6 +494,7 @@ Los eventos `Overtime*` se registran en la entidad (pullDomainEvents) y se publi
 | EmployeeDeactivated | DeactivateEmployeeHandler | Org EmployeeStatusCascadeHandler · Expense EmployeeDeactivatedHandler · Notification |
 | EmployeeDeleted | SoftDeleteEmployeeHandler | Org EmployeeStatusCascadeHandler · Notification |
 | EmployeeReactivated | ReactivateEmployeeHandler | Org EmployeeStatusCascadeHandler · Notification |
+| EmployeeRestored (**target**) | RestoreEmployeeHandler | Notification (aviso/auditoría; no cascada User) |
 | EmployeeUserLinked | LinkUserToEmployeeHandler | Notification |
 | EmployeeUserUnlinked | UnlinkUserFromEmployeeHandler | Notification |
 | EmployeeAccessProvisioned | ProvisionEmployeeAccessHandler | Notification |
@@ -490,6 +544,7 @@ Export vía `ExcelExportService`/`PdfExportService` (Shared Kernel). Permiso `or
 | G‑13 | **Labels de perfil desactualizados en reportes**: `ActivePersonnel`/`ScheduledVacations` usan 5 labels históricos (`technician_field`, `supervisor_technician`, `warehouse_worker`, `office_staff`, `admin`) pero `EmployeeProfile` enum real solo tiene 3 (`technician`, `coordinator`, `administrative`) | Baja | ⬜ Abierto |
 | G‑14 | **Exposición asimétrica**: `DeleteServiceZone`/`TransferCity`/`Complete|Edit|CancelEmployeeSpecialPeriod` solo API o solo web (sin duplicar UI) | Baja | ⬜ Abierto |
 | G‑15 | **Perfiles de import inconsistentes**: `EmployeeRowValidator` acepta 9 perfiles legacy (`technician_field`, `finance`, `manager`, etc.) pero `EmployeeProfile` solo tiene 3 (`technician`, `coordinator`, `administrative`); un CSV con `technician_field` pasa validación y falla al crear el empleado | Alta | ⬜ Abierto |
+| G‑16 | **Soft delete de empleados incompleto**: no valida blockers, no exige INACTIVE, no cierra período, deja `status=ACTIVE`, oculta el registro sin papelera ni restauración (`findById` filtra `deleted_at`). No existe hard delete controlado ni checker de referencias | Alta | ⬜ Abierto — target OR‑17/CA‑DEL (ADR‑021 propuesto) |
 
 ### Pendientes reales (2026-10-27)
 
@@ -499,6 +554,7 @@ Export vía `ExcelExportService`/`PdfExportService` (Shared Kernel). Permiso `or
 4. **G-13:** alinear labels de perfil de los reportes con `EmployeeProfile` (`technician`, `coordinator`, `administrative`).
 5. **G-14:** exponer en API las acciones que hoy solo existen en web y viceversa.
 6. **G-15:** alinear `EmployeeRowValidator` con `EmployeeProfile` (hoy acepta perfiles que el enum no reconoce).
+7. **G-16:** implementar la política de borrado de empleados (inactivar / soft delete con papelera y restore / purga CLI con checker de referencias) definida en §2.1 y ADR-021.
 
 ---
 
@@ -507,4 +563,5 @@ Export vía `ExcelExportService`/`PdfExportService` (Shared Kernel). Permiso `or
 - `specs/010a-employee-user-invariant/spec.md` — invariante de vinculación Employee↔User (REQ-CST-001)
 - `docs/analytics.md` §F.1.2 (Organization KPIs — todos cubiertos por `GetOrganizationDashboardHandler`), §F.2.2 (reportes P1/P2 — completos)
 - `docs/modules/organization.md` — módulo del BC
+- `docs/adr/ADR-021.md` — separación inactivación / eliminación lógica / purga física de empleados (propuesto)
 - `CONTEXT.md` §2/§3/§4 — tabla maestra de estado y reportes verificados

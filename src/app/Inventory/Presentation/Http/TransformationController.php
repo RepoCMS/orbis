@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Inventory\Presentation\Http;
 
-use App\Inventory\Application\Command\RecordTransformation\RecordTransformationCommand;
-use App\Inventory\Application\Command\RecordTransformation\RecordTransformationHandler;
+use App\Identity\Infrastructure\Security\SymfonySecurityUser;
+use App\Inventory\Application\Command\TransformPart\TransformPartCommand;
+use App\Inventory\Application\Command\TransformPart\TransformPartHandler;
 use App\Inventory\Application\Query\FindTransformationById\FindTransformationByIdHandler;
 use App\Inventory\Application\Query\ListLocations\ListLocationsHandler;
 use App\Inventory\Application\Query\ListTransformations\ListTransformationsHandler;
@@ -52,25 +53,28 @@ final class TransformationController extends AbstractController
     #[Route('', name: 'inventory_transformation_create', methods: ['POST'])]
     public function create(
         Request $request,
-        RecordTransformationHandler $handler,
+        TransformPartHandler $handler,
         ListLocationsHandler $listLocations,
         SerializedStockRepositoryInterface $serializedStockRepository,
     ): Response {
         $serializedStockId = trim((string) $request->request->get('serialized_stock_id', ''));
         $laboratoryId      = trim((string) $request->request->get('laboratory_id', ''));
         $newProductId      = trim((string) $request->request->get('new_product_id', '')) ?: null;
-        $newSerialNumber   = trim((string) $request->request->get('new_serial_number', '')) ?: null;
+        $newSerialNumber   = trim((string) $request->request->get('new_serial_number', ''));
         $notes             = trim((string) $request->request->get('notes', '')) ?: null;
-        $userId            = $this->getUser()?->getUserIdentifier() ?? '';
+        $userId            = $this->userId();
 
         try {
-            ($handler)(new RecordTransformationCommand(
+            ($handler)(new TransformPartCommand(
+                sourcePartInstanceId: null,
                 serializedStockId: $serializedStockId,
-                laboratoryId:      $laboratoryId,
-                performedById:     $userId,
-                newProductId:      $newProductId,
-                newSerialNumber:   $newSerialNumber,
-                notes:             $notes,
+                laboratoryId: $laboratoryId,
+                newProductId: $newProductId,
+                newSerialNumber: $newSerialNumber,
+                reason: $notes ?? '',
+                performedById: $userId,
+                evidenceIds: [],
+                approvedBy: null,
             ));
 
             $this->addFlash('success', 'Transformación registrada.');
@@ -104,5 +108,12 @@ final class TransformationController extends AbstractController
         return $this->render('inventory/transformation/show.html.twig', [
             'transformation' => $transformation,
         ]);
+    }
+
+    private function userId(): string
+    {
+        $user = $this->getUser();
+
+        return $user instanceof SymfonySecurityUser ? (string) $user->getDomainUser()->id() : '';
     }
 }

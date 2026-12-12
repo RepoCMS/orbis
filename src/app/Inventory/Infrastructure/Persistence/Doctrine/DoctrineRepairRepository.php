@@ -7,6 +7,7 @@ namespace App\Inventory\Infrastructure\Persistence\Doctrine;
 use App\Inventory\Domain\Entities\Repair;
 use App\Inventory\Domain\Enums\RepairStatus;
 use App\Inventory\Domain\Repositories\RepairRepositoryInterface;
+use App\Inventory\Domain\ValueObjects\PartInstanceIdValueObject;
 use App\Inventory\Domain\ValueObjects\RepairIdValueObject;
 use App\Inventory\Domain\ValueObjects\SerializedStockIdValueObject;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,6 +29,16 @@ final class DoctrineRepairRepository implements RepairRepositoryInterface
             ->select('r')->from(Repair::class, 'r')
             ->where('r.serializedStockId = :stockId')
             ->setParameter('stockId', $stockId)
+            ->orderBy('r.createdAt', 'DESC')
+            ->getQuery()->getResult();
+    }
+
+    public function findByPartInstance(PartInstanceIdValueObject $partInstanceId): array
+    {
+        return $this->em->createQueryBuilder()
+            ->select('r')->from(Repair::class, 'r')
+            ->where('r.partInstanceId = :partInstanceId')
+            ->setParameter('partInstanceId', $partInstanceId, 'part_instance_id')
             ->orderBy('r.createdAt', 'DESC')
             ->getQuery()->getResult();
     }

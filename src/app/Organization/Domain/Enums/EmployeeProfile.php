@@ -23,4 +23,9 @@ enum EmployeeProfile: string
     {
         return $this === self::TECHNICIAN;
     }
+
+    public function allowsStandby(): bool
+    {
+        return $this === self::TECHNICIAN || $this === self::COORDINATOR;
+    }
 }

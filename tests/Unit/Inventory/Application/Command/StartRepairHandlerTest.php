@@ -10,6 +10,7 @@ use App\Inventory\Application\Command\StartRepair\StartRepairHandler;
 use App\Inventory\Application\Exception\RepairNotFoundException;
 use App\Inventory\Domain\Entities\Repair;
 use App\Inventory\Domain\Enums\RepairStatus;
+use App\Inventory\Domain\Exceptions\InventoryDomainException;
 use App\Inventory\Domain\Repositories\RepairRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\RepairIdValueObject;
@@ -79,15 +80,15 @@ final class StartRepairHandlerTest extends TestCase
 
         $repairRepo = $this->createMock(RepairRepositoryInterface::class);
         $repairRepo->method('findById')->willReturn($repair);
-        $repairRepo->expects($this->once())->method('save')->with($repair);
+        $repairRepo->expects($this->never())->method('save');
 
         $handler = new StartRepairHandler($repairRepo);
+
+        $this->expectException(InventoryDomainException::class);
 
         ($handler)(new StartRepairCommand(
             id:            self::REPAIR_ID,
             technicianId:  self::TECHNICIAN_ID,
         ));
-
-        self::assertSame(RepairStatus::IN_PROGRESS, $repair->status());
     }
 }

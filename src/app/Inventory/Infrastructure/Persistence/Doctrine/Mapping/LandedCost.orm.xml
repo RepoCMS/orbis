@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Inventory\Domain\Entities\LandedCost" table="inventory_landed_costs">
+
+        <id name="id" type="landed_cost_id" column="id" length="26" />
+
+        <field name="entryId"            type="entry_id"                        column="entry_id"           length="26" />
+        <field name="type"               type="inventory_landed_cost_type"      column="type"               length="20" />
+        <field name="amount"             type="decimal"                         column="amount"             precision="12" scale="2" />
+        <field name="baseAmount"         type="decimal"                         column="base_amount"        precision="12" scale="2" />
+        <field name="currency"           type="string"                          column="currency"           length="3" />
+        <field name="exchangeRate"       type="decimal"                         column="exchange_rate"      precision="18" scale="6" />
+        <field name="allocationMethod"   type="inventory_cost_allocation_method" column="allocation_method"  length="20" />
+        <field name="documentReference"  type="string"                          column="document_reference" length="100" nullable="true" />
+        <field name="recoverableTax"     type="boolean"                         column="recoverable_tax" />
+        <field name="status"             type="inventory_landed_cost_status"    column="status"             length="20" />
+        <field name="allocatedAt"        type="datetime_immutable"              column="allocated_at"       nullable="true" />
+        <field name="notes"              type="string"                          column="notes"              length="500" nullable="true" />
+        <field name="createdAt"          type="datetime_immutable"              column="created_at" />
+        <field name="updatedAt"          type="datetime_immutable"              column="updated_at" />
+
+        <indexes>
+            <index name="idx_inventory_landed_costs_entry" columns="entry_id" />
+            <index name="idx_inventory_landed_costs_status" columns="status" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

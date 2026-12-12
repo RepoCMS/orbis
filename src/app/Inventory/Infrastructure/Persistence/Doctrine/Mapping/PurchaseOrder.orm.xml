@@ -19,6 +19,15 @@
         <field name="notes"      type="text"               column="notes"       nullable="true" />
         <field name="createdBy"  type="user_id"            column="created_by"  length="26" />
         <field name="createdAt"  type="datetime_immutable" column="created_at" />
+        <field name="supplierId" type="supplier_id" column="supplier_id" length="26" nullable="true" />
+        <field name="externalReference" type="string" column="external_reference" length="100" nullable="true" />
+        <field name="currency" type="string" column="currency" length="3" />
+        <field name="exchangeRate" type="decimal" column="exchange_rate" precision="18" scale="6" nullable="true" />
+        <field name="incoterm" type="string" column="incoterm" length="20" nullable="true" />
+        <field name="orderedAt" type="datetime_immutable" column="ordered_at" nullable="true" />
+        <field name="expectedAt" type="datetime_immutable" column="expected_at" nullable="true" />
+        <field name="sentAt" type="datetime_immutable" column="sent_at" nullable="true" />
+        <field name="closedAt" type="datetime_immutable" column="closed_at" nullable="true" />
 
         <unique-constraints>
             <unique-constraint name="uq_purchase_orders_reference" columns="reference" />
@@ -27,6 +36,8 @@
         <indexes>
             <index name="idx_purchase_orders_status"     columns="status" />
             <index name="idx_purchase_orders_created_by" columns="created_by" />
+            <index name="idx_purchase_orders_supplier" columns="supplier_id" />
+            <index name="idx_purchase_orders_expected_at" columns="expected_at" />
         </indexes>
 
     </entity>

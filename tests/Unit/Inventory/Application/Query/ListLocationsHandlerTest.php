@@ -6,11 +6,17 @@ namespace App\Tests\Unit\Inventory\Application\Query;
 
 use App\Inventory\Application\Query\ListLocations\ListLocationsHandler;
 use App\Inventory\Application\Query\Response\LocationResponse;
+use App\Inventory\Application\Service\CityNameResolver;
+use App\Inventory\Application\Service\LocationStockSummaryResolver;
 use App\Inventory\Domain\Entities\Location;
 use App\Inventory\Domain\Enums\LocationType;
 use App\Inventory\Domain\Repositories\LocationRepositoryInterface;
+use App\Inventory\Domain\Repositories\MovementRepositoryInterface;
+use App\Inventory\Domain\Repositories\NonserializedStockRepositoryInterface;
+use App\Inventory\Domain\Repositories\SerializedStockRepositoryInterface;
 use App\Inventory\Domain\ValueObjects\LocationIdValueObject;
 use App\Inventory\Domain\ValueObjects\LocationNameValueObject;
+use App\Location\Domain\Repositories\CityRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 
 final class ListLocationsHandlerTest extends TestCase
@@ -19,14 +25,21 @@ final class ListLocationsHandlerTest extends TestCase
     private const LOCATION_ID_2 = '01HZ0000000000000000000002';
     private const LOCATION_ID_3 = '01HZ0000000000000000000003';
 
-    private function makeLocation(string $id, string $name, string $city, string $address, LocationType $type): Location
-    {
+    private function makeLocation(
+        string $id,
+        string $name,
+        string $city,
+        string $address,
+        LocationType $type,
+        ?string $employeeId = null,
+    ): Location {
         return Location::create(
             new LocationIdValueObject($id),
             new LocationNameValueObject($name),
             $city,
             $address,
             $type,
+            $employeeId,
         );
     }
 
@@ -35,7 +48,15 @@ final class ListLocationsHandlerTest extends TestCase
         $repo = $this->createMock(LocationRepositoryInterface::class);
         $repo->method('findAll')->willReturn($locations);
 
-        return new ListLocationsHandler($repo);
+        $cityRepository = $this->createMock(CityRepositoryInterface::class);
+
+        $stockSummary = new LocationStockSummaryResolver(
+            $this->createMock(SerializedStockRepositoryInterface::class),
+            $this->createMock(NonserializedStockRepositoryInterface::class),
+            $this->createMock(MovementRepositoryInterface::class),
+        );
+
+        return new ListLocationsHandler($repo, new CityNameResolver($cityRepository), $stockSummary);
     }
 
     public function testReturnsAllLocations(): void
@@ -80,6 +101,7 @@ final class ListLocationsHandlerTest extends TestCase
             'Guayaquil',
             'Av. Principal 123',
             LocationType::WAREHOUSE,
+            '01HZ0000000000000000000099',
         );
 
         $handler = $this->makeHandler([$location]);
@@ -89,9 +111,11 @@ final class ListLocationsHandlerTest extends TestCase
         self::assertSame(self::LOCATION_ID_1, $result[0]->id);
         self::assertSame('Almacén Central', $result[0]->name);
         self::assertSame('Guayaquil', $result[0]->city);
+        self::assertSame('Guayaquil', $result[0]->cityName);
         self::assertSame('Av. Principal 123', $result[0]->address);
         self::assertSame('warehouse', $result[0]->type);
         self::assertSame('Almacén', $result[0]->typeLabel);
+        self::assertSame('01HZ0000000000000000000099', $result[0]->employeeId);
     }
 
     public function testMapsAllLocationTypes(): void

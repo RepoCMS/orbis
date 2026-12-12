@@ -20,7 +20,13 @@ use App\Identity\Domain\Events\PasswordResetCompleted;
 use App\Identity\Domain\Events\UserAccountActivated;
 use App\Identity\Domain\Events\UserRegistered;
 use App\Inventory\Domain\Events\EmergencyPartUsed;
+use App\Inventory\Domain\Events\PartInstalled;
+use App\Inventory\Domain\Events\PartRemoved;
 use App\Inventory\Domain\Events\PartRepaired;
+use App\Inventory\Domain\Events\PartReturned;
+use App\Inventory\Domain\Events\PartScrapped;
+use App\Inventory\Domain\Events\PartTransformed;
+use App\Inventory\Domain\Events\RepairLimitReached;
 use App\Inventory\Domain\Events\RequestAwaitingTechnicianAcceptance;
 use App\Inventory\Domain\Events\RequestCancelled;
 use App\Inventory\Domain\Events\RequestFulfilled;
@@ -460,6 +466,114 @@ final class CrossBcDomainEventHandlerTest extends TestCase
         $messageBus->expects($this->never())->method('dispatch');
         $dispatcher = $this->createDispatcher($messageBus);
         $handler = $this->createHandler($dispatcher);
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesPartRepairedWithTechnician(): void
+    {
+        $event = new PartRepaired(
+            partInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FO3',
+            technicianId: '01ARZ3NDEKTSV4RRFFQ69G5FO4',
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(3);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesPartInstalled(): void
+    {
+        $event = new PartInstalled(
+            partInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FP1',
+            installationId: '01ARZ3NDEKTSV4RRFFQ69G5FP2',
+            terminalAssignmentId: '01ARZ3NDEKTSV4RRFFQ69G5FP3',
+            modulePath: 'module.dispenser',
+            positionCode: 'A1',
+            ticketId: null,
+            actorId: '01ARZ3NDEKTSV4RRFFQ69G5FP4',
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(3);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesPartRemoved(): void
+    {
+        $event = new PartRemoved(
+            partInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FQ1',
+            installationId: '01ARZ3NDEKTSV4RRFFQ69G5FQ2',
+            terminalAssignmentId: null,
+            ticketId: null,
+            actorId: '01ARZ3NDEKTSV4RRFFQ69G5FQ3',
+            reason: 'Falla de lectura',
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(3);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesPartReturned(): void
+    {
+        $event = new PartReturned(
+            partInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FR1',
+            returnId: '01ARZ3NDEKTSV4RRFFQ69G5FR2',
+            destination: 'stock',
+            ticketId: null,
+            actorId: '01ARZ3NDEKTSV4RRFFQ69G5FR3',
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(3);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesPartTransformed(): void
+    {
+        $event = new PartTransformed(
+            transformationId: '01ARZ3NDEKTSV4RRFFQ69G5FS1',
+            sourcePartInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FS2',
+            targetPartInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FS3',
+            actorId: '01ARZ3NDEKTSV4RRFFQ69G5FS4',
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(3);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesPartScrapped(): void
+    {
+        $event = new PartScrapped(
+            partInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FT1',
+            disposition: 'scrapped',
+            actorId: '01ARZ3NDEKTSV4RRFFQ69G5FT2',
+            reason: 'Daño irreparable',
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(3);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
+
+        $handler($this->makeDomainEventMessage($event));
+    }
+
+    public function testHandlesRepairLimitReachedWithoutRecipients(): void
+    {
+        $event = new RepairLimitReached(
+            partInstanceId: '01ARZ3NDEKTSV4RRFFQ69G5FU1',
+            reconditionCount: 5,
+            maxReconditionSnapshot: 5,
+        );
+
+        $messageBus = $this->createMessageBusExpectingDispatches(0);
+        $handler = $this->createHandler($this->createDispatcher($messageBus));
 
         $handler($this->makeDomainEventMessage($event));
     }

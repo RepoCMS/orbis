@@ -9,6 +9,7 @@ $finder = Finder::create()
     ->in([__DIR__.'/src', __DIR__.'/tests', __DIR__.'/config', __DIR__.'/migrations'])
     ->exclude('var')
     ->notName('Kernel.php')
+    ->notName('reference.php')
     ->notName('bootstrap.php');
 
 return (new Config())

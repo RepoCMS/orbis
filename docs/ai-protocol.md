@@ -168,7 +168,7 @@ Cuando el humano lo pida explícitamente:
 
 1. `git status -sb` + `git log -1 --oneline`.
 2. `CONTEXT.md` §0 (estado de sesión).
-3. `tasks/IN_PROGRESS.md`.
+3. `tasks/BOARD.md`.
 4. `specs/{id}/spec.md` solo si hay tarea activa.
 
 ### Reglas

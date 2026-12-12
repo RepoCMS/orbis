@@ -10,6 +10,7 @@ use App\Organization\Domain\Repositories\VacationRequestRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
 use App\Organization\Domain\ValueObjects\VacationRequestIdValueObject;
 use Doctrine\ORM\EntityManagerInterface;
+use Override;
 
 final class DoctrineVacationRequestRepository implements VacationRequestRepositoryInterface
 {
@@ -64,5 +65,11 @@ final class DoctrineVacationRequestRepository implements VacationRequestReposito
             ->orderBy('r.createdAt', 'DESC')
             ->getQuery()
             ->getResult();
+    }
+
+    #[Override]
+    public function findAll(?VacationRequestStatus $status = null, ?EmployeeIdValueObject $employeeId = null, int $limit = 200): array
+    {
+        throw new \Exception('Not implemented');
     }
 }
