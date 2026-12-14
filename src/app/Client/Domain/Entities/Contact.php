@@ -10,23 +10,26 @@ use App\Client\Domain\Exceptions\ContactStatusException;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
+use App\Shared\Domain\Contracts\TimestampableInterface;
 use App\Shared\Domain\StringNormalizer;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use DateTimeImmutable;
 
 /**
  * Contacto de un cliente.
  * Representa a una persona física que es punto de contacto para un Client.
- * Puede tener opcionalmente un User asociado para acceso al sistema.
+ * El acceso al sistema (User) se crea junto con el contacto (1:1 inmutable).
  *
- * Un Contact sin userId puede seguir recibiendo notificaciones del sistema
- * (ej: estado de tickets de su banco) sin tener acceso de login.
+ * El `userId` nullable solo existe mientras se completa el backfill de
+ * contactos legacy (spec 022, Fase 3).
  */
-final class Contact
+final class Contact implements TimestampableInterface
 {
-    // Campo de auditoría — gestionado por Infrastructure
+    // Campos de auditoría — gestionados por TimestampsSubscriber (Infrastructure)
+    private DateTimeImmutable $createdAt;
+    private ?DateTimeImmutable $updatedAt = null;
     private ?DateTimeImmutable $deletedAt = null;
 
     private const MIN_NAME_LENGTH = 2;
@@ -39,7 +42,7 @@ final class Contact
         private string $firstName,
         private string $lastName,
         private ContactEmailValueObject $email,
-        private ContactPhoneNumberValueObject $phoneNumber,
+        private PhoneNumberValueObject $phoneNumber,
         private ContactRoleValueObject $role,
         private ContactStatus $status = ContactStatus::ACTIVE,
     ) {
@@ -48,6 +51,8 @@ final class Contact
 
         $this->assertValidName($this->firstName, 'nombre');
         $this->assertValidName($this->lastName, 'apellido');
+
+        $this->createdAt = new DateTimeImmutable();
     }
 
     public static function create(
@@ -56,7 +61,7 @@ final class Contact
         string $firstName,
         string $lastName,
         ContactEmailValueObject $email,
-        ContactPhoneNumberValueObject $phoneNumber,
+        PhoneNumberValueObject $phoneNumber,
         ContactRoleValueObject $role,
         ?UserIdValueObject $userId = null,
     ): self {
@@ -98,7 +103,7 @@ final class Contact
         return $this->email;
     }
 
-    public function phoneNumber(): ContactPhoneNumberValueObject
+    public function phoneNumber(): PhoneNumberValueObject
     {
         return $this->phoneNumber;
     }
@@ -111,16 +116,6 @@ final class Contact
     public function status(): ContactStatus
     {
         return $this->status;
-    }
-
-    public function linkToUser(string $userId): void
-    {
-        $this->userId = new UserIdValueObject($userId);
-    }
-
-    public function hasUser(): bool
-    {
-        return $this->userId !== null;
     }
 
     public function isActive(): bool
@@ -145,7 +140,7 @@ final class Contact
         $this->email = $email;
     }
 
-    public function changePhoneNumber(ContactPhoneNumberValueObject $phoneNumber): void
+    public function changePhoneNumber(PhoneNumberValueObject $phoneNumber): void
     {
         $this->phoneNumber = $phoneNumber;
     }
@@ -153,26 +148,6 @@ final class Contact
     public function changeRole(ContactRoleValueObject $role): void
     {
         $this->role = $role;
-    }
-
-    /**
-     * Vincula un User al contacto para acceso al portal.
-     * Guard: userId debe ser null actualmente.
-     */
-    public function linkUser(UserIdValueObject $userId): void
-    {
-        $this->userId = $userId;
-    }
-
-    /**
-     * Desvincula el User del contacto.
-     * El User permanece ACTIVE en Identity BC — el contacto puede
-     * seguir recibiendo notificaciones sin acceso al login.
-     * Efecto sobre el User en Identity BC: responsabilidad del Application Service.
-     */
-    public function unlinkUser(): void
-    {
-        $this->userId = null;
     }
 
     /**

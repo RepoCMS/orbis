@@ -13,8 +13,8 @@ use App\Client\Domain\ValueObjects\ClientNameValueObject;
 use App\Client\Domain\ValueObjects\ClientRucValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use App\Tests\Integration\IntegrationTestCase;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -57,7 +57,7 @@ final class ClientContactCascadeTest extends IntegrationTestCase
             firstName: 'Carlos',
             lastName:  'Mendoza',
             email:     new ContactEmailValueObject('carlos.mendoza@bancotest.com'),
-            phoneNumber: new ContactPhoneNumberValueObject('0991234567'),
+            phoneNumber: new PhoneNumberValueObject('0991234567'),
             role:      new ContactRoleValueObject('Supervisor ATMs'),
         );
 
@@ -67,7 +67,7 @@ final class ClientContactCascadeTest extends IntegrationTestCase
             firstName: 'María',
             lastName:  'García',
             email:     new ContactEmailValueObject('maria.garcia@bancotest.com'),
-            phoneNumber: new ContactPhoneNumberValueObject('0997654321'),
+            phoneNumber: new PhoneNumberValueObject('0997654321'),
             role:      new ContactRoleValueObject('Gerente Operaciones'),
         );
 
@@ -153,7 +153,7 @@ final class ClientContactCascadeTest extends IntegrationTestCase
             firstName:   'Pedro',
             lastName:    'Pérez',
             email:       new ContactEmailValueObject('pedro.perez@empresa.com'),
-            phoneNumber: new ContactPhoneNumberValueObject('0991122334'),
+            phoneNumber: new PhoneNumberValueObject('0991122334'),
             role:        new ContactRoleValueObject('Contacto Principal'),
         );
         $em->persist($contact);

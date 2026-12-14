@@ -23,7 +23,7 @@ final class ListEmployeesHandlerTest extends TestCase
     {
         $employeeRepo = $this->createMock(EmployeeRepositoryInterface::class);
 
-        $employee1 = Employee::hire(
+        $employee1 = Employee::register(
             id:                   new EmployeeIdValueObject('01JARZ3NDEKTSV4RRFFQ69G5FV'),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName:            'Juan Carlos',
@@ -34,7 +34,7 @@ final class ListEmployeesHandlerTest extends TestCase
             profile:              EmployeeProfile::TECHNICIAN,
         );
 
-        $employee2 = Employee::hire(
+        $employee2 = Employee::register(
             id:                   new EmployeeIdValueObject('01JARZ3NDEKTSV4RRFFQ69G5FX'),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1723456784'),
             firstName:            'María Elena',
@@ -88,7 +88,7 @@ final class ListEmployeesHandlerTest extends TestCase
     {
         $employeeRepo = $this->createMock(EmployeeRepositoryInterface::class);
 
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id:                   new EmployeeIdValueObject('01JARZ3NDEKTSV4RRFFQ69G5FV'),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName:            'Juan Carlos',

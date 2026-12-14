@@ -15,8 +15,9 @@
         <field name="status"              type="user_status" column="status" length="20" />
         <field name="failedLoginAttempts" type="integer"            column="failed_login_attempts"             nullable="false" />
         <field name="lockedUntil"         type="datetime_immutable" column="locked_until"          nullable="true" />
+        <field name="createdAt"           type="datetime_immutable" column="created_at"            nullable="false" />
+        <field name="updatedAt"           type="datetime_immutable" column="updated_at"            nullable="true" />
         <field name="deletedAt"           type="datetime_immutable" column="deleted_at"            nullable="true" />
-        <field name="linkedEmployeeId"    type="string"             column="linked_employee_id"    length="26"    nullable="true" />
 
         <lifecycle-callbacks>
             <!-- Doctrine lifecycle callbacks can be registered here if needed -->

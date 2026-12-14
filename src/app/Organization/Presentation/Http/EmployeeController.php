@@ -11,28 +11,20 @@ use App\Identity\Application\Query\FindUserById\FindUserByIdHandler;
 use App\Identity\Application\Query\FindUserById\FindUserByIdQuery;
 use App\Identity\Application\Query\ListRoles\ListRolesHandler;
 use App\Identity\Application\Query\ListRoles\ListRolesQuery;
-use App\Identity\Application\Query\ListUsers\ListUsersHandler;
-use App\Identity\Application\Query\ListUsers\ListUsersQuery;
-use App\Organization\Application\Command\CancelEmployeeSpecialPeriod\CancelEmployeeSpecialPeriodCommand;
-use App\Organization\Application\Command\CancelEmployeeSpecialPeriod\CancelEmployeeSpecialPeriodHandler;
+use App\Organization\Application\Command\CancelSpecialPeriod\CancelSpecialPeriodCommand;
+use App\Organization\Application\Command\CancelSpecialPeriod\CancelSpecialPeriodHandler;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeCommand;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeHandler;
+use App\Organization\Application\Command\CreateVacationRequest\CreateVacationRequestCommand;
+use App\Organization\Application\Command\CreateVacationRequest\CreateVacationRequestHandler;
 use App\Organization\Application\Command\DeactivateEmployee\DeactivateEmployeeCommand;
 use App\Organization\Application\Command\DeactivateEmployee\DeactivateEmployeeHandler;
-use App\Organization\Application\Command\LinkUserToEmployee\LinkUserToEmployeeCommand;
-use App\Organization\Application\Command\LinkUserToEmployee\LinkUserToEmployeeHandler;
-use App\Organization\Application\Command\ProvisionEmployeeAccess\ProvisionEmployeeAccessCommand;
-use App\Organization\Application\Command\ProvisionEmployeeAccess\ProvisionEmployeeAccessHandler;
 use App\Organization\Application\Command\ReactivateEmployee\ReactivateEmployeeCommand;
 use App\Organization\Application\Command\ReactivateEmployee\ReactivateEmployeeHandler;
-use App\Organization\Application\Command\ScheduleEmployeeStandby\ScheduleEmployeeStandbyCommand;
-use App\Organization\Application\Command\ScheduleEmployeeStandby\ScheduleEmployeeStandbyHandler;
-use App\Organization\Application\Command\ScheduleEmployeeVacation\ScheduleEmployeeVacationCommand;
-use App\Organization\Application\Command\ScheduleEmployeeVacation\ScheduleEmployeeVacationHandler;
+use App\Organization\Application\Command\ScheduleStandbyPeriod\ScheduleStandbyPeriodCommand;
+use App\Organization\Application\Command\ScheduleStandbyPeriod\ScheduleStandbyPeriodHandler;
 use App\Organization\Application\Command\SoftDeleteEmployee\SoftDeleteEmployeeCommand;
 use App\Organization\Application\Command\SoftDeleteEmployee\SoftDeleteEmployeeHandler;
-use App\Organization\Application\Command\UnlinkUserFromEmployee\UnlinkUserFromEmployeeCommand;
-use App\Organization\Application\Command\UnlinkUserFromEmployee\UnlinkUserFromEmployeeHandler;
 use App\Organization\Application\Command\UpdateEmployee\UpdateEmployeeCommand;
 use App\Organization\Application\Command\UpdateEmployee\UpdateEmployeeHandler;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
@@ -67,12 +59,13 @@ final class EmployeeController extends AbstractController
 
     #[IsGranted('employee.create')]
     #[Route('/new', name: 'employee_new', methods: ['GET'])]
-    public function newForm(): Response
+    public function newForm(ListRolesHandler $listRoles): Response
     {
         return $this->render('employee/form.html.twig', [
             'errors'   => [],
             'input'    => [],
             'profiles' => EmployeeProfile::cases(),
+            'roles'    => $listRoles(new ListRolesQuery()),
         ]);
     }
 
@@ -81,6 +74,7 @@ final class EmployeeController extends AbstractController
     public function create(
         Request $request,
         CreateEmployeeHandler $createEmployee,
+        ListRolesHandler $listRoles,
     ): Response {
         $identificationNumber = trim((string) $request->request->get('identification_number', ''));
         $firstName            = trim((string) $request->request->get('first_name', ''));
@@ -89,31 +83,49 @@ final class EmployeeController extends AbstractController
         $phoneNumber          = trim((string) $request->request->get('phone_number', ''));
         $hiredAt              = trim((string) $request->request->get('hired_at', ''));
         $profile              = trim((string) $request->request->get('profile', 'administrative'));
+        $username             = trim((string) $request->request->get('username', ''));
+        $password             = (string) $request->request->get('password', '');
+        $passwordConfirm      = (string) $request->request->get('password_confirm', '');
+        $roleId               = trim((string) $request->request->get('role_id', ''));
 
         $errors = [];
 
-        try {
-            $employeeId = ($createEmployee)(new CreateEmployeeCommand(
-                identificationNumber: $identificationNumber,
-                firstName: $firstName,
-                lastName: $lastName,
-                email: $email,
-                phoneNumber: $phoneNumber,
-                hiredAt: $hiredAt,
-                profile: $profile,
-            ));
+        if ($password !== $passwordConfirm) {
+            $errors[] = 'Las contraseñas no coinciden.';
+        }
 
-            $this->addFlash('success', sprintf('Empleado "%s %s" registrado. Ahora crea su acceso al sistema.', $firstName, $lastName));
+        if ($errors === []) {
+            try {
+                $employeeId = ($createEmployee)(new CreateEmployeeCommand(
+                    identificationNumber: $identificationNumber,
+                    firstName: $firstName,
+                    lastName: $lastName,
+                    email: $email,
+                    phoneNumber: $phoneNumber,
+                    hiredAt: $hiredAt,
+                    username: $username,
+                    rawPassword: $password,
+                    roleId: $roleId,
+                    profile: $profile,
+                ));
 
-            return $this->redirectToRoute('employee_show', ['id' => $employeeId, 'setup' => '1']);
-        } catch (DomainException $e) {
-            $errors[] = $e->getMessage();
+                $this->addFlash('success', sprintf('Empleado "%s %s" registrado con acceso al sistema.', $firstName, $lastName));
+
+                return $this->redirectToRoute('employee_show', ['id' => $employeeId]);
+            } catch (UsernameAlreadyExistsException $e) {
+                $errors[] = $e->getMessage();
+            } catch (RoleNotFoundException) {
+                $errors[] = 'El rol seleccionado no existe.';
+            } catch (DomainException $e) {
+                $errors[] = $e->getMessage();
+            }
         }
 
         return $this->render('employee/form.html.twig', [
             'errors'   => $errors,
-            'input'    => compact('identificationNumber', 'firstName', 'lastName', 'email', 'phoneNumber', 'hiredAt', 'profile'),
+            'input'    => compact('identificationNumber', 'firstName', 'lastName', 'email', 'phoneNumber', 'hiredAt', 'profile', 'username', 'roleId'),
             'profiles' => EmployeeProfile::cases(),
+            'roles'    => $listRoles(new ListRolesQuery()),
         ], new Response(null, Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
@@ -123,7 +135,6 @@ final class EmployeeController extends AbstractController
         string $id,
         FindEmployeeByIdHandler $findEmployee,
         FindUserByIdHandler $findUser,
-        ListUsersHandler $listUsers,
         ListRolesHandler $listRoles,
         ListEmployeeSpecialPeriodsHandler $listPeriods,
     ): Response {
@@ -142,13 +153,10 @@ final class EmployeeController extends AbstractController
             }
         }
 
-        $roles = $listRoles(new ListRolesQuery());
         $rolesById = [];
-        foreach ($roles as $role) {
+        foreach ($listRoles(new ListRolesQuery()) as $role) {
             $rolesById[$role->id] = $role->name;
         }
-
-        $availableUsers = $linkedUser === null ? $listUsers(new ListUsersQuery()) : [];
 
         $specialPeriods = $listPeriods(new ListEmployeeSpecialPeriodsQuery($id));
 
@@ -164,55 +172,10 @@ final class EmployeeController extends AbstractController
         return $this->render('employee/show.html.twig', [
             'employee'             => $employee,
             'linkedUser'           => $linkedUser,
-            'availableUsers'       => $availableUsers,
             'rolesById'            => $rolesById,
             'specialPeriods'       => $specialPeriods,
             'activeVacationPeriod' => $activeVacationPeriod,
         ]);
-    }
-
-    #[IsGranted('employee.update')]
-    #[Route('/{id}/link-user', name: 'employee_link_user', methods: ['POST'])]
-    public function linkUser(
-        string $id,
-        Request $request,
-        LinkUserToEmployeeHandler $linkUserToEmployee,
-    ): Response {
-        $userId = trim((string) $request->request->get('user_id', ''));
-
-        try {
-            ($linkUserToEmployee)(new LinkUserToEmployeeCommand(
-                employeeId: $id,
-                userId: $userId,
-            ));
-
-            $this->addFlash('success', 'Usuario vinculado al empleado exitosamente.');
-        } catch (EmployeeNotFoundException) {
-            throw $this->createNotFoundException('Empleado no encontrado.');
-        } catch (DomainException $e) {
-            $this->addFlash('error', $e->getMessage());
-        }
-
-        return $this->redirectToRoute('employee_show', ['id' => $id]);
-    }
-
-    #[IsGranted('employee.update')]
-    #[Route('/{id}/unlink-user', name: 'employee_unlink_user', methods: ['POST'])]
-    public function unlinkUser(
-        string $id,
-        UnlinkUserFromEmployeeHandler $unlinkUserFromEmployee,
-    ): Response {
-        try {
-            ($unlinkUserFromEmployee)(new UnlinkUserFromEmployeeCommand(
-                employeeId: $id,
-            ));
-
-            $this->addFlash('success', 'Usuario desvinculado del empleado exitosamente.');
-        } catch (EmployeeNotFoundException) {
-            throw $this->createNotFoundException('Empleado no encontrado.');
-        }
-
-        return $this->redirectToRoute('employee_show', ['id' => $id]);
     }
 
     #[IsGranted('employee.update')]
@@ -257,78 +220,11 @@ final class EmployeeController extends AbstractController
         }
 
         return $this->render('employee/show.html.twig', [
-            'employee'       => $employee,
-            'linkedUser'     => null,
-            'availableUsers' => [],
-            'rolesById'      => [],
-            'errors'         => $errors,
-            'editMode'       => true,
-            'editInput'      => compact('firstName', 'lastName', 'email', 'phoneNumber'),
-        ], new Response(null, Response::HTTP_UNPROCESSABLE_ENTITY));
-    }
-
-    #[IsGranted('user.create')]
-    #[Route('/{id}/create-user', name: 'employee_create_user', methods: ['POST'])]
-    public function createUser(
-        string $id,
-        Request $request,
-        ProvisionEmployeeAccessHandler $provision,
-        FindEmployeeByIdHandler $findEmployee,
-        ListRolesHandler $listRoles,
-        ListUsersHandler $listUsers,
-    ): Response {
-        try {
-            $employee = $findEmployee(new FindEmployeeByIdQuery($id));
-        } catch (EmployeeNotFoundException) {
-            throw $this->createNotFoundException('Empleado no encontrado.');
-        }
-
-        $username        = trim((string) $request->request->get('username', ''));
-        $password        = (string) $request->request->get('password', '');
-        $passwordConfirm = (string) $request->request->get('password_confirm', '');
-        $roleId          = trim((string) $request->request->get('role_id', ''));
-
-        $errors = [];
-
-        if ($password !== $passwordConfirm) {
-            $errors[] = 'Las contraseñas no coinciden.';
-        }
-
-        if ($errors === []) {
-            try {
-                ($provision)(new ProvisionEmployeeAccessCommand(
-                    employeeId: $id,
-                    username: $username,
-                    rawPassword: $password,
-                    roleId: $roleId,
-                ));
-
-                $this->addFlash('success', 'Acceso al sistema creado y vinculado al empleado.');
-
-                return $this->redirectToRoute('employee_show', ['id' => $id]);
-            } catch (UsernameAlreadyExistsException $e) {
-                $errors[] = $e->getMessage();
-            } catch (RoleNotFoundException) {
-                $errors[] = 'El rol seleccionado no existe.';
-            } catch (DomainException $e) {
-                $errors[] = $e->getMessage();
-            }
-        }
-
-        $roles = $listRoles(new ListRolesQuery());
-        $rolesById = [];
-        foreach ($roles as $role) {
-            $rolesById[$role->id] = $role->name;
-        }
-
-        return $this->render('employee/show.html.twig', [
-            'employee'        => $employee,
-            'linkedUser'      => null,
-            'availableUsers'  => $listUsers(new ListUsersQuery()),
-            'rolesById'       => $rolesById,
-            'errors'          => $errors,
-            'createUserMode'  => true,
-            'createUserInput' => compact('username', 'roleId'),
+            'employee'  => $employee,
+            'linkedUser' => null,
+            'errors'    => $errors,
+            'editMode'  => true,
+            'editInput' => compact('firstName', 'lastName', 'email', 'phoneNumber'),
         ], new Response(null, Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
@@ -384,14 +280,18 @@ final class EmployeeController extends AbstractController
 
     #[IsGranted('employee.update')]
     #[Route('/{id}/vacation/schedule', name: 'employee_vacation_schedule', methods: ['POST'])]
-    public function scheduleVacation(string $id, Request $request, ScheduleEmployeeVacationHandler $handler): Response
+    public function scheduleVacation(string $id, Request $request, CreateVacationRequestHandler $handler): Response
     {
         $startedAt = trim((string) $request->request->get('started_at', ''));
         $endedAt   = trim((string) $request->request->get('ended_at', ''));
 
         try {
-            ($handler)(new ScheduleEmployeeVacationCommand($id, $startedAt, $endedAt));
-            $this->addFlash('success', 'Vacaciones programadas correctamente.');
+            ($handler)(new CreateVacationRequestCommand(
+                employeeId: $id,
+                startDate:  $startedAt,
+                endDate:    $endedAt,
+            ));
+            $this->addFlash('success', 'Solicitud de vacaciones registrada. Queda pendiente de aprobación.');
         } catch (EmployeeNotFoundException) {
             throw $this->createNotFoundException('Empleado no encontrado.');
         } catch (DomainException $e) {
@@ -403,14 +303,14 @@ final class EmployeeController extends AbstractController
 
     #[IsGranted('employee.update')]
     #[Route('/{id}/standby/schedule', name: 'employee_standby_schedule', methods: ['POST'])]
-    public function scheduleStandby(string $id, Request $request, ScheduleEmployeeStandbyHandler $handler): Response
+    public function scheduleStandby(string $id, Request $request, ScheduleStandbyPeriodHandler $handler): Response
     {
         $startedAt = trim((string) $request->request->get('started_at', ''));
         $endedAt   = trim((string) $request->request->get('ended_at', ''));
         $notes     = trim((string) $request->request->get('notes', '')) ?: null;
 
         try {
-            ($handler)(new ScheduleEmployeeStandbyCommand($id, $startedAt, $endedAt, $notes));
+            ($handler)(new ScheduleStandbyPeriodCommand($id, $startedAt, $endedAt, $notes));
             $this->addFlash('success', 'Standby programado correctamente.');
         } catch (EmployeeNotFoundException) {
             throw $this->createNotFoundException('Empleado no encontrado.');
@@ -423,10 +323,16 @@ final class EmployeeController extends AbstractController
 
     #[IsGranted('employee.update')]
     #[Route('/{id}/periods/{periodId}/cancel', name: 'employee_period_cancel', methods: ['POST'])]
-    public function cancelPeriod(string $id, string $periodId, CancelEmployeeSpecialPeriodHandler $handler): Response
-    {
+    public function cancelPeriod(
+        string $id,
+        string $periodId,
+        Request $request,
+        CancelSpecialPeriodHandler $handler,
+    ): Response {
+        $type = trim((string) ($request->query->get('type') ?? $request->request->get('type') ?? 'vacation'));
+
         try {
-            ($handler)(new CancelEmployeeSpecialPeriodCommand($periodId, $id));
+            ($handler)(new CancelSpecialPeriodCommand($type, $periodId));
             $this->addFlash('success', 'Período cancelado.');
         } catch (EmployeeNotFoundException) {
             throw $this->createNotFoundException('Empleado no encontrado.');

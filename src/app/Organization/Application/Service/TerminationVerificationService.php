@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Organization\Application\Service;
 
-use App\Organization\Domain\Repositories\EmployeeSpecialPeriodRepositoryInterface;
+use App\Organization\Domain\Repositories\StandbyPeriodRepositoryInterface;
+use App\Organization\Domain\Repositories\VacationPeriodRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
 use App\Support\Domain\Enums\TicketStatus;
 use App\Support\Domain\Repositories\TicketRepositoryInterface;
@@ -34,7 +35,8 @@ final readonly class TerminationVerificationService implements TerminationVerifi
 
     public function __construct(
         private TicketRepositoryInterface $ticketRepository,
-        private EmployeeSpecialPeriodRepositoryInterface $specialPeriodRepository,
+        private VacationPeriodRepositoryInterface $vacationPeriodRepository,
+        private StandbyPeriodRepositoryInterface $standbyPeriodRepository,
     ) {
     }
 
@@ -68,20 +70,36 @@ final readonly class TerminationVerificationService implements TerminationVerifi
         }
 
         // Organization: periodos especiales activos (SCHEDULED o IN_PROGRESS)
-        $activePeriods = $this->specialPeriodRepository->findAllByEmployee($employeeId);
         $activePeriodItems = [];
-        foreach ($activePeriods as $period) {
-            if ($period->status()->isActive()) {
-                $activePeriodItems[] = [
-                    'type' => 'special_period',
-                    'description' => sprintf(
-                        '%s (%s — %s)',
-                        $period->type()->label(),
-                        $period->startedAt()->format('Y-m-d'),
-                        $period->endedAt()->format('Y-m-d'),
-                    ),
-                ];
+
+        foreach ($this->vacationPeriodRepository->findByEmployeeId($employeeId) as $period) {
+            if (!$period->status()->isActive()) {
+                continue;
             }
+
+            $activePeriodItems[] = [
+                'type' => 'special_period',
+                'description' => sprintf(
+                    'Vacaciones (%s — %s)',
+                    $period->startDate()->format('Y-m-d'),
+                    $period->endDate()->format('Y-m-d'),
+                ),
+            ];
+        }
+
+        foreach ($this->standbyPeriodRepository->findByEmployeeId($employeeId) as $period) {
+            if (!$period->status()->isActive()) {
+                continue;
+            }
+
+            $activePeriodItems[] = [
+                'type' => 'special_period',
+                'description' => sprintf(
+                    'Standby (%s — %s)',
+                    $period->startDate()->format('Y-m-d'),
+                    $period->endDate()->format('Y-m-d'),
+                ),
+            ];
         }
         if (!empty($activePeriodItems)) {
             $pendingItems['organization'] = $activePeriodItems;

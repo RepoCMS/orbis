@@ -10,6 +10,7 @@ use App\Identity\Domain\ValueObjects\HashedPasswordValueObject;
 use App\Identity\Domain\ValueObjects\RoleIdValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Identity\Domain\ValueObjects\UsernameValueObject;
+use App\Shared\Domain\Contracts\TimestampableInterface;
 use DateTimeImmutable;
 
 /**
@@ -24,15 +25,15 @@ use DateTimeImmutable;
  * El bloqueo por intentos fallidos NO es un estado — es temporal via lockedUntil.
  * Un User ACTIVE con lockedUntil en el futuro no puede autenticarse hasta que expire.
  */
-final class User
+final class User implements TimestampableInterface
 {
     private const MAX_FAILED_ATTEMPTS = 5;
     private const LOCK_DURATION_MINUTES = 15;
 
-    // Campo de auditoría — gestionado por Infrastructure
+    // Campos de auditoría — gestionados por TimestampsSubscriber (Infrastructure)
+    private DateTimeImmutable $createdAt;
+    private ?DateTimeImmutable $updatedAt = null;
     private ?DateTimeImmutable $deletedAt = null;
-
-    private ?string $linkedEmployeeId = null;
 
     private function __construct(
         private UserIdValueObject $id,
@@ -43,6 +44,7 @@ final class User
         private int $failedLoginAttempts = 0,
         private ?DateTimeImmutable $lockedUntil = null,
     ) {
+        $this->createdAt = new DateTimeImmutable();
     }
 
     public static function register(
@@ -57,6 +59,11 @@ final class User
     public function id(): UserIdValueObject
     {
         return $this->id;
+    }
+
+    public function createdAt(): DateTimeImmutable
+    {
+        return $this->createdAt;
     }
 
     public function username(): UsernameValueObject
@@ -122,25 +129,6 @@ final class User
      * Desactiva el usuario.
      * Transición: ACTIVE → INACTIVE
      */
-    public function hasEmployeeLinked(): bool
-    {
-        return $this->linkedEmployeeId !== null;
-    }
-
-    public function linkEmployee(string $employeeId): void
-    {
-        if ($this->linkedEmployeeId !== null) {
-            throw new UserStatusException('El usuario ya está vinculado a un empleado.');
-        }
-
-        $this->linkedEmployeeId = $employeeId;
-    }
-
-    public function unlinkEmployee(): void
-    {
-        $this->linkedEmployeeId = null;
-    }
-
     public function deactivate(): void
     {
         if (!$this->isActive()) {

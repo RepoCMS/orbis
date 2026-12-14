@@ -44,7 +44,7 @@ final class RejectOvertimeHandlerTest extends TestCase
 
     private function makeReviewer(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id:                   new EmployeeIdValueObject(self::REVIEWER_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             firstName:            'María Elena',

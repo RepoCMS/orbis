@@ -31,7 +31,7 @@ final class ListEmployeesViewHandlerTest extends TestCase
 
     public function testComposesEmployeesWithLinkedUsernames(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName: 'Juan Carlos',

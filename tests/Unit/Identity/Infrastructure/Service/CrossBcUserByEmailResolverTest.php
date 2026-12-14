@@ -9,7 +9,6 @@ use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Identity\Infrastructure\Service\CrossBcUserByEmailResolver;
@@ -19,6 +18,7 @@ use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdentificationNumberValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use PHPUnit\Framework\TestCase;
 
 final class CrossBcUserByEmailResolverTest extends TestCase
@@ -28,7 +28,7 @@ final class CrossBcUserByEmailResolverTest extends TestCase
 
     public function testResolvesEmployeeByEmail(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             new EmployeeIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FA1'),
             new EmployeeIdentificationNumberValueObject('1710034065'),
             'Admin',
@@ -59,7 +59,7 @@ final class CrossBcUserByEmailResolverTest extends TestCase
             'Juan',
             'Perez',
             new ContactEmailValueObject('juan@example.com'),
-            new ContactPhoneNumberValueObject('0999999999'),
+            new PhoneNumberValueObject('0999999999'),
             new ContactRoleValueObject('Supervisor'),
             new UserIdValueObject(self::OTHER_USER_ID),
         );

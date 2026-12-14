@@ -94,9 +94,6 @@ services:
     App\Identity\Domain\Service\UserEmailResolverInterface:
         class: App\Identity\Infrastructure\Service\CrossBcUserEmailResolver
 
-    App\Identity\Domain\Service\UserBindingCheckerInterface:
-        class: App\Identity\Infrastructure\Service\UserBindingChecker
-
     App\Identity\Domain\Service\UserByEmailResolverInterface:
         class: App\Identity\Infrastructure\Service\CrossBcUserByEmailResolver
 
@@ -104,9 +101,6 @@ services:
         class: App\Identity\Infrastructure\Service\EmailForgotPasswordEmailSender
         arguments:
             $fromEmail: '%env(MAILER_FROM_EMAIL)%'
-
-    App\Identity\Domain\Service\ContactFinderInterface:
-        class: App\Identity\Infrastructure\Service\CrossBcContactFinder
 
     App\Identity\Domain\Service\OrphanUserCheckerInterface:
         class: App\Identity\Infrastructure\Service\OrphanUserChecker
@@ -164,9 +158,6 @@ services:
     App\Organization\Domain\Repositories\EmployeeRepositoryInterface:
         class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineEmployeeRepository
 
-    App\Organization\Domain\Repositories\EmployeeSpecialPeriodRepositoryInterface:
-        class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineEmployeeSpecialPeriodRepository
-
     App\Organization\Domain\Repositories\EmploymentPeriodRepositoryInterface:
         class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineEmploymentPeriodRepository
 
@@ -181,6 +172,15 @@ services:
 
     App\Organization\Domain\Repositories\ServiceZoneAssignmentRepositoryInterface:
         class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineServiceZoneAssignmentRepository
+
+    App\Organization\Domain\Repositories\VacationPeriodRepositoryInterface:
+        class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineVacationPeriodRepository
+
+    App\Organization\Domain\Repositories\StandbyPeriodRepositoryInterface:
+        class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineStandbyPeriodRepository
+
+    App\Organization\Domain\Repositories\SpecialPermitRequestRepositoryInterface:
+        class: App\Organization\Infrastructure\Persistence\Doctrine\DoctrineSpecialPermitRequestRepository
 
     App\Organization\Application\Service\TerminationVerificationServiceInterface:
         class: App\Organization\Application\Service\TerminationVerificationService

@@ -23,7 +23,7 @@ final class FindEmployeeByIdHandlerTest extends TestCase
 
     private function makeEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID_NUM),
             firstName:            'Juan Carlos',

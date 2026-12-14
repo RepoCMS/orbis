@@ -30,7 +30,7 @@ final class AssignTechnicianToZoneHandlerTest extends TestCase
 
     private function makeTechnician(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id:                   new EmployeeIdValueObject(self::TECHNICIAN_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName:            'Carlos',

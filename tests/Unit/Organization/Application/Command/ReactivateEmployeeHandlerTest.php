@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Organization\Application\Command;
 
+use App\Identity\Domain\Entities\User;
+use App\Identity\Domain\Repositories\UserRepositoryInterface;
+use App\Identity\Domain\ValueObjects\HashedPasswordValueObject;
+use App\Identity\Domain\ValueObjects\RoleIdValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
+use App\Identity\Domain\ValueObjects\UsernameValueObject;
 use App\Organization\Application\Command\ReactivateEmployee\ReactivateEmployeeCommand;
 use App\Organization\Application\Command\ReactivateEmployee\ReactivateEmployeeHandler;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
@@ -26,11 +31,12 @@ final class ReactivateEmployeeHandlerTest extends TestCase
 {
     private const EMPLOYEE_ID  = '01JARZ3NDEKTSV4RRFFQ69G5FV';
     private const PERIOD_ID    = '01PR0PR0PR0PR0PR0PR0PR0PR0';
+    private const USER_ID      = '01JCPX8XYZ0000000000000001';
     private const VALID_ID_NUM = '1710034065';
 
     private function makeInactiveEmployee(): Employee
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID_NUM),
             firstName:            'Juan Carlos',
@@ -39,23 +45,41 @@ final class ReactivateEmployeeHandlerTest extends TestCase
             phoneNumber:          '0998765432',
             hiredAt:              new \DateTimeImmutable('2023-01-15'),
             profile:              EmployeeProfile::TECHNICIAN,
+            userId:               new UserIdValueObject(self::USER_ID),
         );
         $employee->terminate();
-        $employee->linkUser(new UserIdValueObject('01JCPX8XYZ0000000000000001'));
 
         return $employee;
+    }
+
+    private function makeInactiveUser(): User
+    {
+        $user = User::register(
+            new UserIdValueObject(self::USER_ID),
+            new UsernameValueObject('juan.perez'),
+            new HashedPasswordValueObject('$2y$10$hashedpassword'),
+            new RoleIdValueObject('01BXZ4MDEKTSV4RRFFQ69G5ABC'),
+        );
+        $user->activate();
+        $user->deactivate();
+
+        return $user;
     }
 
     public function testReactivatesEmployeeSuccessfully(): void
     {
         $employeeRepo = $this->createMock(EmployeeRepositoryInterface::class);
         $employmentPeriodRepo = $this->createMock(EmploymentPeriodRepositoryInterface::class);
+        $userRepo = $this->createMock(UserRepositoryInterface::class);
         $idGenerator = $this->createMock(IdGeneratorInterface::class);
         $publisher = $this->createMock(DomainEventPublisherInterface::class);
 
         $employee = $this->makeInactiveEmployee();
+        $user = $this->makeInactiveUser();
+
         $employeeRepo->method('findById')->willReturn($employee);
         $idGenerator->method('generate')->willReturn(self::PERIOD_ID);
+        $userRepo->method('findById')->willReturn($user);
 
         $savedEmployee = null;
         $employeeRepo->expects($this->once())
@@ -68,27 +92,31 @@ final class ReactivateEmployeeHandlerTest extends TestCase
             ->method('save')
             ->with($this->isInstanceOf(EmploymentPeriod::class));
 
+        $userRepo->expects($this->once())->method('save')->with($user);
+
         $publisher->expects($this->once())
             ->method('publish')
             ->with($this->isInstanceOf(EmployeeReactivated::class));
 
-        $handler = new ReactivateEmployeeHandler($employeeRepo, $employmentPeriodRepo, $idGenerator, $publisher);
+        $handler = new ReactivateEmployeeHandler($employeeRepo, $employmentPeriodRepo, $userRepo, $idGenerator, $publisher);
         ($handler)(new ReactivateEmployeeCommand(employeeId: self::EMPLOYEE_ID));
 
         self::assertNotNull($savedEmployee);
         self::assertSame(EmployeeStatus::ACTIVE, $savedEmployee->status());
+        self::assertTrue($user->isActive());
     }
 
     public function testThrowsWhenEmployeeNotFound(): void
     {
         $employeeRepo = $this->createMock(EmployeeRepositoryInterface::class);
         $employmentPeriodRepo = $this->createMock(EmploymentPeriodRepositoryInterface::class);
+        $userRepo = $this->createMock(UserRepositoryInterface::class);
         $idGenerator = $this->createMock(IdGeneratorInterface::class);
         $publisher = $this->createMock(DomainEventPublisherInterface::class);
 
         $employeeRepo->method('findById')->willReturn(null);
 
-        $handler = new ReactivateEmployeeHandler($employeeRepo, $employmentPeriodRepo, $idGenerator, $publisher);
+        $handler = new ReactivateEmployeeHandler($employeeRepo, $employmentPeriodRepo, $userRepo, $idGenerator, $publisher);
 
         $this->expectException(EmployeeNotFoundException::class);
         $this->expectExceptionMessage('Empleado con ID "' . self::EMPLOYEE_ID . '" no encontrado.');

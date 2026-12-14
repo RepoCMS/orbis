@@ -3,7 +3,9 @@
 **Spec path**: `specs/010a-employee-user-invariant/spec.md`
 **Created**: 2026-06-17
 **Updated**: 2026-12-10
-**Status**: implemented (~95%); enmienda de borrado/restauración target, pendiente de implementación
+**Status**: Superseded por [`specs/022-person-user-identity/spec.md`](../022-person-user-identity/spec.md) (2026-12-12). La relación 1:1 se crea de forma atómica y ya no existen link/unlink/provision.
+
+> **Aviso:** las secciones de `LinkUserToEmployee`, `UnlinkUserFromEmployee`, `ProvisionEmployeeAccess` y las reglas de desvinculación (EI‑03, EI‑06) quedan **obsoletas**. El modelo vigente es: `User` nace con la persona, `userId` inmutable y cascada de estado sincronizada.
 
 ---
 
@@ -19,10 +21,10 @@ Garantizar que la relación entre Employee (Organization BC) y User (Identity BC
 |---|-------|--------|
 | EI‑01 | Un Employee puede tener 0 o 1 User vinculado | ✅ |
 | EI‑02 | Un User puede tener 0 o 1 Employee vinculado | ✅ |
-| EI‑03 | Al desvincular, el User queda huérfano → detectar y loguear (notificación real pendiente) | ⚠️ |
-| EI‑04 | Al eliminar lógicamente Employee, desvincular User automáticamente y soft-deletear el User | ✅ (implementado; target: exigir INACTIVE + blockers) |
+| EI‑03 | ~~Al desvincular, el User queda huérfano~~ (obsoleto: no hay desvinculación) | ❌ Superseded 022 |
+| EI‑04 | Al eliminar lógicamente Employee, soft-deletear el User en la misma transacción (sin desvincular) | ✅ |
 | EI‑05 | Comando `identity:detect-orphan-users` con scheduler nocturno | ✅ |
-| EI‑06 | Restaurar Employee **no** restaura el User ni el acceso; se reprovisiona con `ProvisionEmployeeAccess`/`LinkUserToEmployee` | ⬜ Target |
+| EI‑06 | Restaurar Employee restaura también su User en la misma transacción | ⬜ Target 022 Fase 3 |
 | EI‑07 | La purga física de Employee exige que no exista User vinculado ni referencias cross-BC | ⬜ Target |
 
 ---

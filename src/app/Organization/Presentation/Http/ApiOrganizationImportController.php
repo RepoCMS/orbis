@@ -53,9 +53,9 @@ final class ApiOrganizationImportController extends AbstractController
     #[Route('/employees/template', name: 'organization_import_employees_template', methods: ['GET'])]
     public function downloadTemplate(): Response
     {
-        $headers = ['identificacion', 'nombres', 'apellidos', 'email', 'telefono', 'fecha_ingreso', 'perfil'];
+        $headers = ['identificacion', 'nombres', 'apellidos', 'email', 'telefono', 'fecha_ingreso', 'perfil', 'usuario', 'rol', 'password'];
         $content = implode(',', $headers) . "\n"
-            . implode(',', ['1234567890', 'Juan', 'Perez', 'juan.perez@ejemplo.com', '0999999999', '2026-01-15', 'technician_field']);
+            . implode(',', ['1234567890', 'Juan', 'Perez', 'juan.perez@ejemplo.com', '0999999999', '2026-01-15', 'technician', 'juan.perez', 'technician', 'ChangeMe1!']);
 
         return new Response(
             $content,

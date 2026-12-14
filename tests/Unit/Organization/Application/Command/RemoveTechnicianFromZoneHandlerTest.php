@@ -23,7 +23,7 @@ final class RemoveTechnicianFromZoneHandlerTest extends TestCase
 
     private function makeTechnicianWithZone(): Employee
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id:                   new EmployeeIdValueObject(self::TECHNICIAN_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName:            'Carlos',

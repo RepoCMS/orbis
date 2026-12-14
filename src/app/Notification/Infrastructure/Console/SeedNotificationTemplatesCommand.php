@@ -422,6 +422,14 @@ final class SeedNotificationTemplatesCommand extends Command
         [EventType::SPECIAL_PERIOD_COMPLETED, NotificationChannel::EMAIL, 'Período especial completado', 'El período especial {{periodName}} ha sido completado.'],
         [EventType::SPECIAL_PERIOD_EDITED, NotificationChannel::IN_APP, 'Período especial editado', 'El período especial ha sido editado.'],
         [EventType::SPECIAL_PERIOD_EDITED, NotificationChannel::EMAIL, 'Período especial editado', 'El período especial {{periodName}} ha sido editado.'],
+        [EventType::SPECIAL_PERMIT_REQUESTED, NotificationChannel::IN_APP, 'Permiso especial solicitado', 'Se ha registrado una solicitud de permiso especial de tipo {{type}}.'],
+        [EventType::SPECIAL_PERMIT_REQUESTED, NotificationChannel::EMAIL, 'Permiso especial solicitado', 'El empleado {{employeeId}} solicitó un permiso especial de tipo {{type}} del {{startDate}} al {{endDate}}.'],
+        [EventType::SPECIAL_PERMIT_APPROVED, NotificationChannel::IN_APP, 'Permiso especial aprobado', 'La solicitud de permiso especial ha sido aprobada.'],
+        [EventType::SPECIAL_PERMIT_APPROVED, NotificationChannel::EMAIL, 'Permiso especial aprobado', 'La solicitud de permiso especial de tipo {{type}} del {{startDate}} al {{endDate}} ha sido aprobada.'],
+        [EventType::SPECIAL_PERMIT_REJECTED, NotificationChannel::IN_APP, 'Permiso especial rechazado', 'La solicitud de permiso especial ha sido rechazada.'],
+        [EventType::SPECIAL_PERMIT_REJECTED, NotificationChannel::EMAIL, 'Permiso especial rechazado', 'La solicitud de permiso especial fue rechazada: {{reason}}.'],
+        [EventType::SPECIAL_PERMIT_CANCELLED, NotificationChannel::IN_APP, 'Permiso especial cancelado', 'La solicitud de permiso especial ha sido cancelada.'],
+        [EventType::SPECIAL_PERMIT_CANCELLED, NotificationChannel::EMAIL, 'Permiso especial cancelado', 'La solicitud de permiso especial de tipo {{type}} ha sido cancelada.'],
 
         // ── City Transferred ───────────────────────────────────────────────────
         [EventType::CITY_TRANSFERRED, NotificationChannel::IN_APP, 'Ciudad transferida', 'Se ha transferido una ciudad.'],

@@ -12,9 +12,10 @@ use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
+use App\Identity\Domain\Repositories\UserRepositoryInterface;
 use App\Shared\Application\Service\TransactionManagerInterface;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use PHPUnit\Framework\TestCase;
 
 final class SoftDeleteContactHandlerTest extends TestCase
@@ -30,7 +31,7 @@ final class SoftDeleteContactHandlerTest extends TestCase
             firstName: 'John',
             lastName: 'Doe',
             email: new ContactEmailValueObject('test@example.com'),
-            phoneNumber: new ContactPhoneNumberValueObject('0999999999'),
+            phoneNumber: new PhoneNumberValueObject('0999999999'),
             role: new ContactRoleValueObject('technical'),
         );
     }
@@ -48,8 +49,11 @@ final class SoftDeleteContactHandlerTest extends TestCase
                 $saved = $c;
             });
 
+        $userRepo = $this->createMock(UserRepositoryInterface::class);
+        $userRepo->expects($this->never())->method('findById');
+
         $transactionManager = $this->createStub(TransactionManagerInterface::class);
-        $handler = new SoftDeleteContactHandler($repo, $transactionManager);
+        $handler = new SoftDeleteContactHandler($repo, $userRepo, $transactionManager);
         ($handler)(new SoftDeleteContactCommand(contactId: self::CONTACT_ID));
 
         self::assertNotNull($saved->deletedAt());
@@ -60,8 +64,11 @@ final class SoftDeleteContactHandlerTest extends TestCase
         $repo = $this->createMock(ContactRepositoryInterface::class);
         $repo->method('findById')->willReturn(null);
 
+        $userRepo = $this->createMock(UserRepositoryInterface::class);
+        $userRepo->expects($this->never())->method('findById');
+
         $transactionManager = $this->createStub(TransactionManagerInterface::class);
-        $handler = new SoftDeleteContactHandler($repo, $transactionManager);
+        $handler = new SoftDeleteContactHandler($repo, $userRepo, $transactionManager);
 
         $this->expectException(ContactNotFoundException::class);
         ($handler)(new SoftDeleteContactCommand(contactId: self::CONTACT_ID));

@@ -14,6 +14,8 @@ final readonly class EmployeeRowValidator implements RowValidatorInterface
         'finance', 'laboratory', 'warehouse', 'analyst', 'manager', 'coordinator',
     ];
     private const DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}$/';
+    private const USERNAME_PATTERN = '/^[a-z0-9._-]{5,15}$/';
+    private const MIN_PASSWORD_LENGTH = 8;
 
     /** @param array<string, string> $row */
     public function validate(array $row, int $rowNumber): array
@@ -56,6 +58,24 @@ final readonly class EmployeeRowValidator implements RowValidatorInterface
         $profile = trim($row['perfil'] ?? '');
         if ($profile !== '' && !in_array($profile, self::VALID_PROFILES, true)) {
             $errors[] = sprintf('Fila %d: Perfil inválido (%s). Válidos: %s', $rowNumber, $profile, implode(', ', self::VALID_PROFILES));
+        }
+
+        $username = trim($row['usuario'] ?? '');
+        if ($username === '') {
+            $errors[] = sprintf('Fila %d: Usuario es obligatorio', $rowNumber);
+        } elseif (!preg_match(self::USERNAME_PATTERN, $username)) {
+            $errors[] = sprintf('Fila %d: Usuario inválido (5-15 caracteres: letras minúsculas, números, . _ -)', $rowNumber);
+        }
+
+        if (trim($row['rol'] ?? '') === '') {
+            $errors[] = sprintf('Fila %d: Rol es obligatorio', $rowNumber);
+        }
+
+        $password = (string) ($row['password'] ?? '');
+        if ($password === '') {
+            $errors[] = sprintf('Fila %d: Contraseña es obligatoria', $rowNumber);
+        } elseif (strlen($password) < self::MIN_PASSWORD_LENGTH) {
+            $errors[] = sprintf('Fila %d: Contraseña debe tener al menos %d caracteres', $rowNumber, self::MIN_PASSWORD_LENGTH);
         }
 
         return $errors;

@@ -4,6 +4,8 @@ doctrine:
         schema_filter: ~^(?!role_permissions|messenger_messages)~
         profiling_collect_backtrace: '%kernel.debug%'
         types:
+            # Shared
+            phone_number:    App\Shared\Infrastructure\Doctrine\Types\PhoneNumberType
             # Identity
             user_id:         App\Identity\Infrastructure\Doctrine\Types\UserIdType
             role_id:         App\Identity\Infrastructure\Doctrine\Types\RoleIdType
@@ -29,7 +31,6 @@ doctrine:
             client_name:        App\Client\Infrastructure\Doctrine\Types\ClientNameType
             client_ruc:         App\Client\Infrastructure\Doctrine\Types\ClientRucType
             contact_email:      App\Client\Infrastructure\Doctrine\Types\ContactEmailType
-            contact_phone_number: App\Client\Infrastructure\Doctrine\Types\ContactPhoneNumberType
             contact_role:       App\Client\Infrastructure\Doctrine\Types\ContactRoleType
             client_status:      App\Client\Infrastructure\Doctrine\Types\ClientStatusType
             terminal_id:        App\Client\Infrastructure\Doctrine\Types\TerminalIdType
@@ -59,9 +60,6 @@ doctrine:
             employee_email:                 App\Organization\Infrastructure\Doctrine\Types\EmployeeEmailType
             employee_identification_number: App\Organization\Infrastructure\Doctrine\Types\EmployeeIdentificationNumberType
             employee_status:                App\Organization\Infrastructure\Doctrine\Types\EmployeeStatusType
-            employee_special_period_id:     App\Organization\Infrastructure\Doctrine\Types\EmployeeSpecialPeriodIdType
-            employee_special_period_type:   App\Organization\Infrastructure\Doctrine\Types\EmployeeSpecialPeriodTypeEnumType
-            employee_special_period_status: App\Organization\Infrastructure\Doctrine\Types\EmployeeSpecialPeriodStatusEnumType
             employee_profile:               App\Organization\Infrastructure\Doctrine\Types\EmployeeProfileEnumType
             employment_period_id:           App\Organization\Infrastructure\Doctrine\Types\EmploymentPeriodIdType
             employment_period_status:       App\Organization\Infrastructure\Doctrine\Types\EmploymentPeriodStatusEnumType
@@ -72,6 +70,13 @@ doctrine:
             overtime_record_id:             App\Organization\Infrastructure\Doctrine\Types\OvertimeRecordIdType
             overtime_status:                App\Organization\Infrastructure\Doctrine\Types\OvertimeStatusEnumType
             service_zone_assignment_id:     App\Organization\Infrastructure\Doctrine\Types\ServiceZoneAssignmentIdType
+            vacation_period_id:             App\Organization\Infrastructure\Doctrine\Types\VacationPeriodIdType
+            vacation_period_status:         App\Organization\Infrastructure\Doctrine\Types\VacationPeriodStatusEnumType
+            standby_period_id:              App\Organization\Infrastructure\Doctrine\Types\StandbyPeriodIdType
+            standby_period_status:          App\Organization\Infrastructure\Doctrine\Types\StandbyPeriodStatusEnumType
+            special_permit_request_id:      App\Organization\Infrastructure\Doctrine\Types\SpecialPermitRequestIdType
+            special_permit_request_status:  App\Organization\Infrastructure\Doctrine\Types\SpecialPermitRequestStatusEnumType
+            special_permit_type:            App\Organization\Infrastructure\Doctrine\Types\SpecialPermitTypeEnumType
             # Inventory
             product_id:             App\Inventory\Infrastructure\Doctrine\Types\ProductIdType
             product_code:           App\Inventory\Infrastructure\Doctrine\Types\ProductCodeType

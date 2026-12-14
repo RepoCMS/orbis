@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Organization\Application\Command\ImportEmployees;
 
+use App\Identity\Application\Exception\UsernameAlreadyExistsException;
+use App\Identity\Domain\Repositories\RoleRepositoryInterface;
+use App\Identity\Domain\ValueObjects\RoleSlugValueObject;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeCommand;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeHandler;
 use App\Organization\Application\Exception\EmployeeDuplicateEmailException;
@@ -11,12 +14,14 @@ use App\Organization\Application\Exception\EmployeeDuplicateIdentificationExcept
 use App\Organization\Infrastructure\Import\EmployeeCsvFileParser;
 use App\Organization\Infrastructure\Import\EmployeeRowValidator;
 use App\Shared\Application\Import\ImportResult;
+use App\Shared\Exceptions\DomainException;
 
 final readonly class ImportEmployeesHandler
 {
     public function __construct(
         private EmployeeCsvFileParser $parser,
         private EmployeeRowValidator $rowValidator,
+        private RoleRepositoryInterface $roleRepository,
         private CreateEmployeeHandler $createEmployee,
     ) {
     }
@@ -56,6 +61,13 @@ final readonly class ImportEmployeesHandler
                 $profile = 'administrative';
             }
 
+            $role = $this->roleRepository->findBySlug(new RoleSlugValueObject(trim($row['rol'])));
+            if ($role === null) {
+                $errors++;
+                $errorDetail[] = sprintf('Fila %d: Rol "%s" no encontrado', $rowNumber, trim($row['rol']));
+                continue;
+            }
+
             if ($command->dryRun) {
                 $imported++;
                 continue;
@@ -69,6 +81,9 @@ final readonly class ImportEmployeesHandler
                     email: trim($row['email']),
                     phoneNumber: trim($row['telefono']),
                     hiredAt: trim($row['fecha_ingreso']),
+                    username: trim($row['usuario']),
+                    rawPassword: (string) $row['password'],
+                    roleId: (string) $role->id(),
                     profile: $profile,
                 ));
 
@@ -79,6 +94,12 @@ final readonly class ImportEmployeesHandler
             } catch (EmployeeDuplicateEmailException $e) {
                 $skipped++;
                 $errorDetail[] = sprintf('Fila %d: %s', $rowNumber, $e->getMessage());
+            } catch (UsernameAlreadyExistsException $e) {
+                $skipped++;
+                $errorDetail[] = sprintf('Fila %d: %s', $rowNumber, $e->getMessage());
+            } catch (DomainException $e) {
+                $errors++;
+                $errorDetail[] = sprintf('Fila %d: Error de validación: %s', $rowNumber, $e->getMessage());
             } catch (\InvalidArgumentException $e) {
                 $errors++;
                 $errorDetail[] = sprintf('Fila %d: Error de validación: %s', $rowNumber, $e->getMessage());

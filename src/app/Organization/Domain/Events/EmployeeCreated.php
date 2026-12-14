@@ -7,7 +7,7 @@ namespace App\Organization\Domain\Events;
 use App\Shared\Domain\Event\DomainEvent;
 
 /**
- * Se publica cuando un empleado es contratado (Employee::hire).
+ * Se publica cuando un empleado es contratado (Employee::register).
  *
  * Listeners típicos:
  *   - Notificar a RRHH por email.

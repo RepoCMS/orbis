@@ -45,7 +45,7 @@ final class CreateCustodyAssignmentHandlerTest extends TestCase
 
     private function makeActiveEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('12345678'),
             firstName: 'Juan Carlos',
@@ -61,7 +61,7 @@ final class CreateCustodyAssignmentHandlerTest extends TestCase
 
     private function makeInactiveEmployee(): Employee
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('87654321'),
             firstName: 'Pedro Antonio',

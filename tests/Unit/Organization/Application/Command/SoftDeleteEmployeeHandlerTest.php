@@ -26,7 +26,7 @@ final class SoftDeleteEmployeeHandlerTest extends TestCase
 
     private function makeInactiveEmployee(): Employee
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID_NUM),
             firstName:            'Juan Carlos',

@@ -28,7 +28,7 @@ final class DeactivateEmployeeHandlerTest extends TestCase
 
     private function makeExistingEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName:            'Juan Carlos',

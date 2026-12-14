@@ -40,7 +40,7 @@ final readonly class EmployeeResponse
             lastName:             $employee->lastName(),
             fullName:             $employee->fullName(),
             email:                (string) $employee->email(),
-            phoneNumber:          $employee->phoneNumber(),
+            phoneNumber:          (string) $employee->phoneNumber(),
             hiredAt:              $employee->hiredAt()->format('Y-m-d'),
             status:               $employee->status()->value,
             profile:              $employee->profile()->value,

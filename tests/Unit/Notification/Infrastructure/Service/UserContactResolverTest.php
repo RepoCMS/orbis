@@ -9,7 +9,6 @@ use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Identity\Domain\Entities\User;
 use App\Identity\Domain\Repositories\UserRepositoryInterface;
@@ -23,6 +22,7 @@ use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdentificationNumberValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -155,7 +155,7 @@ final class UserContactResolverTest extends TestCase
         $firstName = $parts[0];
         $lastName = $parts[1] ?? 'Doe';
 
-        return Employee::hire(
+        return Employee::register(
             new EmployeeIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FA1'),
             new EmployeeIdentificationNumberValueObject('1234567890'),
             $firstName,
@@ -178,7 +178,7 @@ final class UserContactResolverTest extends TestCase
             $firstName,
             $lastName,
             new ContactEmailValueObject($email),
-            new ContactPhoneNumberValueObject($phone),
+            new PhoneNumberValueObject($phone),
             new ContactRoleValueObject('ADMIN'),
             // userId is optional (nullable) - null means no linked user
             null,

@@ -16,18 +16,12 @@ use App\Identity\Application\Command\DeactivateUser\DeactivateUserCommand;
 use App\Identity\Application\Command\DeactivateUser\DeactivateUserHandler;
 use App\Identity\Application\Command\DisableUserMfa\DisableUserMfaCommand;
 use App\Identity\Application\Command\DisableUserMfa\DisableUserMfaHandler;
-use App\Identity\Application\Command\InviteContactToPortal\InviteContactToPortalCommand;
-use App\Identity\Application\Command\InviteContactToPortal\InviteContactToPortalHandler;
-use App\Identity\Application\Command\RegisterUser\RegisterUserCommand;
-use App\Identity\Application\Command\RegisterUser\RegisterUserHandler;
 use App\Identity\Application\Command\SoftDeleteUser\SoftDeleteUserCommand;
 use App\Identity\Application\Command\SoftDeleteUser\SoftDeleteUserHandler;
 use App\Identity\Application\Command\UnlockUser\UnlockUserCommand;
 use App\Identity\Application\Command\UnlockUser\UnlockUserHandler;
 use App\Identity\Application\Command\VerifyUser\VerifyUserCommand;
 use App\Identity\Application\Command\VerifyUser\VerifyUserHandler;
-use App\Identity\Application\Exception\ContactAlreadyHasAccessException;
-use App\Identity\Application\Exception\ContactNotFoundException;
 use App\Identity\Application\Exception\RoleNotFoundException;
 use App\Identity\Application\Exception\UsernameAlreadyExistsException;
 use App\Identity\Application\Exception\UserNotFoundException;
@@ -103,29 +97,6 @@ final class ApiIdentityUserController extends AbstractController
         ]);
     }
 
-    #[IsGranted('user.create')]
-    #[Route('', name: 'api_identity_users_create', methods: ['POST'])]
-    public function create(Request $request, RegisterUserHandler $handler): JsonResponse
-    {
-        $payload = $request->toArray();
-
-        try {
-            $userId = ($handler)(new RegisterUserCommand(
-                username:   trim((string) ($payload['username'] ?? '')),
-                rawPassword: (string) ($payload['password'] ?? ''),
-                roleId:     trim((string) ($payload['roleId'] ?? '')),
-            ));
-
-            return $this->json(['data' => ['id' => $userId]], Response::HTTP_CREATED);
-        } catch (UsernameAlreadyExistsException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (RoleNotFoundException $e) {
-            return $this->json(['error' => 'El rol especificado no existe.'], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (DomainException | \InvalidArgumentException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-    }
-
     #[IsGranted('user.view')]
     #[Route('/{id}', name: 'api_identity_users_show', methods: ['GET'])]
     public function show(string $id, FindUserByIdHandler $handler): JsonResponse
@@ -164,6 +135,8 @@ final class ApiIdentityUserController extends AbstractController
             return $this->json(['error' => 'Usuario no encontrado.'], Response::HTTP_NOT_FOUND);
         } catch (UsernameAlreadyExistsException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (RoleNotFoundException) {
+            return $this->json(['error' => 'El rol seleccionado no existe.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (DomainException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -251,35 +224,6 @@ final class ApiIdentityUserController extends AbstractController
         } catch (UserNotFoundException) {
             return $this->json(['error' => 'Usuario no encontrado.'], Response::HTTP_NOT_FOUND);
         } catch (DomainException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-    }
-
-    #[IsGranted('user.invite')]
-    #[Route('/invite-contact', name: 'api_identity_users_invite_contact', methods: ['POST'])]
-    public function inviteContact(Request $request, InviteContactToPortalHandler $handler): JsonResponse
-    {
-        $payload = $request->toArray();
-        $contactId = trim((string) ($payload['contactId'] ?? ''));
-
-        if ($contactId === '') {
-            return $this->json(
-                ['error' => 'El ID del contacto es requerido.'],
-                Response::HTTP_BAD_REQUEST,
-            );
-        }
-
-        try {
-            $userId = ($handler)(new InviteContactToPortalCommand($contactId));
-
-            return $this->json(['data' => ['id' => $userId]], Response::HTTP_CREATED);
-        } catch (ContactNotFoundException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_NOT_FOUND);
-        } catch (ContactAlreadyHasAccessException|RoleNotFoundException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (UsernameAlreadyExistsException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        } catch (\App\Shared\Exceptions\DomainException | \InvalidArgumentException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
     }

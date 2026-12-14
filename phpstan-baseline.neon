@@ -43,12 +43,6 @@ parameters:
 			path: src/app/Client/Domain/Entities/Terminal.php
 
 		-
-			message: '#^Result of callable App\\Client\\Application\\Command\\AddContact\\AddContactHandler \(void\) is used\.$#'
-			identifier: callable.void
-			count: 1
-			path: src/app/Client/Presentation/Http/ApiClientContactController.php
-
-		-
 			message: '#^Unknown parameter \$atmModelCode in call to App\\Client\\Application\\Command\\RegisterTerminal\\RegisterTerminalCommand constructor\.$#'
 			identifier: argument.unknown
 			count: 1
@@ -133,10 +127,34 @@ parameters:
 			path: src/app/Expense/Presentation/Http/ExpenseController.php
 
 		-
-			message: '#^Access to an undefined property App\\Identity\\Domain\\Entities\\User\:\:\$createdAt\.$#'
-			identifier: property.notFound
+			message: '#^Property App\\Identity\\Domain\\Entities\\User\:\:\$updatedAt \(DateTimeImmutable\|null\) is never assigned DateTimeImmutable so it can be removed from the property type\.$#'
+			identifier: property.unusedType
 			count: 1
-			path: src/app/Identity/Infrastructure/Console/DetectOrphanUsersCommand.php
+			path: src/app/Identity/Domain/Entities/User.php
+
+		-
+			message: '#^Property App\\Identity\\Domain\\Entities\\User\:\:\$updatedAt is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: src/app/Identity/Domain/Entities/User.php
+
+		-
+			message: '#^Property App\\Client\\Domain\\Entities\\Contact\:\:\$createdAt is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: src/app/Client/Domain/Entities/Contact.php
+
+		-
+			message: '#^Property App\\Client\\Domain\\Entities\\Contact\:\:\$updatedAt \(DateTimeImmutable\|null\) is never assigned DateTimeImmutable so it can be removed from the property type\.$#'
+			identifier: property.unusedType
+			count: 1
+			path: src/app/Client/Domain/Entities/Contact.php
+
+		-
+			message: '#^Property App\\Client\\Domain\\Entities\\Contact\:\:\$updatedAt is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: src/app/Client/Domain/Entities/Contact.php
 
 		-
 			message: '#^Constant App\\Identity\\Infrastructure\\Security\\LandingRouteResolver\:\:ROUTES_BY_PERMISSION is unused\.$#'
@@ -239,12 +257,6 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: src/app/Identity/Presentation/Http/MfaController.php
-
-		-
-			message: '#^Variable \$errors on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.variable
-			count: 1
-			path: src/app/Identity/Presentation/Http/UserController.php
 
 		-
 			message: '#^Caught class Doctrine\\ORM\\ORMException not found\.$#'

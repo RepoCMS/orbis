@@ -4,44 +4,48 @@ declare(strict_types=1);
 
 namespace App\Organization\Presentation\Http;
 
+use App\Identity\Application\Exception\RoleNotFoundException;
+use App\Identity\Application\Exception\UsernameAlreadyExistsException;
 use App\Organization\Application\Command\ApproveOvertime\ApproveOvertimeCommand;
 use App\Organization\Application\Command\ApproveOvertime\ApproveOvertimeHandler;
+use App\Organization\Application\Command\ApproveSpecialPermitRequest\ApproveSpecialPermitRequestCommand;
+use App\Organization\Application\Command\ApproveSpecialPermitRequest\ApproveSpecialPermitRequestHandler;
 use App\Organization\Application\Command\ApproveVacationRequest\ApproveVacationRequestCommand;
 use App\Organization\Application\Command\ApproveVacationRequest\ApproveVacationRequestHandler;
+use App\Organization\Application\Command\CancelSpecialPeriod\CancelSpecialPeriodCommand;
+use App\Organization\Application\Command\CancelSpecialPeriod\CancelSpecialPeriodHandler;
+use App\Organization\Application\Command\CancelSpecialPermitRequest\CancelSpecialPermitRequestCommand;
+use App\Organization\Application\Command\CancelSpecialPermitRequest\CancelSpecialPermitRequestHandler;
 use App\Organization\Application\Command\CancelVacationRequest\CancelVacationRequestCommand;
 use App\Organization\Application\Command\CancelVacationRequest\CancelVacationRequestHandler;
-use App\Organization\Application\Command\CompleteEmployeeSpecialPeriod\CompleteEmployeeSpecialPeriodCommand;
-use App\Organization\Application\Command\CompleteEmployeeSpecialPeriod\CompleteEmployeeSpecialPeriodHandler;
+use App\Organization\Application\Command\CompleteSpecialPeriod\CompleteSpecialPeriodCommand;
+use App\Organization\Application\Command\CompleteSpecialPeriod\CompleteSpecialPeriodHandler;
 use App\Organization\Application\Command\CorrectOvertime\CorrectOvertimeCommand;
 use App\Organization\Application\Command\CorrectOvertime\CorrectOvertimeHandler;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeCommand;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeHandler;
+use App\Organization\Application\Command\CreateSpecialPermitRequest\CreateSpecialPermitRequestCommand;
+use App\Organization\Application\Command\CreateSpecialPermitRequest\CreateSpecialPermitRequestHandler;
 use App\Organization\Application\Command\CreateVacationRequest\CreateVacationRequestCommand;
 use App\Organization\Application\Command\CreateVacationRequest\CreateVacationRequestHandler;
 use App\Organization\Application\Command\DeactivateEmployee\DeactivateEmployeeCommand;
 use App\Organization\Application\Command\DeactivateEmployee\DeactivateEmployeeHandler;
-use App\Organization\Application\Command\EditEmployeeSpecialPeriod\EditEmployeeSpecialPeriodCommand;
-use App\Organization\Application\Command\EditEmployeeSpecialPeriod\EditEmployeeSpecialPeriodHandler;
-use App\Organization\Application\Command\ProvisionEmployeeAccess\ProvisionEmployeeAccessCommand;
-use App\Organization\Application\Command\ProvisionEmployeeAccess\ProvisionEmployeeAccessHandler;
 use App\Organization\Application\Command\ReactivateEmployee\ReactivateEmployeeCommand;
 use App\Organization\Application\Command\ReactivateEmployee\ReactivateEmployeeHandler;
 use App\Organization\Application\Command\RegisterOvertime\RegisterOvertimeCommand;
 use App\Organization\Application\Command\RegisterOvertime\RegisterOvertimeHandler;
 use App\Organization\Application\Command\RejectOvertime\RejectOvertimeCommand;
 use App\Organization\Application\Command\RejectOvertime\RejectOvertimeHandler;
+use App\Organization\Application\Command\RejectSpecialPermitRequest\RejectSpecialPermitRequestCommand;
+use App\Organization\Application\Command\RejectSpecialPermitRequest\RejectSpecialPermitRequestHandler;
 use App\Organization\Application\Command\RejectVacationRequest\RejectVacationRequestCommand;
 use App\Organization\Application\Command\RejectVacationRequest\RejectVacationRequestHandler;
 use App\Organization\Application\Command\RequestOvertimeCorrection\RequestOvertimeCorrectionCommand;
 use App\Organization\Application\Command\RequestOvertimeCorrection\RequestOvertimeCorrectionHandler;
-use App\Organization\Application\Command\ScheduleEmployeeStandby\ScheduleEmployeeStandbyCommand;
-use App\Organization\Application\Command\ScheduleEmployeeStandby\ScheduleEmployeeStandbyHandler;
-use App\Organization\Application\Command\ScheduleEmployeeVacation\ScheduleEmployeeVacationCommand;
-use App\Organization\Application\Command\ScheduleEmployeeVacation\ScheduleEmployeeVacationHandler;
+use App\Organization\Application\Command\ScheduleStandbyPeriod\ScheduleStandbyPeriodCommand;
+use App\Organization\Application\Command\ScheduleStandbyPeriod\ScheduleStandbyPeriodHandler;
 use App\Organization\Application\Command\SoftDeleteEmployee\SoftDeleteEmployeeCommand;
 use App\Organization\Application\Command\SoftDeleteEmployee\SoftDeleteEmployeeHandler;
-use App\Organization\Application\Command\UnlinkUserFromEmployee\UnlinkUserFromEmployeeCommand;
-use App\Organization\Application\Command\UnlinkUserFromEmployee\UnlinkUserFromEmployeeHandler;
 use App\Organization\Application\Command\UpdateEmployee\UpdateEmployeeCommand;
 use App\Organization\Application\Command\UpdateEmployee\UpdateEmployeeHandler;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
@@ -56,6 +60,10 @@ use App\Organization\Application\Query\ListEmployeeSpecialPeriods\ListEmployeeSp
 use App\Organization\Application\Query\ListEmployeeSpecialPeriods\ListEmployeeSpecialPeriodsQuery;
 use App\Organization\Application\Query\ListOvertimeRecordsByEmployee\ListOvertimeRecordsByEmployeeHandler;
 use App\Organization\Application\Query\ListOvertimeRecordsByEmployee\ListOvertimeRecordsByEmployeeQuery;
+use App\Organization\Application\Query\ListSpecialPermitRequests\ListSpecialPermitRequestsHandler;
+use App\Organization\Application\Query\ListSpecialPermitRequests\ListSpecialPermitRequestsQuery;
+use App\Organization\Application\Query\ListStandbyPeriodsByEmployee\ListStandbyPeriodsByEmployeeHandler;
+use App\Organization\Application\Query\ListStandbyPeriodsByEmployee\ListStandbyPeriodsByEmployeeQuery;
 use App\Organization\Application\Query\ListVacationRequests\ListVacationRequestsHandler;
 use App\Organization\Application\Query\ListVacationRequests\ListVacationRequestsQuery;
 use App\Organization\Application\Query\ListVacationRequestsByEmployee\ListVacationRequestsByEmployeeHandler;
@@ -117,10 +125,17 @@ final class ApiOrganizationController extends AbstractController
                 email:                trim((string) ($payload['email'] ?? '')),
                 phoneNumber:          trim((string) ($payload['phoneNumber'] ?? '')),
                 hiredAt:              trim((string) ($payload['hiredAt'] ?? '')),
+                username:             trim((string) ($payload['username'] ?? '')),
+                rawPassword:          (string) ($payload['password'] ?? ''),
+                roleId:               trim((string) ($payload['roleId'] ?? '')),
                 profile:              trim((string) ($payload['profile'] ?? 'administrative')),
             ));
 
-            return $this->json(['data' => ['id' => $employeeId, 'hasUser' => false]], Response::HTTP_CREATED);
+            return $this->json(['data' => ['id' => $employeeId, 'hasUser' => true]], Response::HTTP_CREATED);
+        } catch (UsernameAlreadyExistsException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_CONFLICT);
+        } catch (RoleNotFoundException) {
+            return $this->json(['error' => 'El rol seleccionado no existe.'], Response::HTTP_UNPROCESSABLE_ENTITY);
         } catch (DomainException | \InvalidArgumentException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -243,40 +258,23 @@ final class ApiOrganizationController extends AbstractController
     }
 
     #[IsGranted('employee.update')]
-    #[Route('/employees/{id}/special-periods', name: 'api_organization_employees_periods_create', methods: ['POST'])]
-    public function createSpecialPeriod(
+    #[Route('/employees/{id}/standby', name: 'api_organization_employees_standby_create', methods: ['POST'])]
+    public function scheduleStandbyPeriod(
         string $id,
         Request $request,
-        ScheduleEmployeeVacationHandler $vacationHandler,
-        ScheduleEmployeeStandbyHandler $standbyHandler,
+        ScheduleStandbyPeriodHandler $handler,
     ): JsonResponse {
         $payload = $request->toArray();
-        $type = $payload['type'] ?? null;
-
-        if (!in_array($type, ['vacation', 'standby'], true)) {
-            return $this->json(
-                ['error' => 'El campo type debe ser "vacation" o "standby".'],
-                Response::HTTP_UNPROCESSABLE_ENTITY,
-            );
-        }
 
         try {
-            if ($type === 'vacation') {
-                ($vacationHandler)(new ScheduleEmployeeVacationCommand(
-                    employeeId: $id,
-                    startedAt:  trim((string) ($payload['startDate'] ?? '')),
-                    endedAt:    trim((string) ($payload['endDate'] ?? '')),
-                ));
-            } else {
-                ($standbyHandler)(new ScheduleEmployeeStandbyCommand(
-                    employeeId: $id,
-                    startedAt:  trim((string) ($payload['startDate'] ?? '')),
-                    endedAt:    trim((string) ($payload['endDate'] ?? '')),
-                    notes:      isset($payload['notes']) ? trim((string) $payload['notes']) : null,
-                ));
-            }
+            ($handler)(new ScheduleStandbyPeriodCommand(
+                employeeId: $id,
+                startDate:  trim((string) ($payload['startDate'] ?? '')),
+                endDate:    trim((string) ($payload['endDate'] ?? '')),
+                notes:      isset($payload['notes']) ? trim((string) $payload['notes']) : null,
+            ));
 
-            return $this->json(['data' => ['id' => $id, 'type' => $type]], Response::HTTP_CREATED);
+            return $this->json(['data' => ['employeeId' => $id, 'type' => 'standby']], Response::HTTP_CREATED);
         } catch (EmployeeNotFoundException) {
             return $this->json(['error' => 'Empleado no encontrado.'], Response::HTTP_NOT_FOUND);
         } catch (DomainException $e) {
@@ -284,17 +282,62 @@ final class ApiOrganizationController extends AbstractController
         }
     }
 
-    #[IsGranted('employee.update')]
-    #[Route('/employees/{id}/special-periods/{periodId}', name: 'api_organization_employees_periods_edit', methods: ['PATCH'])]
-    public function editSpecialPeriod(
+    #[IsGranted('employee.view')]
+    #[Route('/employees/{id}/standby', name: 'api_organization_employees_standby_list', methods: ['GET'])]
+    public function listStandbyPeriods(string $id, ListStandbyPeriodsByEmployeeHandler $handler): JsonResponse
+    {
+        return $this->json([
+            'data' => $handler(new ListStandbyPeriodsByEmployeeQuery($id)),
+        ]);
+    }
+
+    #[IsGranted('employee.create')]
+    #[Route('/employees/{id}/special-permits', name: 'api_organization_employees_special_permits_create', methods: ['POST'])]
+    public function createSpecialPermitRequest(
         string $id,
-        string $periodId,
         Request $request,
-        EditEmployeeSpecialPeriodHandler $handler,
+        CreateSpecialPermitRequestHandler $handler,
     ): JsonResponse {
         $payload = $request->toArray();
 
-        $type = $payload['type'] ?? null;
+        try {
+            $requestId = ($handler)(new CreateSpecialPermitRequestCommand(
+                employeeId:          $id,
+                type:                trim((string) ($payload['type'] ?? '')),
+                startDate:           trim((string) ($payload['startDate'] ?? '')),
+                endDate:             trim((string) ($payload['endDate'] ?? '')),
+                reason:              trim((string) ($payload['reason'] ?? '')),
+                requestedByEmployeeId: isset($payload['requestedBy']) ? trim((string) $payload['requestedBy']) : null,
+            ));
+
+            return $this->json(['data' => ['id' => $requestId]], Response::HTTP_CREATED);
+        } catch (EmployeeNotFoundException) {
+            return $this->json(['error' => 'Empleado no encontrado.'], Response::HTTP_NOT_FOUND);
+        } catch (DomainException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    #[IsGranted('employee.view')]
+    #[Route('/employees/{id}/special-permits', name: 'api_organization_employees_special_permits_list', methods: ['GET'])]
+    public function listSpecialPermitRequests(string $id, ListSpecialPermitRequestsHandler $handler): JsonResponse
+    {
+        return $this->json([
+            'data' => $handler(new ListSpecialPermitRequestsQuery($id)),
+        ]);
+    }
+
+    #[IsGranted('employee.update')]
+    #[Route('/employees/{id}/special-periods/{periodId}/cancel', name: 'api_organization_employees_periods_cancel', methods: ['POST'])]
+    public function cancelSpecialPeriod(
+        string $id,
+        string $periodId,
+        Request $request,
+        CancelSpecialPeriodHandler $handler,
+    ): JsonResponse {
+        $payload = $request->toArray();
+        $type = trim((string) ($payload['type'] ?? ''));
+
         if (!in_array($type, ['vacation', 'standby'], true)) {
             return $this->json(
                 ['error' => 'El campo type debe ser "vacation" o "standby".'],
@@ -303,16 +346,13 @@ final class ApiOrganizationController extends AbstractController
         }
 
         try {
-            ($handler)(new EditEmployeeSpecialPeriodCommand(
-                periodId:   $periodId,
-                employeeId: $id,
-                startedAt:  trim((string) ($payload['startedAt'] ?? '')),
-                endedAt:    trim((string) ($payload['endedAt'] ?? '')),
-                type:       $type,
-                notes:      isset($payload['notes']) ? trim((string) $payload['notes']) : null,
+            ($handler)(new CancelSpecialPeriodCommand(
+                periodType:             $type,
+                periodId:               $periodId,
+                cancelledByEmployeeId:  isset($payload['cancelledBy']) ? trim((string) $payload['cancelledBy']) : null,
             ));
 
-            return $this->json(['data' => ['id' => $periodId]]);
+            return $this->json(['data' => ['id' => $periodId, 'status' => 'cancelled']]);
         } catch (EmployeeNotFoundException) {
             return $this->json(['error' => 'Empleado no encontrado.'], Response::HTTP_NOT_FOUND);
         } catch (DomainException $e) {
@@ -326,20 +366,103 @@ final class ApiOrganizationController extends AbstractController
         string $id,
         string $periodId,
         Request $request,
-        CompleteEmployeeSpecialPeriodHandler $handler,
+        CompleteSpecialPeriodHandler $handler,
     ): JsonResponse {
         $payload = $request->toArray();
+        $type = trim((string) ($payload['type'] ?? ''));
+
+        if (!in_array($type, ['vacation', 'standby'], true)) {
+            return $this->json(
+                ['error' => 'El campo type debe ser "vacation" o "standby".'],
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
 
         try {
-            ($handler)(new CompleteEmployeeSpecialPeriodCommand(
-                periodId:     $periodId,
-                employeeId:   $id,
-                realEndDate:  isset($payload['realEndDate']) ? trim((string) $payload['realEndDate']) : null,
+            ($handler)(new CompleteSpecialPeriodCommand(
+                periodType:             $type,
+                periodId:               $periodId,
+                completedByEmployeeId:  isset($payload['completedBy']) ? trim((string) $payload['completedBy']) : null,
             ));
 
             return $this->json(['data' => ['id' => $periodId, 'status' => 'completed']]);
         } catch (EmployeeNotFoundException) {
             return $this->json(['error' => 'Empleado no encontrado.'], Response::HTTP_NOT_FOUND);
+        } catch (DomainException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    #[IsGranted('employee.update')]
+    #[Route('/special-permits/{id}/approve', name: 'api_organization_special_permits_approve', methods: ['POST'])]
+    public function approveSpecialPermitRequest(
+        string $id,
+        Request $request,
+        ApproveSpecialPermitRequestHandler $handler,
+    ): JsonResponse {
+        $payload = $request->toArray();
+        $reviewedBy = trim((string) ($payload['reviewedBy'] ?? ''));
+
+        if ($reviewedBy === '') {
+            return $this->json(
+                ['error' => 'El campo reviewedBy es obligatorio.'],
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
+
+        try {
+            ($handler)(new ApproveSpecialPermitRequestCommand(
+                requestId:             $id,
+                reviewedByEmployeeId:  $reviewedBy,
+            ));
+
+            return $this->json(['data' => ['id' => $id, 'status' => 'approved']]);
+        } catch (DomainException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    #[IsGranted('employee.update')]
+    #[Route('/special-permits/{id}/reject', name: 'api_organization_special_permits_reject', methods: ['POST'])]
+    public function rejectSpecialPermitRequest(
+        string $id,
+        Request $request,
+        RejectSpecialPermitRequestHandler $handler,
+    ): JsonResponse {
+        $payload = $request->toArray();
+        $reviewedBy = trim((string) ($payload['reviewedBy'] ?? ''));
+        $reason = trim((string) ($payload['reason'] ?? ''));
+
+        if ($reviewedBy === '' || $reason === '') {
+            return $this->json(
+                ['error' => 'Los campos reviewedBy y reason son obligatorios.'],
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
+
+        try {
+            ($handler)(new RejectSpecialPermitRequestCommand(
+                requestId:             $id,
+                reviewedByEmployeeId:  $reviewedBy,
+                reason:                $reason,
+            ));
+
+            return $this->json(['data' => ['id' => $id, 'status' => 'rejected']]);
+        } catch (DomainException $e) {
+            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+    }
+
+    #[IsGranted('employee.update')]
+    #[Route('/special-permits/{id}/cancel', name: 'api_organization_special_permits_cancel', methods: ['POST'])]
+    public function cancelSpecialPermitRequest(
+        string $id,
+        CancelSpecialPermitRequestHandler $handler,
+    ): JsonResponse {
+        try {
+            ($handler)(new CancelSpecialPermitRequestCommand(requestId: $id));
+
+            return $this->json(['data' => ['id' => $id, 'status' => 'cancelled']]);
         } catch (DomainException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
@@ -634,50 +757,6 @@ final class ApiOrganizationController extends AbstractController
             ));
 
             return $this->json(['data' => ['id' => $id, 'status' => 'pending']]);
-        } catch (DomainException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-    }
-
-    #[IsGranted('employee.manage')]
-    #[Route('/employees/{id}/provision-access', name: 'api_organization_employees_provision_access', methods: ['POST'])]
-    public function provisionEmployeeAccess(
-        string $id,
-        Request $request,
-        ProvisionEmployeeAccessHandler $handler,
-    ): JsonResponse {
-        $payload = $request->toArray();
-
-        try {
-            ($handler)(new ProvisionEmployeeAccessCommand(
-                employeeId: $id,
-                username:   trim((string) ($payload['username'] ?? '')),
-                rawPassword: (string) ($payload['password'] ?? ''),
-                roleId:     trim((string) ($payload['roleId'] ?? '')),
-            ));
-
-            return $this->json(['data' => ['id' => $id, 'hasUser' => true]]);
-        } catch (EmployeeNotFoundException) {
-            return $this->json(['error' => 'Empleado no encontrado.'], Response::HTTP_NOT_FOUND);
-        } catch (DomainException | \InvalidArgumentException $e) {
-            return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-    }
-
-    #[IsGranted('employee.update')]
-    #[Route('/employees/{id}/unlink-user', name: 'api_organization_employees_unlink_user', methods: ['POST'])]
-    public function unlinkEmployeeUser(
-        string $id,
-        UnlinkUserFromEmployeeHandler $handler,
-    ): JsonResponse {
-        try {
-            ($handler)(new UnlinkUserFromEmployeeCommand(
-                employeeId: $id,
-            ));
-
-            return $this->json(['data' => ['id' => $id, 'hasUser' => false]]);
-        } catch (EmployeeNotFoundException) {
-            return $this->json(['error' => 'Empleado no encontrado.'], Response::HTTP_NOT_FOUND);
         } catch (DomainException $e) {
             return $this->json(['error' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
         }

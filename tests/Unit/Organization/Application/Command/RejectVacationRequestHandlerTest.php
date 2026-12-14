@@ -42,7 +42,7 @@ final class RejectVacationRequestHandlerTest extends TestCase
 
         $employeeRepo = $this->createMock(EmployeeRepositoryInterface::class);
         $employeeRepo->method('findById')->willReturn(
-            Employee::hire(
+            Employee::register(
                 id: EmployeeIdValueObject::fromString(self::REVIEWER_ID),
                 identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
                 firstName: 'Revisor Test',

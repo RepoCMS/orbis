@@ -28,7 +28,7 @@ final class RegisterOvertimeHandlerTest extends TestCase
 
     private function makeActiveEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             firstName:            'Juan Carlos',

@@ -87,7 +87,7 @@ final class CreateTransferHandlerTest extends TestCase
 
     private function makeNonTechnicianEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('12345678'),
             firstName: 'Admin',

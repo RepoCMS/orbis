@@ -42,6 +42,9 @@
         <testsuite name="Support">
             <directory>tests/Unit/Support</directory>
         </testsuite>
+        <testsuite name="Shared">
+            <directory>tests/Unit/Shared</directory>
+        </testsuite>
         <testsuite name="Integration">
             <directory>tests/Integration</directory>
         </testsuite>

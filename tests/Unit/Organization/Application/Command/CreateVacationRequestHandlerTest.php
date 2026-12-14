@@ -8,16 +8,20 @@ use App\Organization\Application\Command\CreateVacationRequest\CreateVacationReq
 use App\Organization\Application\Command\CreateVacationRequest\CreateVacationRequestHandler;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
 use App\Organization\Domain\Entities\Employee;
+use App\Organization\Domain\Entities\VacationPeriod;
 use App\Organization\Domain\Entities\VacationRequest;
 use App\Organization\Domain\Enums\EmployeeProfile;
 use App\Organization\Domain\Events\VacationRequested;
 use App\Organization\Domain\Exceptions\VacationRequestException;
 use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
-use App\Organization\Domain\Repositories\EmployeeSpecialPeriodRepositoryInterface;
+use App\Organization\Domain\Repositories\StandbyPeriodRepositoryInterface;
+use App\Organization\Domain\Repositories\VacationPeriodRepositoryInterface;
 use App\Organization\Domain\Repositories\VacationRequestRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdentificationNumberValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
+use App\Organization\Domain\ValueObjects\VacationPeriodIdValueObject;
+use App\Organization\Domain\ValueObjects\VacationRequestIdValueObject;
 use App\Shared\Domain\Event\DomainEventPublisherInterface;
 use App\Shared\Domain\Service\IdGeneratorInterface;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +34,7 @@ final class CreateVacationRequestHandlerTest extends TestCase
 
     private function makeActiveEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             id:                   new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             firstName:            'Juan Carlos',
@@ -42,18 +46,38 @@ final class CreateVacationRequestHandlerTest extends TestCase
         );
     }
 
+    private function makeHandler(
+        EmployeeRepositoryInterface $employeeRepo,
+        VacationRequestRepositoryInterface $vacationRepo,
+        VacationPeriodRepositoryInterface $vacationPeriodRepo,
+        StandbyPeriodRepositoryInterface $standbyPeriodRepo,
+        IdGeneratorInterface $idGenerator,
+        DomainEventPublisherInterface $publisher,
+    ): CreateVacationRequestHandler {
+        return new CreateVacationRequestHandler(
+            $employeeRepo,
+            $vacationRepo,
+            $vacationPeriodRepo,
+            $standbyPeriodRepo,
+            $idGenerator,
+            $publisher,
+        );
+    }
+
     public function testCreatesVacationRequestSuccessfully(): void
     {
         $employeeRepo       = $this->createMock(EmployeeRepositoryInterface::class);
         $vacationRepo       = $this->createMock(VacationRequestRepositoryInterface::class);
-        $periodRepo         = $this->createMock(EmployeeSpecialPeriodRepositoryInterface::class);
+        $vacationPeriodRepo = $this->createMock(VacationPeriodRepositoryInterface::class);
+        $standbyPeriodRepo  = $this->createMock(StandbyPeriodRepositoryInterface::class);
         $idGenerator        = $this->createMock(IdGeneratorInterface::class);
         $publisher          = $this->createMock(DomainEventPublisherInterface::class);
 
         $employee = $this->makeActiveEmployee();
         $employeeRepo->method('findById')->willReturn($employee);
         $idGenerator->method('generate')->willReturn(self::GENERATED_REQUEST_ID);
-        $periodRepo->method('findOverlappingByEmployee')->willReturn([]);
+        $vacationPeriodRepo->method('findOverlapping')->willReturn(null);
+        $standbyPeriodRepo->method('findOverlapping')->willReturn(null);
         $vacationRepo->method('findPendingByEmployee')->willReturn([]);
 
         $savedRequest = null;
@@ -67,10 +91,11 @@ final class CreateVacationRequestHandlerTest extends TestCase
             ->method('publish')
             ->with($this->isInstanceOf(VacationRequested::class));
 
-        $handler = new CreateVacationRequestHandler(
+        $handler = $this->makeHandler(
             $employeeRepo,
             $vacationRepo,
-            $periodRepo,
+            $vacationPeriodRepo,
+            $standbyPeriodRepo,
             $idGenerator,
             $publisher,
         );
@@ -91,16 +116,18 @@ final class CreateVacationRequestHandlerTest extends TestCase
     {
         $employeeRepo       = $this->createMock(EmployeeRepositoryInterface::class);
         $vacationRepo       = $this->createMock(VacationRequestRepositoryInterface::class);
-        $periodRepo         = $this->createMock(EmployeeSpecialPeriodRepositoryInterface::class);
+        $vacationPeriodRepo = $this->createMock(VacationPeriodRepositoryInterface::class);
+        $standbyPeriodRepo  = $this->createMock(StandbyPeriodRepositoryInterface::class);
         $idGenerator        = $this->createMock(IdGeneratorInterface::class);
         $publisher          = $this->createMock(DomainEventPublisherInterface::class);
 
         $employeeRepo->method('findById')->willReturn(null);
 
-        $handler = new CreateVacationRequestHandler(
+        $handler = $this->makeHandler(
             $employeeRepo,
             $vacationRepo,
-            $periodRepo,
+            $vacationPeriodRepo,
+            $standbyPeriodRepo,
             $idGenerator,
             $publisher,
         );
@@ -118,7 +145,8 @@ final class CreateVacationRequestHandlerTest extends TestCase
     {
         $employeeRepo       = $this->createMock(EmployeeRepositoryInterface::class);
         $vacationRepo       = $this->createMock(VacationRequestRepositoryInterface::class);
-        $periodRepo         = $this->createMock(EmployeeSpecialPeriodRepositoryInterface::class);
+        $vacationPeriodRepo = $this->createMock(VacationPeriodRepositoryInterface::class);
+        $standbyPeriodRepo  = $this->createMock(StandbyPeriodRepositoryInterface::class);
         $idGenerator        = $this->createMock(IdGeneratorInterface::class);
         $publisher          = $this->createMock(DomainEventPublisherInterface::class);
 
@@ -126,10 +154,11 @@ final class CreateVacationRequestHandlerTest extends TestCase
         $employee->terminate();
         $employeeRepo->method('findById')->willReturn($employee);
 
-        $handler = new CreateVacationRequestHandler(
+        $handler = $this->makeHandler(
             $employeeRepo,
             $vacationRepo,
-            $periodRepo,
+            $vacationPeriodRepo,
+            $standbyPeriodRepo,
             $idGenerator,
             $publisher,
         );
@@ -148,7 +177,8 @@ final class CreateVacationRequestHandlerTest extends TestCase
     {
         $employeeRepo       = $this->createMock(EmployeeRepositoryInterface::class);
         $vacationRepo       = $this->createMock(VacationRequestRepositoryInterface::class);
-        $periodRepo         = $this->createMock(EmployeeSpecialPeriodRepositoryInterface::class);
+        $vacationPeriodRepo = $this->createMock(VacationPeriodRepositoryInterface::class);
+        $standbyPeriodRepo  = $this->createMock(StandbyPeriodRepositoryInterface::class);
         $idGenerator        = $this->createMock(IdGeneratorInterface::class);
         $publisher          = $this->createMock(DomainEventPublisherInterface::class);
 
@@ -156,21 +186,20 @@ final class CreateVacationRequestHandlerTest extends TestCase
         $employeeRepo->method('findById')->willReturn($employee);
         $idGenerator->method('generate')->willReturn(self::GENERATED_REQUEST_ID);
 
-        $overlapping = [
-            \App\Organization\Domain\Entities\EmployeeSpecialPeriod::schedule(
-                id:         new \App\Organization\Domain\ValueObjects\EmployeeSpecialPeriodIdValueObject('01DXZ6NDEKTSV4RRFFQ69G5ABC'),
-                employeeId: new EmployeeIdValueObject(self::EMPLOYEE_ID),
-                type:       \App\Organization\Domain\Enums\EmployeeSpecialPeriodType::VACATION,
-                startedAt:  new \DateTimeImmutable('+10 days'),
-                endedAt:    new \DateTimeImmutable('+15 days'),
-            ),
-        ];
-        $periodRepo->method('findOverlappingByEmployee')->willReturn($overlapping);
+        $overlapping = VacationPeriod::schedule(
+            id:         new VacationPeriodIdValueObject('01HZ0000000000000000000009'),
+            employeeId: new EmployeeIdValueObject(self::EMPLOYEE_ID),
+            startDate:  new \DateTimeImmutable('2027-06-01'),
+            endDate:    new \DateTimeImmutable('2027-06-10'),
+        );
+        $vacationPeriodRepo->method('findOverlapping')->willReturn($overlapping);
+        $standbyPeriodRepo->method('findOverlapping')->willReturn(null);
 
-        $handler = new CreateVacationRequestHandler(
+        $handler = $this->makeHandler(
             $employeeRepo,
             $vacationRepo,
-            $periodRepo,
+            $vacationPeriodRepo,
+            $standbyPeriodRepo,
             $idGenerator,
             $publisher,
         );
@@ -189,27 +218,30 @@ final class CreateVacationRequestHandlerTest extends TestCase
     {
         $employeeRepo       = $this->createMock(EmployeeRepositoryInterface::class);
         $vacationRepo       = $this->createMock(VacationRequestRepositoryInterface::class);
-        $periodRepo         = $this->createMock(EmployeeSpecialPeriodRepositoryInterface::class);
+        $vacationPeriodRepo = $this->createMock(VacationPeriodRepositoryInterface::class);
+        $standbyPeriodRepo  = $this->createMock(StandbyPeriodRepositoryInterface::class);
         $idGenerator        = $this->createMock(IdGeneratorInterface::class);
         $publisher          = $this->createMock(DomainEventPublisherInterface::class);
 
         $employee = $this->makeActiveEmployee();
         $employeeRepo->method('findById')->willReturn($employee);
         $idGenerator->method('generate')->willReturn(self::GENERATED_REQUEST_ID);
-        $periodRepo->method('findOverlappingByEmployee')->willReturn([]);
+        $vacationPeriodRepo->method('findOverlapping')->willReturn(null);
+        $standbyPeriodRepo->method('findOverlapping')->willReturn(null);
 
-        $pendingRequest = \App\Organization\Domain\Entities\VacationRequest::request(
-            id:         new \App\Organization\Domain\ValueObjects\VacationRequestIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FAB'),
+        $pendingRequest = VacationRequest::request(
+            id:         new VacationRequestIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FAB'),
             employeeId: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             startDate:  new \DateTimeImmutable('2027-06-01'),
             endDate:    new \DateTimeImmutable('2027-06-10'),
         );
         $vacationRepo->method('findPendingByEmployee')->willReturn([$pendingRequest]);
 
-        $handler = new CreateVacationRequestHandler(
+        $handler = $this->makeHandler(
             $employeeRepo,
             $vacationRepo,
-            $periodRepo,
+            $vacationPeriodRepo,
+            $standbyPeriodRepo,
             $idGenerator,
             $publisher,
         );

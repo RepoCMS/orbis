@@ -21,7 +21,7 @@ final class UpdateEmployeeHandlerTest extends TestCase
 
     public function testUpdatesEmployee(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id: EmployeeIdValueObject::fromString(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1710034065'),
             firstName: 'Juan Carlos',

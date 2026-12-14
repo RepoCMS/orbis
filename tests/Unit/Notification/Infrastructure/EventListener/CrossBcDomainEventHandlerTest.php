@@ -19,6 +19,7 @@ use App\Expense\Domain\Events\ExpenseItemRejected;
 use App\Identity\Domain\Events\PasswordResetCompleted;
 use App\Identity\Domain\Events\UserAccountActivated;
 use App\Identity\Domain\Events\UserRegistered;
+use App\Identity\Domain\Repositories\UserRepositoryInterface;
 use App\Inventory\Domain\Events\EmergencyPartUsed;
 use App\Inventory\Domain\Events\PartInstalled;
 use App\Inventory\Domain\Events\PartRemoved;
@@ -44,8 +45,8 @@ use App\Notification\Domain\Services\ContactResolverInterface;
 use App\Notification\Domain\ValueObjects\NotificationTemplateIdValueObject;
 use App\Notification\Infrastructure\Messenger\Handler\CrossBcDomainEventHandler;
 use App\Notification\Infrastructure\Service\NotificationDispatcher;
-use App\Organization\Domain\Events\SpecialPeriodAutoProcessed;
-use App\Organization\Domain\Events\SpecialPeriodScheduled;
+use App\Organization\Domain\Events\EmployeeRestored;
+use App\Organization\Domain\Events\VacationPeriodStarted;
 use App\Shared\Application\Service\TransactionManagerInterface;
 use App\Shared\Domain\Event\DomainEventPublisherInterface;
 use App\Shared\Domain\Service\IdGeneratorInterface;
@@ -137,6 +138,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
 
         return new DeactivateContactHandler(
             $contactRepo,
+            $this->createStub(UserRepositoryInterface::class),
             $this->createStub(DomainEventPublisherInterface::class),
         );
     }
@@ -147,6 +149,7 @@ final class CrossBcDomainEventHandlerTest extends TestCase
 
         return new ReactivateContactHandler(
             $contactRepo,
+            $this->createStub(UserRepositoryInterface::class),
             $this->createStub(DomainEventPublisherInterface::class),
         );
     }
@@ -156,7 +159,11 @@ final class CrossBcDomainEventHandlerTest extends TestCase
         $contactRepo = $this->createMock(ContactRepositoryInterface::class);
         $transactionManager = $this->createStub(TransactionManagerInterface::class);
 
-        return new SoftDeleteContactHandler($contactRepo, $transactionManager);
+        return new SoftDeleteContactHandler(
+            $contactRepo,
+            $this->createStub(UserRepositoryInterface::class),
+            $transactionManager,
+        );
     }
 
     private function createHandler(
@@ -664,12 +671,14 @@ final class CrossBcDomainEventHandlerTest extends TestCase
 
     // --- T5.5: Organization Event Subscriber (1 event) ------------
 
-    public function testHandlesSpecialPeriodScheduled(): void
+    public function testHandlesVacationPeriodStarted(): void
     {
-        $event = new SpecialPeriodScheduled(
+        $event = new VacationPeriodStarted(
             periodId: '01ARZ3NDEKTSV4RRFFQ69G5FH1',
             employeeId: '01ARZ3NDEKTSV4RRFFQ69G5FC1',
-            type: 'vacation',
+            startDate: '2027-07-01',
+            endDate: '2027-07-15',
+            status: 'in_progress',
         );
 
         $messageBus = $this->createMessageBusExpectingDispatches(3);
@@ -771,12 +780,9 @@ final class CrossBcDomainEventHandlerTest extends TestCase
             $this->createStub(MessageBusInterface::class),
         );
 
-        // Use SpecialPeriodAutoProcessed which is NOT handled by CrossBcDomainEventHandler
-        $unhandledEvent = new SpecialPeriodAutoProcessed(
-            periodId: '01PR0PR0PR0PR0PR0PR0PR0PR0',
+        // Use EmployeeRestored which is NOT handled by CrossBcDomainEventHandler
+        $unhandledEvent = new EmployeeRestored(
             employeeId: '01EMP0EMP0EMP0EMP0EMP0EMP0EMP0',
-            type: 'vacation',
-            transition: 'started',
         );
 
         $handler = new CrossBcDomainEventHandler(

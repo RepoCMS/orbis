@@ -30,8 +30,6 @@ use App\Identity\Application\Query\FindUserById\FindUserByIdHandler;
 use App\Identity\Application\Query\FindUserById\FindUserByIdQuery;
 use App\Identity\Application\Query\ListRoles\ListRolesHandler;
 use App\Identity\Application\Query\ListRoles\ListRolesQuery;
-use App\Identity\Application\Query\ListUsers\ListUsersHandler;
-use App\Identity\Application\Query\ListUsers\ListUsersQuery;
 use App\Organization\Application\Query\ListServiceZones\ListServiceZonesHandler;
 use App\Organization\Application\Query\ListServiceZones\ListServiceZonesQuery;
 use App\Shared\Exceptions\DomainException;
@@ -116,7 +114,6 @@ final class ClientController extends AbstractController
         FindClientByIdHandler $findClient,
         FindContactsByClientHandler $findContacts,
         FindUserByIdHandler $findUser,
-        ListUsersHandler $listUsers,
         ListRolesHandler $listRoles,
         ListSitesByClientHandler $listSites,
         ListServiceZonesHandler $listZones,
@@ -150,7 +147,6 @@ final class ClientController extends AbstractController
             'client'                 => $client,
             'contacts'               => $contacts,
             'linkedUsersByContactId' => $linkedUsersByContactId,
-            'availableUsers'         => $listUsers(new ListUsersQuery()),
             'rolesById'              => $rolesById,
             'sites'                  => $listSites(new ListSitesByClientQuery($id)),
             'serviceZones'           => $listZones(new ListServiceZonesQuery(onlyActive: true)),

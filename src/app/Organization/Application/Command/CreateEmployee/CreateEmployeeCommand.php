@@ -13,6 +13,9 @@ final readonly class CreateEmployeeCommand
         public string $email,
         public string $phoneNumber,
         public string $hiredAt,
+        public string $username,
+        public string $rawPassword,
+        public string $roleId,
         public string $profile = 'administrative',
     ) {
     }

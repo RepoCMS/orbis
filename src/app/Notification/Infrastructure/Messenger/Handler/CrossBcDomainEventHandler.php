@@ -17,13 +17,10 @@ use App\Client\Domain\Events\ClientReactivated;
 use App\Client\Domain\Events\ClientSaleOrderCompleted;
 use App\Client\Domain\Events\ClientSaleOrderCreated;
 use App\Client\Domain\Events\ClientUpdated;
-use App\Client\Domain\Events\ContactAccessProvisioned;
 use App\Client\Domain\Events\ContactAdded;
 use App\Client\Domain\Events\ContactDeactivated;
 use App\Client\Domain\Events\ContactReactivated;
 use App\Client\Domain\Events\ContactUpdated;
-use App\Client\Domain\Events\ContactUserLinked;
-use App\Client\Domain\Events\ContactUserUnlinked;
 use App\Client\Domain\Events\ContractCancelled;
 use App\Client\Domain\Events\ContractCreated;
 use App\Client\Domain\Events\ContractUpdated;
@@ -51,7 +48,6 @@ use App\Expense\Domain\Events\ExpenseItemRejected;
 use App\Expense\Domain\Events\ExpenseResubmitted;
 use App\Expense\Domain\Events\ExpenseSubmitted;
 use App\Identity\Domain\Events\AdminSeeded;
-use App\Identity\Domain\Events\ContactLinked;
 use App\Identity\Domain\Events\EmployeeRegistered;
 use App\Identity\Domain\Events\MfaDisabledByAdmin;
 use App\Identity\Domain\Events\MfaSetupCompleted;
@@ -87,13 +83,10 @@ use App\Notification\Domain\Enums\EventType;
 use App\Notification\Domain\Enums\RecipientType;
 use App\Notification\Infrastructure\Service\NotificationDispatcher;
 use App\Organization\Domain\Events\CityTransferred;
-use App\Organization\Domain\Events\EmployeeAccessProvisioned;
 use App\Organization\Domain\Events\EmployeeCreated;
 use App\Organization\Domain\Events\EmployeeDeactivated;
 use App\Organization\Domain\Events\EmployeeDeleted;
 use App\Organization\Domain\Events\EmployeeReactivated;
-use App\Organization\Domain\Events\EmployeeUserLinked;
-use App\Organization\Domain\Events\EmployeeUserUnlinked;
 use App\Organization\Domain\Events\OvertimeApproved;
 use App\Organization\Domain\Events\OvertimeCorrected;
 use App\Organization\Domain\Events\OvertimeRegistered;
@@ -102,12 +95,18 @@ use App\Organization\Domain\Events\OvertimeReviewRequested;
 use App\Organization\Domain\Events\ServiceZoneCreated;
 use App\Organization\Domain\Events\ServiceZoneDeactivated;
 use App\Organization\Domain\Events\ServiceZoneReactivated;
-use App\Organization\Domain\Events\SpecialPeriodCancelled;
-use App\Organization\Domain\Events\SpecialPeriodCompleted;
-use App\Organization\Domain\Events\SpecialPeriodEdited;
-use App\Organization\Domain\Events\SpecialPeriodScheduled;
+use App\Organization\Domain\Events\SpecialPermitApproved;
+use App\Organization\Domain\Events\SpecialPermitCancelled;
+use App\Organization\Domain\Events\SpecialPermitRejected;
+use App\Organization\Domain\Events\SpecialPermitRequested;
+use App\Organization\Domain\Events\StandbyCancelled;
+use App\Organization\Domain\Events\StandbyCompleted;
+use App\Organization\Domain\Events\StandbyScheduled;
 use App\Organization\Domain\Events\VacationApproved;
 use App\Organization\Domain\Events\VacationCancelled;
+use App\Organization\Domain\Events\VacationPeriodCancelled;
+use App\Organization\Domain\Events\VacationPeriodCompleted;
+use App\Organization\Domain\Events\VacationPeriodStarted;
 use App\Organization\Domain\Events\VacationRejected;
 use App\Organization\Domain\Events\VacationRequested;
 use App\Shared\Infrastructure\Messenger\Message\DomainEventMessage;
@@ -159,7 +158,8 @@ final readonly class CrossBcDomainEventHandler
     {
         match ($message->eventClass) {
             // Organization
-            SpecialPeriodScheduled::class => $this->onSpecialPeriodScheduled($message),
+            VacationPeriodStarted::class => $this->onVacationPeriodStarted($message),
+            StandbyScheduled::class => $this->onStandbyScheduled($message),
 
             // Inventory
             StockBelowThreshold::class => $this->onStockBelowThreshold($message),
@@ -185,7 +185,6 @@ final readonly class CrossBcDomainEventHandler
             RoleDeleted::class => $this->onRoleDeleted($message),
             RolePermissionsUpdated::class => $this->onRolePermissionsUpdated($message),
             EmployeeRegistered::class => $this->onEmployeeRegistered($message),
-            ContactLinked::class => $this->onContactLinked($message),
             AdminSeeded::class => $this->onAdminSeeded($message),
 
             // Expense
@@ -238,9 +237,6 @@ final readonly class CrossBcDomainEventHandler
             EmployeeReactivated::class => $this->onEmployeeReactivated($message),
             EmployeeDeactivated::class => $this->onEmployeeDeactivated($message),
             EmployeeDeleted::class => $this->onEmployeeDeleted($message),
-            EmployeeUserLinked::class => $this->onEmployeeUserLinked($message),
-            EmployeeUserUnlinked::class => $this->onEmployeeUserUnlinked($message),
-            EmployeeAccessProvisioned::class => $this->onEmployeeAccessProvisioned($message),
             VacationRequested::class => $this->onVacationRequested($message),
             VacationApproved::class => $this->onVacationApproved($message),
             VacationCancelled::class => $this->onVacationCancelled($message),
@@ -259,9 +255,14 @@ final readonly class CrossBcDomainEventHandler
             ServiceZoneReactivated::class => $this->onServiceZoneReactivated($message),
 
             // Organization - Special periods
-            SpecialPeriodCancelled::class => $this->onSpecialPeriodCancelled($message),
-            SpecialPeriodCompleted::class => $this->onSpecialPeriodCompleted($message),
-            SpecialPeriodEdited::class => $this->onSpecialPeriodEdited($message),
+            VacationPeriodCompleted::class => $this->onVacationPeriodCompleted($message),
+            VacationPeriodCancelled::class => $this->onVacationPeriodCancelled($message),
+            StandbyCompleted::class => $this->onStandbyCompleted($message),
+            StandbyCancelled::class => $this->onStandbyCancelled($message),
+            SpecialPermitRequested::class => $this->onSpecialPermitRequested($message),
+            SpecialPermitApproved::class => $this->onSpecialPermitApproved($message),
+            SpecialPermitRejected::class => $this->onSpecialPermitRejected($message),
+            SpecialPermitCancelled::class => $this->onSpecialPermitCancelled($message),
 
             // Organization - Cities
             CityTransferred::class => $this->onCityTransferred($message),
@@ -275,9 +276,6 @@ final readonly class CrossBcDomainEventHandler
             ContactUpdated::class => $this->onContactUpdated($message),
             ContactDeactivated::class => $this->onContactDeactivated($message),
             ContactReactivated::class => $this->onContactReactivated($message),
-            ContactUserLinked::class => $this->onContactUserLinked($message),
-            ContactUserUnlinked::class => $this->onContactUserUnlinked($message),
-            ContactAccessProvisioned::class => $this->onContactAccessProvisioned($message),
             TerminalRegistered::class => $this->onTerminalRegistered($message),
             TerminalUpdated::class => $this->onTerminalUpdated($message),
             TerminalDeactivated::class => $this->onTerminalDeactivated($message),
@@ -303,9 +301,9 @@ final readonly class CrossBcDomainEventHandler
         };
     }
 
-    private function onSpecialPeriodScheduled(DomainEventMessage $message): void
+    private function onVacationPeriodStarted(DomainEventMessage $message): void
     {
-        /** @var SpecialPeriodScheduled $event */
+        /** @var VacationPeriodStarted $event */
         $event = $message->restoreEvent();
 
         $this->dispatcher->dispatchForEvent(
@@ -313,12 +311,38 @@ final readonly class CrossBcDomainEventHandler
             recipients: [
                 ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
             ],
-            subject: 'Periodo especial programado',
-            bodyTemplate: 'Se ha programado un período especial de tipo {{type}} para el empleado.',
+            subject: 'Vacaciones iniciadas',
+            bodyTemplate: 'Han comenzado las vacaciones del empleado hasta el {{endDate}}.',
             templateVars: [
                 'periodId' => $event->periodId,
                 'employeeId' => $event->employeeId,
-                'type' => $event->type,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'type' => 'vacation',
+            ],
+            referenceType: 'special_period',
+            referenceId: $event->periodId,
+        );
+    }
+
+    private function onStandbyScheduled(DomainEventMessage $message): void
+    {
+        /** @var StandbyScheduled $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::EMPLOYEE_SPECIAL_PERIOD_STARTING,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Standby programado',
+            bodyTemplate: 'Se ha programado un standby desde {{startDate}} hasta {{endDate}}.',
+            templateVars: [
+                'periodId' => $event->periodId,
+                'employeeId' => $event->employeeId,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'type' => 'standby',
             ],
             referenceType: 'special_period',
             referenceId: $event->periodId,
@@ -365,72 +389,6 @@ final readonly class CrossBcDomainEventHandler
             bodyTemplate: 'El empleado ha sido desactivado.',
             templateVars: [
                 'employeeId' => $event->employeeId,
-            ],
-            referenceType: 'employee',
-            referenceId: $event->employeeId,
-        );
-    }
-
-    private function onEmployeeUserLinked(DomainEventMessage $message): void
-    {
-        /** @var EmployeeUserLinked $event */
-        $event = $message->restoreEvent();
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::EMPLOYEE_USER_LINKED,
-            recipients: [
-                ['type' => RecipientType::USER, 'id' => $event->userId],
-            ],
-            subject: 'Usuario vinculado a empleado',
-            bodyTemplate: 'Se ha vinculado el usuario al empleado.',
-            templateVars: [
-                'employeeId' => $event->employeeId,
-                'userId' => $event->userId,
-            ],
-            referenceType: 'employee',
-            referenceId: $event->employeeId,
-        );
-    }
-
-    private function onEmployeeUserUnlinked(DomainEventMessage $message): void
-    {
-        /** @var EmployeeUserUnlinked $event */
-        $event = $message->restoreEvent();
-
-        $recipients = [];
-        if ($event->userId !== null) {
-            $recipients[] = ['type' => RecipientType::USER, 'id' => $event->userId];
-        }
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::EMPLOYEE_USER_UNLINKED,
-            recipients: $recipients,
-            subject: 'Usuario desvinculado de empleado',
-            bodyTemplate: 'Se ha desvinculado el usuario del empleado. El acceso al sistema ha sido removido.',
-            templateVars: [
-                'employeeId' => $event->employeeId,
-                'userId' => $event->userId ?? '',
-            ],
-            referenceType: 'employee',
-            referenceId: $event->employeeId,
-        );
-    }
-
-    private function onEmployeeAccessProvisioned(DomainEventMessage $message): void
-    {
-        /** @var EmployeeAccessProvisioned $event */
-        $event = $message->restoreEvent();
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::EMPLOYEE_ACCESS_PROVISIONED,
-            recipients: [
-                ['type' => RecipientType::USER, 'id' => $event->userId],
-            ],
-            subject: 'Acceso al sistema provisionado',
-            bodyTemplate: 'Se ha creado y vinculado su cuenta de acceso al sistema.',
-            templateVars: [
-                'employeeId' => $event->employeeId,
-                'userId' => $event->userId,
             ],
             referenceType: 'employee',
             referenceId: $event->employeeId,
@@ -751,74 +709,197 @@ final readonly class CrossBcDomainEventHandler
         );
     }
 
-    private function onSpecialPeriodCancelled(DomainEventMessage $message): void
+    private function onVacationPeriodCompleted(DomainEventMessage $message): void
     {
-        /** @var SpecialPeriodCancelled $event */
+        /** @var VacationPeriodCompleted $event */
         $event = $message->restoreEvent();
-
-        $recipients = [];
-        if ($event->userId !== null) {
-            $recipients[] = ['type' => RecipientType::USER, 'id' => $event->userId];
-        }
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::SPECIAL_PERIOD_CANCELLED,
-            recipients: $recipients,
-            subject: 'Período especial cancelado',
-            bodyTemplate: 'El período especial ha sido cancelado.',
-            templateVars: [
-                'periodId' => $event->periodId,
-                'employeeId' => $event->employeeId,
-            ],
-            referenceType: 'special_period',
-            referenceId: $event->periodId,
-        );
-    }
-
-    private function onSpecialPeriodCompleted(DomainEventMessage $message): void
-    {
-        /** @var SpecialPeriodCompleted $event */
-        $event = $message->restoreEvent();
-
-        $recipients = [];
-        if ($event->userId !== null) {
-            $recipients[] = ['type' => RecipientType::USER, 'id' => $event->userId];
-        }
 
         $this->dispatcher->dispatchForEvent(
             eventType: EventType::SPECIAL_PERIOD_COMPLETED,
-            recipients: $recipients,
-            subject: 'Período especial completado',
-            bodyTemplate: 'El período especial ha sido completado.',
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Vacaciones completadas',
+            bodyTemplate: 'Las vacaciones del empleado han finalizado.',
             templateVars: [
                 'periodId' => $event->periodId,
                 'employeeId' => $event->employeeId,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'type' => 'vacation',
             ],
             referenceType: 'special_period',
             referenceId: $event->periodId,
         );
     }
 
-    private function onSpecialPeriodEdited(DomainEventMessage $message): void
+    private function onVacationPeriodCancelled(DomainEventMessage $message): void
     {
-        /** @var SpecialPeriodEdited $event */
+        /** @var VacationPeriodCancelled $event */
         $event = $message->restoreEvent();
 
-        $recipients = [];
-        if ($event->userId !== null) {
-            $recipients[] = ['type' => RecipientType::USER, 'id' => $event->userId];
-        }
-
         $this->dispatcher->dispatchForEvent(
-            eventType: EventType::SPECIAL_PERIOD_EDITED,
-            recipients: $recipients,
-            subject: 'Período especial editado',
-            bodyTemplate: 'El período especial ha sido editado.',
+            eventType: EventType::SPECIAL_PERIOD_CANCELLED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Vacaciones canceladas',
+            bodyTemplate: 'El período de vacaciones ha sido cancelado.',
             templateVars: [
                 'periodId' => $event->periodId,
+                'employeeId' => $event->employeeId,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'type' => 'vacation',
             ],
             referenceType: 'special_period',
             referenceId: $event->periodId,
+        );
+    }
+
+    private function onStandbyCompleted(DomainEventMessage $message): void
+    {
+        /** @var StandbyCompleted $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::SPECIAL_PERIOD_COMPLETED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Standby completado',
+            bodyTemplate: 'El período de standby ha finalizado.',
+            templateVars: [
+                'periodId' => $event->periodId,
+                'employeeId' => $event->employeeId,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'type' => 'standby',
+            ],
+            referenceType: 'special_period',
+            referenceId: $event->periodId,
+        );
+    }
+
+    private function onStandbyCancelled(DomainEventMessage $message): void
+    {
+        /** @var StandbyCancelled $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::SPECIAL_PERIOD_CANCELLED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Standby cancelado',
+            bodyTemplate: 'El período de standby ha sido cancelado.',
+            templateVars: [
+                'periodId' => $event->periodId,
+                'employeeId' => $event->employeeId,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'type' => 'standby',
+            ],
+            referenceType: 'special_period',
+            referenceId: $event->periodId,
+        );
+    }
+
+    private function onSpecialPermitRequested(DomainEventMessage $message): void
+    {
+        /** @var SpecialPermitRequested $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::SPECIAL_PERMIT_REQUESTED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Permiso especial solicitado',
+            bodyTemplate: 'Se ha registrado una solicitud de permiso especial de tipo {{type}}.',
+            templateVars: [
+                'requestId' => $event->requestId,
+                'employeeId' => $event->employeeId,
+                'type' => $event->type,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'reason' => $event->reason,
+            ],
+            referenceType: 'special_permit',
+            referenceId: $event->requestId,
+        );
+    }
+
+    private function onSpecialPermitApproved(DomainEventMessage $message): void
+    {
+        /** @var SpecialPermitApproved $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::SPECIAL_PERMIT_APPROVED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Permiso especial aprobado',
+            bodyTemplate: 'La solicitud de permiso especial ha sido aprobada.',
+            templateVars: [
+                'requestId' => $event->requestId,
+                'employeeId' => $event->employeeId,
+                'type' => $event->type,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+            ],
+            referenceType: 'special_permit',
+            referenceId: $event->requestId,
+        );
+    }
+
+    private function onSpecialPermitRejected(DomainEventMessage $message): void
+    {
+        /** @var SpecialPermitRejected $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::SPECIAL_PERMIT_REJECTED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Permiso especial rechazado',
+            bodyTemplate: 'La solicitud de permiso especial ha sido rechazada: {{reason}}.',
+            templateVars: [
+                'requestId' => $event->requestId,
+                'employeeId' => $event->employeeId,
+                'type' => $event->type,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+                'reason' => $event->rejectionReason,
+            ],
+            referenceType: 'special_permit',
+            referenceId: $event->requestId,
+        );
+    }
+
+    private function onSpecialPermitCancelled(DomainEventMessage $message): void
+    {
+        /** @var SpecialPermitCancelled $event */
+        $event = $message->restoreEvent();
+
+        $this->dispatcher->dispatchForEvent(
+            eventType: EventType::SPECIAL_PERMIT_CANCELLED,
+            recipients: [
+                ['type' => RecipientType::EMPLOYEE, 'id' => $event->employeeId],
+            ],
+            subject: 'Permiso especial cancelado',
+            bodyTemplate: 'La solicitud de permiso especial ha sido cancelada.',
+            templateVars: [
+                'requestId' => $event->requestId,
+                'employeeId' => $event->employeeId,
+                'type' => $event->type,
+                'startDate' => $event->startDate,
+                'endDate' => $event->endDate,
+            ],
+            referenceType: 'special_permit',
+            referenceId: $event->requestId,
         );
     }
 
@@ -2074,69 +2155,6 @@ final readonly class CrossBcDomainEventHandler
         );
     }
 
-    private function onContactUserLinked(DomainEventMessage $message): void
-    {
-        /** @var ContactUserLinked $event */
-        $event = $message->restoreEvent();
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::CONTACT_USER_LINKED,
-            recipients: [
-                ['type' => RecipientType::USER, 'id' => $event->userId],
-            ],
-            subject: 'Contacto vinculado a usuario',
-            bodyTemplate: 'El contacto ha sido vinculado a una cuenta de usuario.',
-            templateVars: [
-                'contactId' => $event->contactId,
-                'userId' => $event->userId,
-            ],
-            referenceType: 'contact',
-            referenceId: $event->contactId,
-        );
-    }
-
-    private function onContactUserUnlinked(DomainEventMessage $message): void
-    {
-        /** @var ContactUserUnlinked $event */
-        $event = $message->restoreEvent();
-
-        $recipients = [['type' => RecipientType::USER, 'id' => $event->userId]];
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::CONTACT_USER_UNLINKED,
-            recipients: $recipients,
-            subject: 'Contacto desvinculado de usuario',
-            bodyTemplate: 'El contacto ha sido desvinculado de su cuenta de usuario.',
-            templateVars: [
-                'contactId' => $event->contactId,
-            ],
-            referenceType: 'contact',
-            referenceId: $event->contactId,
-        );
-    }
-
-    private function onContactAccessProvisioned(DomainEventMessage $message): void
-    {
-        /** @var ContactAccessProvisioned $event */
-        $event = $message->restoreEvent();
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::CONTACT_ACCESS_PROVISIONED,
-            recipients: [
-                ['type' => RecipientType::USER, 'id' => $event->userId],
-            ],
-            subject: 'Acceso de contacto provisionado',
-            bodyTemplate: 'Se ha creado y vinculado una cuenta de acceso al portal de clientes.',
-            templateVars: [
-                'contactId' => $event->contactId,
-                'clientId' => $event->clientId,
-                'userId' => $event->userId,
-            ],
-            referenceType: 'contact',
-            referenceId: $event->contactId,
-        );
-    }
-
     private function onTerminalRegistered(DomainEventMessage $message): void
     {
         /** @var TerminalRegistered $event */
@@ -2750,28 +2768,6 @@ final readonly class CrossBcDomainEventHandler
             ],
             referenceType: 'employee',
             referenceId: $event->employeeId,
-        );
-    }
-
-    private function onContactLinked(DomainEventMessage $message): void
-    {
-        /** @var ContactLinked $event */
-        $event = $message->restoreEvent();
-
-        $this->dispatcher->dispatchForEvent(
-            eventType: EventType::CONTACT_LINKED,
-            recipients: [
-                ['type' => RecipientType::USER, 'id' => $event->userId],
-            ],
-            subject: 'Contacto vinculado a usuario',
-            bodyTemplate: 'Se ha vinculado un contacto de cliente a su cuenta de usuario.',
-            templateVars: [
-                'userId' => $event->userId,
-                'contactId' => $event->contactId,
-                'clientId' => $event->clientId,
-            ],
-            referenceType: 'contact',
-            referenceId: $event->contactId,
         );
     }
 

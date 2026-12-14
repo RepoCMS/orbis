@@ -9,6 +9,7 @@ use App\Organization\Domain\Enums\EmployeeProfile;
 use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 
 final readonly class UpdateEmployeeHandler
 {
@@ -26,7 +27,7 @@ final readonly class UpdateEmployeeHandler
         $employee->changeFirstName($command->firstName);
         $employee->changeLastName($command->lastName);
         $employee->changeEmail(new EmployeeEmailValueObject($command->email));
-        $employee->changePhoneNumber($command->phoneNumber);
+        $employee->changePhoneNumber(new PhoneNumberValueObject($command->phoneNumber));
         $employee->changeProfile(EmployeeProfile::from($command->profile));
 
         $this->employeeRepository->save($employee);

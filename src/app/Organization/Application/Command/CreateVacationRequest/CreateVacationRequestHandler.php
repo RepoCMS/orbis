@@ -9,7 +9,8 @@ use App\Organization\Domain\Entities\VacationRequest;
 use App\Organization\Domain\Events\VacationRequested;
 use App\Organization\Domain\Exceptions\VacationRequestException;
 use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
-use App\Organization\Domain\Repositories\EmployeeSpecialPeriodRepositoryInterface;
+use App\Organization\Domain\Repositories\StandbyPeriodRepositoryInterface;
+use App\Organization\Domain\Repositories\VacationPeriodRepositoryInterface;
 use App\Organization\Domain\Repositories\VacationRequestRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
 use App\Organization\Domain\ValueObjects\VacationRequestIdValueObject;
@@ -22,7 +23,8 @@ final readonly class CreateVacationRequestHandler
     public function __construct(
         private EmployeeRepositoryInterface $employeeRepository,
         private VacationRequestRepositoryInterface $vacationRequestRepository,
-        private EmployeeSpecialPeriodRepositoryInterface $periodRepository,
+        private VacationPeriodRepositoryInterface $vacationPeriodRepository,
+        private StandbyPeriodRepositoryInterface $standbyPeriodRepository,
         private IdGeneratorInterface $idGenerator,
         private DomainEventPublisherInterface $publisher,
     ) {
@@ -34,14 +36,14 @@ final readonly class CreateVacationRequestHandler
         $employee   = $this->employeeRepository->findById($employeeId)
             ?? throw EmployeeNotFoundException::withId($command->employeeId);
 
-        if (!$employee->status()->isEmployed()) {
+        if ($employee->isDeleted() || !$employee->status()->isEmployed()) {
             throw new VacationRequestException(
                 'No se puede solicitar vacaciones para un empleado inactivo.'
             );
         }
 
-        $startDate = new DateTimeImmutable($command->startDate);
-        $endDate   = new DateTimeImmutable($command->endDate);
+        $startDate = (new DateTimeImmutable($command->startDate))->setTime(0, 0, 0);
+        $endDate   = (new DateTimeImmutable($command->endDate))->setTime(0, 0, 0);
 
         $requestedById = null;
         if ($command->requestedBy !== null && $command->requestedBy !== '') {
@@ -51,8 +53,10 @@ final readonly class CreateVacationRequestHandler
         }
 
         // Validar que no existan períodos activos (SCHEDULED o IN_PROGRESS) que se solapen
-        $overlapping = $this->periodRepository->findOverlappingByEmployee($employeeId, $startDate, $endDate);
-        if (count($overlapping) > 0) {
+        $vacationOverlap = $this->vacationPeriodRepository->findOverlapping($employeeId, $startDate, $endDate);
+        $standbyOverlap = $this->standbyPeriodRepository->findOverlapping($employeeId, $startDate, $endDate);
+
+        if ($vacationOverlap !== null || $standbyOverlap !== null) {
             throw new VacationRequestException(
                 'El empleado ya tiene un período activo que se solapa con las fechas indicadas.'
             );

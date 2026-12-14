@@ -13,7 +13,6 @@ use App\Client\Domain\ValueObjects\ClientNameValueObject;
 use App\Client\Domain\ValueObjects\ClientRucValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Expense\Domain\Entities\CashAdvance;
 use App\Expense\Domain\Entities\OperatingExpense;
@@ -37,6 +36,7 @@ use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdentificationNumberValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use App\Support\Domain\Entities\Ticket;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
@@ -181,6 +181,7 @@ final class SeedDemoDataCommand extends Command
                 'phone'          => '0990000001',
                 'hiredAt'        => new DateTimeImmutable('2023-01-01'),
                 'profile'        => EmployeeProfile::ADMINISTRATIVE,
+                'userId'         => self::ADMIN_USER_ULID,
             ],
             [
                 'id'             => self::CARLOS_EMPLOYEE_ULID,
@@ -191,6 +192,7 @@ final class SeedDemoDataCommand extends Command
                 'phone'          => '0990000002',
                 'hiredAt'        => new DateTimeImmutable('2024-01-15'),
                 'profile'        => EmployeeProfile::TECHNICIAN,
+                'userId'         => self::CARLOS_USER_ULID,
             ],
             [
                 'id'             => self::MARIA_EMPLOYEE_ULID,
@@ -220,7 +222,7 @@ final class SeedDemoDataCommand extends Command
             if ($existing !== null) {
                 continue;
             }
-            $employee = Employee::hire(
+            $employee = Employee::register(
                 id: $empId,
                 identificationNumber: new EmployeeIdentificationNumberValueObject($def['identification']),
                 firstName: $def['firstName'],
@@ -229,6 +231,7 @@ final class SeedDemoDataCommand extends Command
                 phoneNumber: $def['phone'],
                 hiredAt: $def['hiredAt'],
                 profile: $def['profile'],
+                userId: new UserIdValueObject($def['userId']),
             );
             $this->employeeRepo->save($employee);
             $employeesCreated++;
@@ -255,13 +258,11 @@ final class SeedDemoDataCommand extends Command
                 'id'         => self::ADMIN_USER_ULID,
                 'username'   => 'admin',
                 'roleId'     => $adminRole?->id(),
-                'employeeId' => self::ADMIN_EMPLOYEE_ULID,
             ],
             [
                 'id'         => self::CARLOS_USER_ULID,
                 'username'   => 'carlos',
                 'roleId'     => $techRole?->id(),
-                'employeeId' => self::CARLOS_EMPLOYEE_ULID,
             ],
         ];
 
@@ -277,14 +278,6 @@ final class SeedDemoDataCommand extends Command
                     );
                     $user->activate();
                     $this->userRepo->save($user);
-
-                    // Link Employee ← User (relación inversa: Employee.userId apunta a User)
-                    $empIdVo = new EmployeeIdValueObject($def['employeeId']);
-                    $employee = $this->employeeRepo->findById($empIdVo);
-                    if ($employee !== null) {
-                        $employee->linkUser(new UserIdValueObject((string) $user->id()));
-                        $this->employeeRepo->save($employee);
-                    }
                     $usersCreated++;
                 }
             } catch (\Throwable $e) {
@@ -363,7 +356,7 @@ final class SeedDemoDataCommand extends Command
                         firstName: $def['firstName'],
                         lastName: $def['lastName'],
                         email: new ContactEmailValueObject($def['email']),
-                        phoneNumber: new ContactPhoneNumberValueObject($def['phone']),
+                        phoneNumber: new PhoneNumberValueObject($def['phone']),
                         role: new ContactRoleValueObject($def['role']),
                     );
                     $this->contactRepo->save($contact);

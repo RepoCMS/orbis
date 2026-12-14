@@ -49,18 +49,14 @@ final class DetectOrphanUsersCommand extends Command
 
             $userId = new UserIdValueObject((string) $user->id());
             if (!$this->orphanUserChecker->isBound($userId)) {
-                $createdAt = $user->createdAt ?? null;
-                $daysSinceCreation = 0;
-
-                if ($createdAt !== null) {
-                    $daysSinceCreation = (int) (new \DateTimeImmutable())->diff($createdAt)->days;
-                }
+                $createdAt = $user->createdAt();
+                $daysSinceCreation = (int) (new \DateTimeImmutable())->diff($createdAt)->days;
 
                 $orphans[] = [
                     'id' => (string) $user->id(),
                     'username' => (string) $user->username(),
                     'status' => $user->status()->value,
-                    'createdAt' => $createdAt !== null ? $createdAt->format('Y-m-d') : 'N/A',
+                    'createdAt' => $createdAt->format('Y-m-d'),
                     'daysSinceCreation' => $daysSinceCreation,
                 ];
             }

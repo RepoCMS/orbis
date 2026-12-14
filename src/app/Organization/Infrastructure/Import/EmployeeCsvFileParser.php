@@ -17,6 +17,9 @@ final readonly class EmployeeCsvFileParser implements FileParserInterface
         'telefono',
         'fecha_ingreso',
         'perfil',
+        'usuario',
+        'rol',
+        'password',
     ];
 
     public function __construct(

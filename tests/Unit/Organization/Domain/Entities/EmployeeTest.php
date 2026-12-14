@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Organization\Domain\Entities;
 
-use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Organization\Domain\Entities\Employee;
 use App\Organization\Domain\Enums\EmployeeStatus;
 use App\Organization\Domain\Exceptions\EmployeeNameException;
@@ -12,6 +11,7 @@ use App\Organization\Domain\Exceptions\EmployeeStatusException;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdentificationNumberValueObject;
 use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -21,7 +21,7 @@ final class EmployeeTest extends TestCase
 
     private function createEmployee(): Employee
     {
-        return Employee::hire(
+        return Employee::register(
             new EmployeeIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FAV'),
             new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             'Juan Carlos Ernesto',
@@ -52,14 +52,14 @@ final class EmployeeTest extends TestCase
         self::assertSame('Pérez López Martinez', $employee->lastName());
         self::assertSame('Juan Carlos Ernesto Pérez López Martinez', $employee->fullName());
         self::assertSame('juan@empresa.com', (string) $employee->email());
-        self::assertSame('0991234567', $employee->phoneNumber());
+        self::assertSame('0991234567', (string) $employee->phoneNumber());
         self::assertEquals(new DateTimeImmutable('2024-01-15'), $employee->hiredAt());
         self::assertNull($employee->terminatedAt());
     }
 
     public function testHireNormalizesNames(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             new EmployeeIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FAV'),
             new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             '  Juan   Carlos Ernesto  ',
@@ -79,7 +79,7 @@ final class EmployeeTest extends TestCase
     {
         $this->expectException(EmployeeNameException::class);
 
-        Employee::hire(
+        Employee::register(
             new EmployeeIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FAV'),
             new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             'Juan',
@@ -94,7 +94,7 @@ final class EmployeeTest extends TestCase
     {
         $this->expectException(EmployeeNameException::class);
 
-        Employee::hire(
+        Employee::register(
             new EmployeeIdValueObject('01ARZ3NDEKTSV4RRFFQ69G5FAV'),
             new EmployeeIdentificationNumberValueObject(self::VALID_ID),
             'Juan Carlos Ernesto',
@@ -149,9 +149,9 @@ final class EmployeeTest extends TestCase
     {
         $employee = $this->createEmployee();
 
-        $employee->changePhoneNumber('0997654321');
+        $employee->changePhoneNumber(new PhoneNumberValueObject('0997654321'));
 
-        self::assertSame('0997654321', $employee->phoneNumber());
+        self::assertSame('0997654321', (string) $employee->phoneNumber());
     }
 
     // --- Terminate ---
@@ -181,7 +181,6 @@ final class EmployeeTest extends TestCase
     public function testReactivateRestoresActiveStatus(): void
     {
         $employee = $this->createEmployee();
-        $employee->linkUser(new UserIdValueObject('01JCPX8XYZ0000000000000001'));
         $employee->terminate();
 
         $employee->reactivate();
@@ -216,7 +215,6 @@ final class EmployeeTest extends TestCase
     public function testFullLifecycle(): void
     {
         $employee = $this->createEmployee();
-        $employee->linkUser(new UserIdValueObject('01JCPX8XYZ0000000000000001'));
 
         self::assertTrue($employee->isActive());
 

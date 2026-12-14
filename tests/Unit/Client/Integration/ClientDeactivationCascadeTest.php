@@ -11,7 +11,6 @@ use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Client\Infrastructure\Messenger\Handler\ContactStatusCascadeHandler;
 use App\Identity\Domain\Entities\User;
@@ -21,6 +20,7 @@ use App\Identity\Domain\ValueObjects\HashedPasswordValueObject;
 use App\Identity\Domain\ValueObjects\RoleIdValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Identity\Domain\ValueObjects\UsernameValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use App\Shared\Infrastructure\Messenger\Message\DomainEventMessage;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -49,7 +49,7 @@ final class ClientDeactivationCascadeTest extends TestCase
             firstName: 'Andrea',
             lastName: 'López',
             email: new ContactEmailValueObject('andrea.lopez@test.com'),
-            phoneNumber: new ContactPhoneNumberValueObject('0998877665'),
+            phoneNumber: new PhoneNumberValueObject('0998877665'),
             role: new ContactRoleValueObject('Contacto Principal'),
             userId: $userId,
         );

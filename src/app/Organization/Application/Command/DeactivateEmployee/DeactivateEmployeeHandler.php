@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Organization\Application\Command\DeactivateEmployee;
 
 use App\Identity\Domain\Repositories\UserRepositoryInterface;
-use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Organization\Application\Exception\EmployeeNotFoundException;
 use App\Organization\Application\Exception\TerminationBlockedException;
 use App\Organization\Application\Service\TerminationVerificationServiceInterface;
@@ -37,13 +36,12 @@ final readonly class DeactivateEmployeeHandler
             throw TerminationBlockedException::withPendingItems($pendingItems);
         }
 
-        $userId = $employee->userId() !== null ? (string) $employee->userId() : null;
+        $userId = $employee->userId();
 
         if ($userId !== null) {
-            $user = $this->userRepository->findById(new UserIdValueObject($userId));
-            $employee->unlinkUser();
-            if ($user !== null) {
-                $user->unlinkEmployee();
+            $user = $this->userRepository->findById($userId);
+            if ($user !== null && $user->isActive()) {
+                $user->deactivate();
                 $this->userRepository->save($user);
             }
         }
@@ -60,7 +58,7 @@ final readonly class DeactivateEmployeeHandler
 
         $this->publisher->publish(new EmployeeDeactivated(
             employeeId: $command->employeeId,
-            userId:     $userId,
+            userId:     $userId !== null ? (string) $userId : null,
         ));
     }
 }

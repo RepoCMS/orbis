@@ -8,18 +8,12 @@ use App\Client\Application\Command\AddContact\AddContactCommand;
 use App\Client\Application\Command\AddContact\AddContactHandler;
 use App\Client\Application\Command\DeactivateContact\DeactivateContactCommand;
 use App\Client\Application\Command\DeactivateContact\DeactivateContactHandler;
-use App\Client\Application\Command\LinkUserToContact\LinkUserToContactCommand;
-use App\Client\Application\Command\LinkUserToContact\LinkUserToContactHandler;
-use App\Client\Application\Command\ProvisionContactAccess\ProvisionContactAccessCommand;
-use App\Client\Application\Command\ProvisionContactAccess\ProvisionContactAccessHandler;
 use App\Client\Application\Command\ReactivateContact\ReactivateContactCommand;
 use App\Client\Application\Command\ReactivateContact\ReactivateContactHandler;
 use App\Client\Application\Command\SoftDeleteContact\SoftDeleteContactCommand;
 use App\Client\Application\Command\SoftDeleteContact\SoftDeleteContactHandler;
 use App\Client\Application\Exception\ClientNotFoundException;
 use App\Client\Application\Exception\ContactNotFoundException;
-use App\Client\Application\Query\FindContactById\FindContactByIdHandler;
-use App\Client\Application\Query\FindContactById\FindContactByIdQuery;
 use App\Identity\Application\Exception\RoleNotFoundException;
 use App\Identity\Application\Exception\UsernameAlreadyExistsException;
 use App\Shared\Exceptions\DomainException;
@@ -39,11 +33,20 @@ final class ContactController extends AbstractController
         Request $request,
         AddContactHandler $addContact,
     ): Response {
-        $firstName   = trim((string) $request->request->get('first_name', ''));
-        $lastName    = trim((string) $request->request->get('last_name', ''));
-        $email       = trim((string) $request->request->get('email', ''));
-        $phoneNumber = trim((string) $request->request->get('phone_number', ''));
-        $role        = trim((string) $request->request->get('role', ''));
+        $firstName       = trim((string) $request->request->get('first_name', ''));
+        $lastName        = trim((string) $request->request->get('last_name', ''));
+        $email           = trim((string) $request->request->get('email', ''));
+        $phoneNumber     = trim((string) $request->request->get('phone_number', ''));
+        $role            = trim((string) $request->request->get('role', ''));
+        $username        = trim((string) $request->request->get('username', ''));
+        $password        = (string) $request->request->get('password', '');
+        $passwordConfirm = (string) $request->request->get('password_confirm', '');
+
+        if ($password !== $passwordConfirm) {
+            $this->addFlash('error', 'Las contraseñas no coinciden.');
+
+            return $this->redirectToRoute('client_show', ['id' => $clientId]);
+        }
 
         try {
             ($addContact)(new AddContactCommand(
@@ -53,104 +56,17 @@ final class ContactController extends AbstractController
                 email:       $email,
                 phoneNumber: $phoneNumber,
                 role:        $role,
-            ));
-
-            $this->addFlash('success', 'Contacto agregado.');
-        } catch (ClientNotFoundException $e) {
-            $this->addFlash('error', $e->getMessage());
-        } catch (DomainException $e) {
-            $this->addFlash('error', $e->getMessage());
-        }
-
-        return $this->redirectToRoute('client_show', ['id' => $clientId]);
-    }
-
-    #[IsGranted('user.create')]
-    #[Route('/{contactId}/create-user', name: 'contact_create_user', methods: ['POST'])]
-    public function createContactUser(
-        string $clientId,
-        string $contactId,
-        Request $request,
-        FindContactByIdHandler $findContact,
-        ProvisionContactAccessHandler $provision,
-    ): Response {
-        try {
-            $contact = $findContact(new FindContactByIdQuery($contactId));
-        } catch (ContactNotFoundException) {
-            throw $this->createNotFoundException('Contacto no encontrado.');
-        }
-
-        if ($contact->clientId !== $clientId) {
-            throw $this->createNotFoundException('Contacto no encontrado para este cliente.');
-        }
-
-        if ($contact->userId !== null) {
-            $this->addFlash('warning', 'El contacto ya tiene un acceso al sistema vinculado.');
-
-            return $this->redirectToRoute('client_show', ['id' => $clientId]);
-        }
-
-        $username        = trim((string) $request->request->get('username', ''));
-        $password        = (string) $request->request->get('password', '');
-        $passwordConfirm = (string) $request->request->get('password_confirm', '');
-        $roleId          = trim((string) $request->request->get('role_id', ''));
-
-        if ($password !== $passwordConfirm) {
-            $this->addFlash('error', 'Las contraseñas no coinciden.');
-
-            return $this->redirectToRoute('client_show', [
-                'id'            => $clientId,
-                'contactAccess' => $contactId,
-                'contactMode'   => 'create',
-            ]);
-        }
-
-        try {
-            ($provision)(new ProvisionContactAccessCommand(
-                contactId:   $contactId,
-                clientId:    $clientId,
                 username:    $username,
                 rawPassword: $password,
-                roleId:      $roleId,
             ));
 
-            $this->addFlash('success', 'Acceso al sistema creado y vinculado al contacto.');
-
-            return $this->redirectToRoute('client_show', ['id' => $clientId]);
+            $this->addFlash('success', 'Contacto agregado con acceso al portal.');
+        } catch (ClientNotFoundException $e) {
+            $this->addFlash('error', $e->getMessage());
         } catch (UsernameAlreadyExistsException $e) {
             $this->addFlash('error', $e->getMessage());
         } catch (RoleNotFoundException) {
-            $this->addFlash('error', 'El rol seleccionado no existe.');
-        } catch (\App\Shared\Exceptions\DomainException $e) {
-            $this->addFlash('error', $e->getMessage());
-        }
-
-        return $this->redirectToRoute('client_show', [
-            'id'            => $clientId,
-            'contactAccess' => $contactId,
-            'contactMode'   => 'create',
-        ]);
-    }
-
-    #[IsGranted('contact.update')]
-    #[Route('/{contactId}/link-user', name: 'contact_link_user', methods: ['POST'])]
-    public function linkContactUser(
-        string $clientId,
-        string $contactId,
-        Request $request,
-        LinkUserToContactHandler $linkUserToContact,
-    ): Response {
-        $userId = trim((string) $request->request->get('user_id', ''));
-
-        try {
-            ($linkUserToContact)(new LinkUserToContactCommand(
-                contactId: $contactId,
-                userId:    $userId,
-            ));
-
-            $this->addFlash('success', 'Usuario vinculado al contacto.');
-        } catch (ContactNotFoundException $e) {
-            $this->addFlash('error', $e->getMessage());
+            $this->addFlash('error', 'El rol de contacto no está configurado.');
         } catch (DomainException $e) {
             $this->addFlash('error', $e->getMessage());
         }

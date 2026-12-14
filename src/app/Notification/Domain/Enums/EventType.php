@@ -86,6 +86,10 @@ enum EventType: string
     case SPECIAL_PERIOD_CANCELLED = 'special_period_cancelled';
     case SPECIAL_PERIOD_COMPLETED = 'special_period_completed';
     case SPECIAL_PERIOD_EDITED = 'special_period_edited';
+    case SPECIAL_PERMIT_REQUESTED = 'special_permit_requested';
+    case SPECIAL_PERMIT_APPROVED = 'special_permit_approved';
+    case SPECIAL_PERMIT_REJECTED = 'special_permit_rejected';
+    case SPECIAL_PERMIT_CANCELLED = 'special_permit_cancelled';
     case CITY_TRANSFERRED = 'city_transferred';
 
     // Client - Core events
@@ -209,6 +213,10 @@ enum EventType: string
             self::SPECIAL_PERIOD_CANCELLED => 'Período especial cancelado',
             self::SPECIAL_PERIOD_COMPLETED => 'Período especial completado',
             self::SPECIAL_PERIOD_EDITED => 'Período especial editado',
+            self::SPECIAL_PERMIT_REQUESTED => 'Permiso especial solicitado',
+            self::SPECIAL_PERMIT_APPROVED => 'Permiso especial aprobado',
+            self::SPECIAL_PERMIT_REJECTED => 'Permiso especial rechazado',
+            self::SPECIAL_PERMIT_CANCELLED => 'Permiso especial cancelado',
             self::CITY_TRANSFERRED => 'Ciudad transferida',
             self::CLIENT_CREATED => 'Cliente creado',
             self::CONTACT_ADDED => 'Contacto agregado',

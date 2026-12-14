@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping
+    xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                        https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Organization\Domain\Entities\VacationPeriod" table="vacation_periods">
+
+        <id name="id" type="vacation_period_id" column="id" length="26" />
+
+        <field name="employeeId" type="employee_id"          column="employee_id" length="26" />
+        <field name="startDate"  type="date_immutable"       column="start_date" />
+        <field name="endDate"    type="date_immutable"       column="end_date" />
+        <field name="status"     type="vacation_period_status" column="status" length="20" />
+
+        <indexes>
+            <index name="idx_vacation_periods_employee_id" columns="employee_id" />
+            <index name="idx_vacation_periods_status"      columns="status" />
+            <index name="idx_vacation_periods_range"       columns="employee_id,start_date,end_date" />
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

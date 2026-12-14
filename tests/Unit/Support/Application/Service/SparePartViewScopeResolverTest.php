@@ -38,7 +38,7 @@ final class SparePartViewScopeResolverTest extends TestCase
 
     public function testReturnsNullForNonTechnician(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1234567890'),
             firstName: 'Admin',
@@ -63,7 +63,7 @@ final class SparePartViewScopeResolverTest extends TestCase
 
     public function testReturnsScopeWithEmployeeIdForTechnician(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1234567890'),
             firstName: 'Technician',
@@ -91,7 +91,7 @@ final class SparePartViewScopeResolverTest extends TestCase
 
     public function testReturnsScopeWithBackpackLocationId(): void
     {
-        $employee = Employee::hire(
+        $employee = Employee::register(
             id: new EmployeeIdValueObject(self::EMPLOYEE_ID),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1234567890'),
             firstName: 'Technician',

@@ -8,12 +8,14 @@ use App\Client\Application\Exception\ContactNotFoundException;
 use App\Client\Domain\Events\ContactDeactivated;
 use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
+use App\Identity\Domain\Repositories\UserRepositoryInterface;
 use App\Shared\Domain\Event\DomainEventPublisherInterface;
 
 final readonly class DeactivateContactHandler
 {
     public function __construct(
         private ContactRepositoryInterface $contactRepository,
+        private UserRepositoryInterface $userRepository,
         private DomainEventPublisherInterface $eventPublisher,
     ) {
     }
@@ -27,6 +29,15 @@ final readonly class DeactivateContactHandler
         $contact->deactivate();
 
         $this->contactRepository->save($contact);
+
+        $userId = $contact->userId();
+        if ($userId !== null) {
+            $user = $this->userRepository->findById($userId);
+            if ($user !== null && $user->isActive()) {
+                $user->deactivate();
+                $this->userRepository->save($user);
+            }
+        }
 
         $this->eventPublisher->publish(new ContactDeactivated(
             contactId: $command->contactId,

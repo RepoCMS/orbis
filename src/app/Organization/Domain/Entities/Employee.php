@@ -7,9 +7,7 @@ namespace App\Organization\Domain\Entities;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Organization\Domain\Enums\EmployeeProfile;
 use App\Organization\Domain\Enums\EmployeeStatus;
-use App\Organization\Domain\Exceptions\EmployeeAlreadyHasUserException;
 use App\Organization\Domain\Exceptions\EmployeeNameException;
-use App\Organization\Domain\Exceptions\EmployeePhoneNumberException;
 use App\Organization\Domain\Exceptions\EmployeeProfileException;
 use App\Organization\Domain\Exceptions\EmployeeStatusException;
 use App\Organization\Domain\ValueObjects\EmployeeEmailValueObject;
@@ -18,6 +16,7 @@ use App\Organization\Domain\ValueObjects\EmployeeIdValueObject;
 use App\Organization\Domain\ValueObjects\ServiceZoneIdValueObject;
 use App\Shared\Domain\Contracts\TimestampableInterface;
 use App\Shared\Domain\StringNormalizer;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use DateTimeImmutable;
 
 final class Employee implements TimestampableInterface
@@ -37,7 +36,7 @@ final class Employee implements TimestampableInterface
         private string $firstName,
         private string $lastName,
         private EmployeeEmailValueObject $email,
-        private string $phoneNumber,
+        private PhoneNumberValueObject $phoneNumber,
         private DateTimeImmutable $hiredAt,
         private ?DateTimeImmutable $terminatedAt,
         private EmployeeStatus $status = EmployeeStatus::ACTIVE,
@@ -46,11 +45,9 @@ final class Employee implements TimestampableInterface
     ) {
         $this->firstName = StringNormalizer::normalizeName($this->firstName);
         $this->lastName = StringNormalizer::normalizeName($this->lastName);
-        $this->phoneNumber = StringNormalizer::normalizePhoneNumber($this->phoneNumber);
 
         $this->assertValidName($this->firstName, 'nombre');
         $this->assertValidName($this->lastName, 'apellido');
-        $this->assertPhoneNumber($this->phoneNumber);
 
         if ($this->status->isEmployed() && $this->terminatedAt !== null) {
             throw new EmployeeStatusException('Un empleado contratado no puede tener fecha de terminación.');
@@ -65,7 +62,7 @@ final class Employee implements TimestampableInterface
         }
     }
 
-    public static function hire(
+    public static function register(
         EmployeeIdValueObject $id,
         EmployeeIdentificationNumberValueObject $identificationNumber,
         string $firstName,
@@ -77,26 +74,7 @@ final class Employee implements TimestampableInterface
         ?UserIdValueObject $userId = null,
         EmployeeProfile $profile = EmployeeProfile::ADMINISTRATIVE,
     ): self {
-        return new self($id, $userId, $identificationNumber, $firstName, $lastName, $email, $phoneNumber, $hiredAt, null, $status, $profile);
-    }
-
-    public function linkUser(UserIdValueObject $userId): void
-    {
-        if ($this->userId !== null) {
-            throw EmployeeAlreadyHasUserException::withId((string) $this->id);
-        }
-
-        $this->userId = $userId;
-    }
-
-    public function canLinkUser(UserIdValueObject $userId): bool
-    {
-        return $this->userId === null || (string) $this->userId === (string) $userId;
-    }
-
-    public function unlinkUser(): void
-    {
-        $this->userId = null;
+        return new self($id, $userId, $identificationNumber, $firstName, $lastName, $email, new PhoneNumberValueObject($phoneNumber), $hiredAt, null, $status, $profile);
     }
 
     public function profile(): EmployeeProfile
@@ -141,11 +119,6 @@ final class Employee implements TimestampableInterface
         return $this->userId;
     }
 
-    public function hasUser(): bool
-    {
-        return $this->userId !== null;
-    }
-
     public function identificationNumber(): EmployeeIdentificationNumberValueObject
     {
         return $this->identificationNumber;
@@ -171,7 +144,7 @@ final class Employee implements TimestampableInterface
         return $this->email;
     }
 
-    public function phoneNumber(): string
+    public function phoneNumber(): PhoneNumberValueObject
     {
         return $this->phoneNumber;
     }
@@ -205,11 +178,9 @@ final class Employee implements TimestampableInterface
         $this->lastName = $normalized;
     }
 
-    public function changePhoneNumber(string $newPhoneNumber): void
+    public function changePhoneNumber(PhoneNumberValueObject $newPhoneNumber): void
     {
-        $normalized = StringNormalizer::normalizePhoneNumber($newPhoneNumber);
-        $this->assertPhoneNumber($normalized);
-        $this->phoneNumber = $normalized;
+        $this->phoneNumber = $newPhoneNumber;
     }
 
     public function changeEmail(EmployeeEmailValueObject $newEmail): void
@@ -296,17 +267,6 @@ final class Employee implements TimestampableInterface
     public function isDeleted(): bool
     {
         return $this->deletedAt !== null;
-    }
-
-    private function assertPhoneNumber(string $phoneNumber): void
-    {
-        if ($phoneNumber === '') {
-            throw new EmployeePhoneNumberException('El número de teléfono del empleado no puede estar vacío.');
-        }
-
-        if (!preg_match('/^09\d{8}$/', $phoneNumber)) {
-            throw new EmployeePhoneNumberException('El número de teléfono debe iniciar con 09 y tener exactamente 10 dígitos.');
-        }
     }
 
     private function assertValidName(string $normalizedValue, string $field): void

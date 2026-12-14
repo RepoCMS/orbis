@@ -6,22 +6,19 @@ namespace App\Identity\Infrastructure\Console;
 
 use App\Identity\Application\Command\CreateRole\CreateRoleCommand;
 use App\Identity\Application\Command\CreateRole\CreateRoleHandler;
-use App\Identity\Application\Command\RegisterUser\RegisterUserCommand;
-use App\Identity\Application\Command\RegisterUser\RegisterUserHandler;
 use App\Identity\Application\Command\SyncRolePermissions\SyncRolePermissionsCommand;
 use App\Identity\Application\Command\SyncRolePermissions\SyncRolePermissionsHandler;
 use App\Identity\Domain\Enums\UserStatus;
+use App\Identity\Domain\Exceptions\UserPasswordException;
 use App\Identity\Domain\Repositories\PermissionRepositoryInterface;
 use App\Identity\Domain\Repositories\RoleRepositoryInterface;
 use App\Identity\Domain\Repositories\UserRepositoryInterface;
+use App\Identity\Domain\ValueObjects\RawPasswordValueObject;
 use App\Identity\Domain\ValueObjects\RoleNameValueObject;
 use App\Identity\Domain\ValueObjects\RoleSlugValueObject;
-use App\Identity\Domain\ValueObjects\UserIdValueObject;
 use App\Identity\Domain\ValueObjects\UsernameValueObject;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeCommand;
 use App\Organization\Application\Command\CreateEmployee\CreateEmployeeHandler;
-use App\Organization\Application\Command\LinkUserToEmployee\LinkUserToEmployeeCommand;
-use App\Organization\Application\Command\LinkUserToEmployee\LinkUserToEmployeeHandler;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -37,9 +34,7 @@ final class SeedAdminCommand extends Command
 {
     public function __construct(
         private readonly CreateRoleHandler $createRoleHandler,
-        private readonly RegisterUserHandler $registerUserHandler,
         private readonly CreateEmployeeHandler $createEmployeeHandler,
-        private readonly LinkUserToEmployeeHandler $linkUserHandler,
         private readonly SyncRolePermissionsHandler $syncRolePermissionsHandler,
         private readonly PermissionRepositoryInterface $permissionRepo,
         private readonly RoleRepositoryInterface $roleRepo,
@@ -64,8 +59,16 @@ final class SeedAdminCommand extends Command
         $password = $input->getOption('password');
         $email = $input->getOption('email');
 
-        if (!$password || strlen($password) < 6) {
-            $io->error('La contraseña debe tener al menos 6 caracteres.');
+        if (!$password) {
+            $io->error('La contraseña es obligatoria.');
+
+            return Command::FAILURE;
+        }
+
+        try {
+            new RawPasswordValueObject($password);
+        } catch (UserPasswordException $e) {
+            $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
@@ -116,7 +119,7 @@ final class SeedAdminCommand extends Command
             return Command::SUCCESS;
         }
 
-        $io->section('Creando empleado administrador...');
+        $io->section('Creando empleado administrador con acceso...');
         $employeeId = ($this->createEmployeeHandler)(new CreateEmployeeCommand(
             identificationNumber: '1710034065',
             firstName: 'Admin',
@@ -124,31 +127,19 @@ final class SeedAdminCommand extends Command
             email: $email,
             phoneNumber: '0999999999',
             hiredAt: date('Y-m-d'),
+            username: $username,
+            rawPassword: $password,
+            roleId: (string) $adminRole->id(),
             profile: 'administrative',
         ));
         $io->success("Empleado administrador creado (ID: $employeeId)");
 
-        $io->section('Creando usuario administrador...');
-        $userId = ($this->registerUserHandler)(new RegisterUserCommand(
-            username: $username,
-            rawPassword: $password,
-            roleId: (string) $adminRole->id(),
-        ));
-
-        $user = $this->userRepo->findById(new UserIdValueObject($userId));
+        $user = $this->userRepo->findByUsername(new UsernameValueObject($username));
         if ($user !== null && $user->status() === UserStatus::UNVERIFIED) {
             $user->activate();
             $this->userRepo->save($user);
             $io->text('Cuenta activada automáticamente.');
         }
-        $io->success("Usuario creado (ID: $userId)");
-
-        $io->section('Vinculando usuario al empleado...');
-        ($this->linkUserHandler)(new LinkUserToEmployeeCommand(
-            employeeId: $employeeId,
-            userId: $userId,
-        ));
-        $io->success("Usuario '$username' vinculado al empleado administrador.");
 
         $io->success([
             'Admin creado exitosamente.',

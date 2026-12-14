@@ -27,6 +27,8 @@ This directory contains Architecture Decision Records (ADRs) for the Orbis proje
 | ADR-019 | Política de redondeo y residuo para costos FIFO (016) | Accepted | 2026-11-25 |
 | ADR-020 | Entrada de aduana multi-OC | Accepted | 2026-12-09 |
 | ADR-021 | Separación de inactivación, eliminación lógica y purga física de empleados | Proposed | 2026-12-10 |
+| ADR-022 | Alta atómica Persona ↔ User y eliminación de vínculos manuales | Accepted | 2026-12-12 |
+| ADR-023 | Separación de vacaciones, standby y permisos especiales en Organization | Proposed | 2026-12-13 |
 
 ---
 

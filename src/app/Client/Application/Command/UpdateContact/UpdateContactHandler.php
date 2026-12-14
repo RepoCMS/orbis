@@ -9,9 +9,9 @@ use App\Client\Domain\Events\ContactUpdated;
 use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Shared\Domain\Event\DomainEventPublisherInterface;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 
 final readonly class UpdateContactHandler
 {
@@ -29,7 +29,7 @@ final readonly class UpdateContactHandler
 
         $contact->changeName($command->firstName, $command->lastName);
         $contact->changeEmail(new ContactEmailValueObject($command->email));
-        $contact->changePhoneNumber(new ContactPhoneNumberValueObject($command->phoneNumber));
+        $contact->changePhoneNumber(new PhoneNumberValueObject($command->phoneNumber));
         $contact->changeRole(new ContactRoleValueObject($command->role));
 
         $this->contactRepository->save($contact);

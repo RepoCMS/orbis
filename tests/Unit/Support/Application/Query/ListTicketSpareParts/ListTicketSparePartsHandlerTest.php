@@ -37,7 +37,7 @@ final class ListTicketSparePartsHandlerTest extends TestCase
 
     private function createScopedResolver(string $employeeId): SparePartViewScopeResolver
     {
-        $employee = \App\Organization\Domain\Entities\Employee::hire(
+        $employee = \App\Organization\Domain\Entities\Employee::register(
             id: EmployeeIdValueObject::fromString($employeeId),
             identificationNumber: new EmployeeIdentificationNumberValueObject('1234567890'),
             firstName: 'Pedro',

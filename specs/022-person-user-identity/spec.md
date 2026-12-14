@@ -1,11 +1,11 @@
 # Spec: Identidad 1:1 Persona ↔ User
 
 **Spec path**: `specs/022-person-user-identity/spec.md`
-**Status**: draft
+**Status**: en implementación — Fase 2 completada (2026-12-13), Fases 3-6 pendientes
 **Owner**: negocio Orbis (aprobación pendiente)
 **Requirements**: `REQ-IDENTITY-001`, `REQ-ORGANIZATION-001`, `REQ-CLIENT-001`
 **Created**: 2026-12-12
-**Updated**: 2026-12-12
+**Updated**: 2026-12-13
 
 ---
 
@@ -166,7 +166,7 @@ Unificar la identidad del sistema para que **todo acceso (`User`) nazca y viva j
 | `DELETE /employees/{id}` | Command | `EmployeeController::delete`, `ApiOrganizationController::deleteEmployee` |
 | `POST /contacts/{id}/deactivate` | Command | `ContactController`, `ApiClientContactController` |
 | `DELETE /contacts/{id}` | Command | `ContactController`, `ApiClientContactController` |
-| `identity:provision-missing-access` | Command | CLI (operador) |
+| `identity:provision-missing-access` | Command | CLI (operador) — Fase 3 |
 | `app:audit:install-triggers` | Command | CLI (deploy) |
 | `EmployeeCreated` | Event | `AutoCreateBackpackHandler`, `CrossBcDomainEventHandler` |
 | `EmployeeDeactivated` | Event | `EmployeeStatusCascadeHandler`, `EmployeeDeactivatedHandler`, `CrossBcDomainEventHandler` |
@@ -174,6 +174,8 @@ Unificar la identidad del sistema para que **todo acceso (`User`) nazca y viva j
 | `EmployeeReactivated` | Event | `EmployeeStatusCascadeHandler`, `CrossBcDomainEventHandler` |
 | `ContactDeactivated` | Event | `ContactStatusCascadeHandler`, `CrossBcDomainEventHandler` |
 | `ContactReactivated` | Event | `ContactStatusCascadeHandler`, `CrossBcDomainEventHandler` |
+
+> Fase 2 (2026-12-12): wiring de alta atómica y cascada de estado implementado; `identity:provision-missing-access` y los eventos de restauración quedan para Fase 3.
 
 > Regla: todo Command/Query/Event debe tener al menos un caller real. Verificar con `composer wiring`.
 
@@ -218,6 +220,8 @@ Unificar la identidad del sistema para que **todo acceso (`User`) nazca y viva j
 
 **Orden de despliegue:** roles → código M1 → `provision-missing-access` → M2/M3 → triggers → caché.
 
+> **Adelanto Fase 1 (2026-12-12):** `migrations/Version20261212120000.php` agrega `created_at/updated_at` a `identity_users` y `client_contacts` (guardas de esquema) y normaliza `employees.phone_number` a `VARCHAR(10)`. La parte de `linked_employee_id` queda para Fase 2.
+
 ---
 
 ## 13. Validación: VOs vs entidad
@@ -247,8 +251,8 @@ Ver `docs/roles-permissions.md` § "Rol vs perfil de empleado".
 
 | Fase | Alcance | Estado |
 |---|---|---|
-| 1 | Shared VO teléfono + timestamps; reparar `Employee`/`Contact`/`User` | Pendiente |
-| 2 | Alta atómica Persona+User; retirar link/unlink/provision/invite/creación directa | Pendiente |
+| 1 | Shared VO teléfono + timestamps; reparar `Employee`/`Contact`/`User` | Completado (2026-12-12) |
+| 2 | Alta atómica Persona+User; retirar link/unlink/provision/invite/creación directa | Completado (2026-12-12) |
 | 3 | Periodos + cascada + backfill | Pendiente |
 | 4 | Migraciones y auditoría | Pendiente |
 | 5 | Rutas `Presentation/Http/Api|Web` | Pendiente |
@@ -256,14 +260,14 @@ Ver `docs/roles-permissions.md` § "Rol vs perfil de empleado".
 
 ---
 
-## 16. Preguntas abiertas
+## 16. Decisiones (antes preguntas abiertas)
 
-| # | Pregunta | Dueño | Estado |
-|---|---|---|---|
-| 1 | ¿Restaurar un `Employee` soft-deleted debe restaurar también su `User`? | negocio | abierta |
-| 2 | ¿Rol por defecto para legados o mapeo obligatorio por perfil? | negocio | abierta |
-| 3 | ¿La cascada persona→User es async o sync para soft delete? | arquitectura | abierta |
-| 4 | ¿Se permite purga física por API o solo CLI? | negocio/seguridad | abierta |
+| # | Pregunta | Decisión (2026-12-12) |
+|---|---|---|
+| 1 | ¿Restaurar un `Employee` soft-deleted restaura también su `User`? | Sí, en la misma transacción (atómico). |
+| 2 | ¿Rol por defecto para legados o mapeo obligatorio por perfil? | Mapeo por perfil: `technician→tecnico`, `coordinator→supervisor_tecnico`, `administrative→coordinador`, `Contact→client_portal`; override con `--role-map`. |
+| 3 | ¿La cascada persona→User es async o sync para soft delete? | Sync en la misma transacción; eventos y notificaciones async por Messenger. |
+| 4 | ¿Se permite purga física por API o solo CLI? | No hay purga física de dominio: solo soft delete + triggers de auditoría de hard delete. ADR-021 se enmienda. |
 
 ---
 

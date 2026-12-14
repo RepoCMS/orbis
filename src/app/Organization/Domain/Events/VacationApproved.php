@@ -8,7 +8,7 @@ use App\Shared\Domain\Event\DomainEvent;
 
 /**
  * Se publica cuando un supervisor aprueba una solicitud de vacaciones
- * y se crea el EmployeeSpecialPeriod correspondiente.
+ * y se crea el VacationPeriod correspondiente.
  */
 final class VacationApproved extends DomainEvent
 {

@@ -2,7 +2,7 @@
 
 > **Propósito:** única fuente de verdad del estado actual. Reglas en [`AGENTS.md`](./AGENTS.md); protocolo de trabajo en [`docs/ai-protocol.md`](./docs/ai-protocol.md).
 >
-> **Actualizado:** 2026-12-03
+> **Actualizado:** 2026-12-14
 
 ---
 
@@ -11,14 +11,14 @@
 | Campo | Valor |
 |---|---|
 | Rama | `main` (origin: `https://github.com/RepoCMS/orbis.git`) |
-| Último commit | `30eebe4` — cierre Sprint 0 + ADR-014..018 (2026-11-13) |
-| Working tree | Cambios sin commit de 015 (parts lifecycle, BOM, baseline/import, migración legacy) y 016 en curso (Supplier, PO draft/send, idempotencia `processed_commands`, líneas de PO con precios/status/backorder, `EntryProcurement`, condición/notas de `EntryItem`, `LandedCost`/`CostLayer`/FIFO); ADR-019 |
-| Tarea activa | 016 quinto slice: `LandedCost`/`CostLayer`/FIFO implementado (entidades, FIFO, API, write-off/transformación, tests); siguiente: `PartCostHistory` + eventos de dominio |
-| Próximo paso | Implementar `PartCostHistory` y publicar eventos de costos de 016; 018 requiere dump legacy/plantilla Excel. |
-| Blockers | 016 aprobación de tolerancia default 0; 017 B-02..B-04 (`ServiceZone.supervisorEmployeeId`, seed permisos `tracking.*`, app 020); 018 B-01..B-03 (dump `employees`/`contracts`, condition `repaired`/`refurbished`, plantilla Excel); 014 DD-3/T29; 019 seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
-| BD local | `cmscomec_orbis` y `cmscomec_orbis_test` en `Version20261125180000` (45 migraciones); 11 roles + 116 permisos en dev/test; admin y usuarios demo creados; `cmscomec_legacy` staging importado |
-| Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado). 015 no agrega UI Twig/Stimulus |
-| Última actualización | 2026-12-03 |
+| Último commit | Checkpoint cierre 023 (2026-12-14) — ver `git log -1` |
+| Working tree | Limpio tras el commit de cierre de 023; sin cambios pendientes intencionales |
+| Tarea activa | 023 completa (fases 1-5): Application, migraciones, UI/API, notificaciones y retiro de `EmployeeSpecialPeriod*`; gates verdes (2291 tests / 6501 assertions) |
+| Próximo paso | Continuar 022 Fase 3 (backfill + `userId NOT NULL`) o backlog TODO: 016 tolerancia, 015, 017-020 |
+| Blockers | Push a GitHub sin auth (`remote: Invalid username or token`); 016 tolerancia default 0; 017 B-02..B-04; 018 B-01..B-03; 014 DD-3/T29; 019 seed permisos; `frontend/` no iniciado; subdominio test 404; S3 no implementado; credenciales expuestas; #42 |
+| BD local | `cmscomec_orbis` y `cmscomec_orbis_test` en `Version20261214100000` (49 migraciones); 11 roles + 116 permisos en dev/test; admin y usuarios demo creados; `cmscomec_legacy` staging importado |
+| Pruebas UI | `docs/testing/frontend-test-checklist.md` (frontend separado) y `docs/testing/ui-test-checklist.md` (Twig legado). 023 agrega períodos de permiso en `employee/show.html.twig` |
+| Última actualización | 2026-12-14 |
 
 **Al iniciar sesión:** leer solo esta sección + [`tasks/BOARD.md`](./tasks/BOARD.md). Usar CodeGraph antes de abrir archivos.
 
@@ -31,15 +31,15 @@
 | BCs activos | 8 BCs + 6 filas transversales + Shared Kernel (14 filas en §2) |
 | Archivos indexados (CodeGraph) | 2.382 |
 | Test files | 471 (medido 2026-10-30) |
-| Specs | 22 (incl. `014-governance`, `015-parts-lifecycle`, `016-procurement-costing`, `017-field-tracking`, `018-legacy-migration`, `019-analytics-bi`, `020-frontend-shell`, `021-inventory-stock-entry`) |
+| Specs | 24 (incl. `014-governance`, `015-parts-lifecycle`, `016-procurement-costing`, `017-field-tracking`, `018-legacy-migration`, `019-analytics-bi`, `020-frontend-shell`, `021-inventory-stock-entry`, `022-person-user-identity`, `023-organization-special-periods`) |
 | Reportes | 14 |
 | Importers | 11 |
 | Comandos huérfanos | 0 nuevos; 20 en baseline (`wiring-baseline.txt`) |
-| Baseline de tests | 2.294 tests / 6.459 assertions (2026-12-03) |
-| Spec-check | 22 specs, 0 errores; 9 violaciones en baseline; 0 warnings (2026-11-24) |
-| Wiring-check | 394 targets, 0 huérfanos; 20 en baseline (2026-12-03) |
+| Baseline de tests | 2.291 tests / 6.501 assertions (2026-12-14) |
+| Spec-check | 27 checks OK, 0 errores; 9 violaciones en baseline; 1 warning no bloqueante (2026-12-14) |
+| Wiring-check | 394 targets, 0 huérfanos; 20 en baseline (2026-12-14) |
 | PHPStan | Nivel 5 + baseline; 0 errores nuevos |
-| Gates CI | test, stan, cs, wiring, spec, openapi, validate (7 gates). `composer check` verde 2026-12-03; `composer audit` es recomendado/local; job `security` pendiente |
+| Gates CI | test, stan, cs, wiring, spec, openapi, validate (7 gates). `composer check` verde 2026-12-14; `composer audit` es recomendado/local; job `security` pendiente |
 | Contrato de calidad | [`specs/014-governance/spec.md`](./specs/014-governance/spec.md) |
 
 ### 1.1 Visión de producto (2026-11-11)
@@ -67,7 +67,7 @@ Reglas de la visión:
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | **Identity** | ~85% | 78 | 32 | 13 | 16 | 1 | 1 | Web + API |
 | **Client** | ~95% | 86 | 35 | 15 | 18 | 2 | 4 | Web + API |
-| **Organization** | ~95% | 61 | 33 | 8 | 8 | 3 | 1 | Web + API |
+| **Organization** | ~97% (023 implementado) | 61 | 33 | 13 | 8 | 3 | 1 | Web + API |
 | **Support** | ~85% | 95 | 35 | 22 | 12 | 2 | 0 | Web + API |
 | **Inventory** | ~98% (015 implementado, 016 en curso) | 582 | 83 | 31 | 40 | 4 | 3 | API + Web |
 | **Expense** | 100% base (rediseño viáticos) | 30 | 15 | 8 | 5 | 2 | 1 | Web + API |

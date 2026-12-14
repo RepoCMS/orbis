@@ -13,6 +13,8 @@ final readonly class AddContactCommand
         public string $email,
         public string $phoneNumber,
         public string $role,
+        public string $username,
+        public string $rawPassword,
     ) {
     }
 }

@@ -14,11 +14,11 @@ use DateTimeImmutable;
  * Solicitud de vacaciones de un empleado.
  *
  * Flujo de vida:
- *   PENDING  → APPROVED  (supervisor aprueba → se crea EmployeeSpecialPeriod)
+ *   PENDING  → APPROVED  (supervisor aprueba → se crea VacationPeriod)
  *   PENDING  → REJECTED  (supervisor rechaza)
  *   PENDING  → CANCELLED (empleado cancela antes de aprobación)
  *
- * EmployeeSpecialPeriod se crea ÚNICAMENTE cuando la solicitud es APPROVED.
+ * VacationPeriod se crea ÚNICAMENTE cuando la solicitud es APPROVED.
  */
 final class VacationRequest
 {
@@ -57,7 +57,7 @@ final class VacationRequest
 
     /**
      * Aprueba la solicitud (PENDING → APPROVED).
-     * EmployeeSpecialPeriod se creará en el handler.
+     * VacationPeriod se creará en el handler.
      */
     public function approve(EmployeeIdValueObject $reviewedBy): void
     {
@@ -66,6 +66,8 @@ final class VacationRequest
                 'Solo se puede aprobar una solicitud pendiente.'
             );
         }
+
+        $this->assertNotRequester($reviewedBy);
 
         $this->status = VacationRequestStatus::APPROVED;
         $this->reviewedBy = $reviewedBy;
@@ -87,6 +89,8 @@ final class VacationRequest
         if ($reason === '') {
             throw new VacationRequestException('El motivo de rechazo no puede estar vacío.');
         }
+
+        $this->assertNotRequester($reviewedBy);
 
         $this->status = VacationRequestStatus::REJECTED;
         $this->reviewedBy = $reviewedBy;
@@ -165,5 +169,14 @@ final class VacationRequest
     public function updatedAt(): ?DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    private function assertNotRequester(EmployeeIdValueObject $reviewedBy): void
+    {
+        $requester = $this->requestedBy ?? $this->employeeId;
+
+        if ((string) $reviewedBy === (string) $requester) {
+            throw new VacationRequestException('El solicitante no puede revisar su propia solicitud.');
+        }
     }
 }

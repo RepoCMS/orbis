@@ -13,8 +13,8 @@ use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use PHPUnit\Framework\TestCase;
 
 final class FindContactByIdHandlerTest extends TestCase
@@ -30,7 +30,7 @@ final class FindContactByIdHandlerTest extends TestCase
             firstName: 'John',
             lastName: 'Doe',
             email: new ContactEmailValueObject('test@example.com'),
-            phoneNumber: new ContactPhoneNumberValueObject('0999999999'),
+            phoneNumber: new PhoneNumberValueObject('0999999999'),
             role: new ContactRoleValueObject('technical'),
         );
     }

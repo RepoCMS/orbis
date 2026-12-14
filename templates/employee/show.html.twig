@@ -33,11 +33,10 @@
                 </svg>
                 <div class="flex-1">
                     <p class="text-sm font-medium text-amber-800">
-                        Este empleado no tiene acceso al sistema.
+                        Este registro es legado y no tiene una cuenta de usuario vinculada.
                     </p>
                     <p class="text-xs text-amber-700 mt-1">
-                        Para activarlo, cree un usuario de acceso desde la pestaña
-                        <a href="#" onclick="switchTab('access'); return false;" class="underline font-medium hover:text-amber-900">Acceso al sistema</a>.
+                        La cuenta se asociará durante la migración de datos históricos.
                     </p>
                 </div>
             </div>
@@ -228,40 +227,8 @@
             <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
                 <h2 class="text-sm font-semibold text-gray-700">Acceso al sistema</h2>
                 {% if linkedUser %}
-                    <div class="flex items-center gap-3">
-                        <a href="{{ path('user_show', {id: linkedUser.id}) }}"
-                           class="text-xs text-blue-600 hover:underline">Ver usuario →</a>
-                        <div data-controller="modal">
-                            <button type="button"
-                                    data-action="modal#open"
-                                    class="text-xs text-red-600 hover:text-red-800 font-medium hover:underline">
-                                Desvincular
-                            </button>
-
-                            <div data-modal-target="backdrop"
-                                 class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-                                 data-action="click->modal#closeBackdrop">
-                                <div data-modal-target="content"
-                                     class="hidden bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full mx-4">
-                                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Desvincular usuario</h3>
-                                    <p class="text-sm text-gray-600 mb-5">¿Desvincular usuario de este empleado? El empleado perderá acceso al sistema.</p>
-                                    <form method="POST" action="{{ path('employee_unlink_user', {id: employee.id}) }}">
-                                        <div class="flex justify-end gap-3">
-                                            <button type="button"
-                                                    data-action="modal#close"
-                                                    class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                                                Volver
-                                            </button>
-                                            <button type="submit"
-                                                    class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700">
-                                                Desvincular
-                                            </button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <a href="{{ path('user_show', {id: linkedUser.id}) }}"
+                       class="text-xs text-blue-600 hover:underline">Ver usuario →</a>
                 {% endif %}
             </div>
 
@@ -289,123 +256,9 @@
                     </div>
                 </dl>
             {% else %}
-                <div class="px-6 py-5 border-b border-gray-100">
-                    <div class="flex items-center justify-between mb-4">
-                        <div>
-                            <p class="text-sm font-medium text-gray-700">Crear acceso al sistema</p>
-                            <p class="text-xs text-gray-400 mt-0.5">El correo del empleado ({{ employee.email }}) se usará para notificaciones de cuenta.</p>
-                        </div>
-                        <button type="button" id="toggle-create-user"
-                                class="text-xs font-medium px-3 py-1.5 rounded-lg border border-blue-300 text-blue-700 hover:bg-blue-50 transition-colors">
-                            {{ createUserMode is defined and createUserMode ? 'Ocultar' : 'Crear acceso' }}
-                        </button>
-                    </div>
-
-                    <form id="form-create-user" method="POST" action="{{ path('employee_create_user', {id: employee.id}) }}"
-                          class="{{ createUserMode is defined and createUserMode ? '' : 'hidden' }} space-y-4">
-                        {% if errors is defined and errors|length > 0 and createUserMode is defined and createUserMode %}
-                            <div class="bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-                                {% for error in errors %}
-                                    <p class="text-sm text-red-700">{{ error }}</p>
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Username</label>
-                                <input type="text" name="username"
-                                       value="{{ createUserInput.username ?? '' }}"
-                                       maxlength="15" autocomplete="off"
-                                       placeholder="ej: jperez"
-                                       class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                <p class="mt-1 text-xs text-gray-400">3–15 caracteres, letras, números y _</p>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Rol</label>
-                                <select name="role_id" class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                    <option value="">— Seleccione —</option>
-                                    {% for roleId, roleName in rolesById %}
-                                        <option value="{{ roleId }}" {{ (createUserInput.roleId ?? '') == roleId ? 'selected' : '' }}>{{ roleName }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Contraseña</label>
-                                <input type="password" name="password" autocomplete="new-password"
-                                       class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-gray-700 mb-1">Confirmar contraseña</label>
-                                <input type="password" name="password_confirm" autocomplete="new-password"
-                                       class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-3 pt-1">
-                            <button type="submit"
-                                    class="inline-flex items-center gap-2 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm"
-                                    style="background: #1e3585;"
-                                    onmouseover="this.style.background='#152970'"
-                                    onmouseout="this.style.background='#1e3585'">
-                                Crear acceso
-                            </button>
-                        </div>
-                    </form>
+                <div class="px-6 py-8 text-center">
+                    <p class="text-sm text-gray-500">Este registro es legado y no tiene una cuenta de usuario vinculada.</p>
                 </div>
-
-                {% if availableUsers is not empty %}
-                    <div class="px-6 py-4">
-                        <button type="button" id="toggle-link-user"
-                                class="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1 transition-colors">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                            </svg>
-                            Vincular usuario existente
-                        </button>
-                        <form id="form-link-user" method="POST" action="{{ path('employee_link_user', {id: employee.id}) }}"
-                              class="hidden mt-3 flex items-end gap-3">
-                            <div class="flex-1">
-                                <select name="user_id" id="link-user-select" required
-                                        class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                    <option value="">— Selecciona un usuario —</option>
-                                    {% for user in availableUsers %}
-                                        <option value="{{ user.id }}">{{ user.username }}{% if rolesById[user.roleId] is defined %} ({{ rolesById[user.roleId] }}){% endif %}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <button type="button"
-                                    onclick="openLinkUserModal()"
-                                    class="inline-flex items-center text-white text-sm font-medium px-4 py-2 rounded-lg"
-                                    style="background: #6b7280;"
-                                    onmouseover="this.style.background='#4b5563'"
-                                    onmouseout="this.style.background='#6b7280'">
-                                Vincular
-                            </button>
-                        </form>
-                    </div>
-
-                    <div id="modal-link-user" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40" onclick="if(event.target===this)this.classList.add('hidden')">
-                        <div class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full mx-4">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-2">Vincular usuario</h3>
-                            <p class="text-sm text-gray-600 mb-5">
-                                ¿Vincular usuario <strong id="link-user-name-display"></strong> a este empleado?
-                            </p>
-                            <div class="flex justify-end gap-3">
-                                <button type="button"
-                                        onclick="closeModal('modal-link-user')"
-                                        class="px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">
-                                    Volver
-                                </button>
-                                <button type="button"
-                                        onclick="submitLinkUser()"
-                                        class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">
-                                    Vincular
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                {% endif %}
             {% endif %}
         </div>
 
@@ -436,9 +289,11 @@
                                 <tr class="hover:bg-gray-50 transition-colors">
                                     <td class="px-5 py-3">
                                         {% if period.type == 'vacation' %}
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700">Vacaciones</span>
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-700">{{ period.typeLabel }}</span>
+                                        {% elseif period.type == 'standby' %}
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-violet-100 text-violet-700">{{ period.typeLabel }}</span>
                                         {% else %}
-                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-violet-100 text-violet-700">Standby</span>
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-700">{{ period.typeLabel }}</span>
                                         {% endif %}
                                     </td>
                                     <td class="px-5 py-3">
@@ -455,12 +310,12 @@
                                     <td class="px-5 py-3 text-gray-700">{{ period.startedAt }}</td>
                                     <td class="px-5 py-3 text-gray-700">{{ period.endedAt }}</td>
                                     <td class="px-5 py-3 text-center text-gray-600">{{ period.days }}</td>
-                                    <td class="px-5 py-3 text-gray-500 text-xs">{{ period.notes ?? '—' }}</td>
+                                    <td class="px-5 py-3 text-gray-500 text-xs">{{ period.notes ?? period.reason ?? '—' }}</td>
                                     <td class="px-5 py-3 text-center">
                                         {% if period.isActive and is_granted('employee.update') %}
                                             <button type="button"
                                                     class="text-xs text-red-600 hover:text-red-800 font-medium"
-                                                    onclick="confirmCancelPeriod('{{ path('employee_period_cancel', {id: employee.id, periodId: period.id}) }}')">
+                                                    onclick="confirmCancelPeriod('{{ path('employee_period_cancel', {id: employee.id, periodId: period.id, type: period.type}) }}')">
                                                 Cancelar
                                             </button>
                                         {% else %}
@@ -480,8 +335,8 @@
     {# ── Modals ───────────────────────────────────────────────── #}
     <div id="modal-vacation" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40" onclick="if(event.target===this)this.classList.add('hidden')">
         <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4 p-6 space-y-4">
-            <h3 class="text-base font-semibold text-gray-800">Programar vacaciones</h3>
-            <p class="text-sm text-gray-500">El estado del empleado cambiará a "En vacaciones" automáticamente cuando comience el período.</p>
+            <h3 class="text-base font-semibold text-gray-800">Solicitar vacaciones</h3>
+            <p class="text-sm text-gray-500">La solicitud queda pendiente de aprobación. El estado del empleado cambiará a "En vacaciones" cuando el período aprobado comience.</p>
             <form method="POST" action="{{ path('employee_vacation_schedule', {id: employee.id}) }}" class="space-y-4">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
@@ -503,7 +358,7 @@
                     <button type="submit"
                             class="text-sm px-4 py-2 rounded-lg text-white font-medium transition-colors"
                             style="background:#0369a1;" onmouseover="this.style.background='#0c4a6e'" onmouseout="this.style.background='#0369a1'">
-                        Programar
+                        Solicitar
                     </button>
                 </div>
             </form>
@@ -572,7 +427,7 @@
         id: 'modal-confirm-cancel-vacation',
         title: 'Cancelar vacaciones',
         message: '¿Está seguro de cancelar el período de vacaciones en curso? El empleado volverá a estado activo.',
-        action: path('employee_period_cancel', {id: employee.id, periodId: activeVacationPeriod.id}),
+        action: path('employee_period_cancel', {id: employee.id, periodId: activeVacationPeriod.id, type: 'vacation'}),
         confirmText: 'Cancelar período',
         confirmStyle: 'amber',
     } %}
@@ -588,12 +443,7 @@
                 </button>
             </div>
             <form id="form-cancel-period" method="POST" action="" class="space-y-4">
-                <p class="text-sm text-gray-600">¿Está seguro de cancelar este período?</p>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Motivo <span class="text-red-500">*</span></label>
-                    <textarea name="reason" rows="2" required placeholder="Indique el motivo de la cancelación..."
-                              class="w-full text-sm rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400/40 focus:border-blue-400 transition-colors resize-none"></textarea>
-                </div>
+                <p class="text-sm text-gray-600">¿Está seguro de cancelar este período? El empleado volverá a su estado anterior si corresponde.</p>
                 <div class="flex justify-end gap-3 pt-1">
                     <button type="button" onclick="closeModal('modal-confirm-cancel-period')"
                             class="text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50">Volver</button>
@@ -626,27 +476,6 @@
             }
         }
 
-        function openModal(id) {
-            document.getElementById(id).classList.remove('hidden');
-        }
-
-        function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
-        }
-
-        function openLinkUserModal() {
-            var select = document.getElementById('link-user-select');
-            if (!select || !select.value) return;
-            var display = document.getElementById('link-user-name-display');
-            if (display) display.textContent = select.options[select.selectedIndex].text;
-            openModal('modal-link-user');
-        }
-
-        function submitLinkUser() {
-            var form = document.getElementById('form-link-user');
-            if (form) form.submit();
-        }
-
         function initEmployeeShow() {
             var toggle = document.getElementById('toggle-edit-employee');
             var view   = document.getElementById('view-employee');
@@ -664,30 +493,6 @@
                 view.classList.remove('hidden');
                 form.classList.add('hidden');
                 toggle.classList.remove('hidden');
-            });
-
-            var btnCreate = document.getElementById('toggle-create-user');
-            var formCreate = document.getElementById('form-create-user');
-            var autoSetup = new URLSearchParams(window.location.search).get('setup') === '1';
-            if (autoSetup && formCreate) {
-                formCreate.classList.remove('hidden');
-                btnCreate && (btnCreate.textContent = 'Ocultar');
-                switchTab('access');
-            }
-            btnCreate && btnCreate.addEventListener('click', function() {
-                if (formCreate.classList.contains('hidden')) {
-                    formCreate.classList.remove('hidden');
-                    btnCreate.textContent = 'Ocultar';
-                } else {
-                    formCreate.classList.add('hidden');
-                    btnCreate.textContent = 'Crear acceso';
-                }
-            });
-
-            var btnLink = document.getElementById('toggle-link-user');
-            var formLink = document.getElementById('form-link-user');
-            btnLink && btnLink.addEventListener('click', function() {
-                formLink.classList.toggle('hidden');
             });
 
             switchTab('info');

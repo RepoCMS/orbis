@@ -10,9 +10,9 @@ use App\Client\Domain\Exceptions\ContactNameException;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Identity\Domain\ValueObjects\UserIdValueObject;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use PHPUnit\Framework\TestCase;
 
 final class ContactTest extends TestCase
@@ -25,7 +25,7 @@ final class ContactTest extends TestCase
             'Juan Carlos',
             'Perez Lopez',
             new ContactEmailValueObject('juan@empresa.com'),
-            new ContactPhoneNumberValueObject('0991234567'),
+            new PhoneNumberValueObject('0991234567'),
             new ContactRoleValueObject('Supervisor de ATMs'),
             $userId,
         );
@@ -47,7 +47,6 @@ final class ContactTest extends TestCase
         self::assertSame('Supervisor de ATMs', (string) $contact->role());
         self::assertSame(ContactStatus::ACTIVE, $contact->status());
         self::assertNull($contact->userId());
-        self::assertFalse($contact->hasUser());
         self::assertFalse($contact->isDeleted());
     }
 
@@ -57,7 +56,6 @@ final class ContactTest extends TestCase
         $contact = $this->createContact($userId);
 
         self::assertSame('01CYZ5NDEKTSV4RRFFQ69G5XYZ', (string) $contact->userId());
-        self::assertTrue($contact->hasUser());
     }
 
     public function testCreateNormalizesNames(): void
@@ -68,7 +66,7 @@ final class ContactTest extends TestCase
             '  Juan   Carlos  ',
             '  Perez   Lopez  ',
             new ContactEmailValueObject('juan@empresa.com'),
-            new ContactPhoneNumberValueObject('0991234567'),
+            new PhoneNumberValueObject('0991234567'),
             new ContactRoleValueObject('Supervisor'),
         );
 
@@ -88,7 +86,7 @@ final class ContactTest extends TestCase
             'A',
             'Perez Lopez',
             new ContactEmailValueObject('juan@empresa.com'),
-            new ContactPhoneNumberValueObject('0991234567'),
+            new PhoneNumberValueObject('0991234567'),
             new ContactRoleValueObject('Supervisor'),
         );
     }
@@ -103,7 +101,7 @@ final class ContactTest extends TestCase
             'Juan Carlos',
             '',
             new ContactEmailValueObject('juan@empresa.com'),
-            new ContactPhoneNumberValueObject('0991234567'),
+            new PhoneNumberValueObject('0991234567'),
             new ContactRoleValueObject('Supervisor'),
         );
     }
@@ -145,7 +143,7 @@ final class ContactTest extends TestCase
     public function testChangePhoneNumberUpdatesValue(): void
     {
         $contact = $this->createContact();
-        $newPhone = new ContactPhoneNumberValueObject('0997654321');
+        $newPhone = new PhoneNumberValueObject('0997654321');
 
         $contact->changePhoneNumber($newPhone);
 
@@ -162,30 +160,6 @@ final class ContactTest extends TestCase
         $contact->changeRole($newRole);
 
         self::assertSame('Jefe de Operaciones', (string) $contact->role());
-    }
-
-    // --- Link / Unlink User ---
-
-    public function testLinkUserSetsUserId(): void
-    {
-        $contact = $this->createContact();
-        $userId = new UserIdValueObject('01CYZ5NDEKTSV4RRFFQ69G5XYZ');
-
-        $contact->linkUser($userId);
-
-        self::assertTrue($contact->hasUser());
-        self::assertSame('01CYZ5NDEKTSV4RRFFQ69G5XYZ', (string) $contact->userId());
-    }
-
-    public function testUnlinkUserClearsUserId(): void
-    {
-        $userId = new UserIdValueObject('01CYZ5NDEKTSV4RRFFQ69G5XYZ');
-        $contact = $this->createContact($userId);
-
-        $contact->unlinkUser();
-
-        self::assertFalse($contact->hasUser());
-        self::assertNull($contact->userId());
     }
 
     // --- Status ---

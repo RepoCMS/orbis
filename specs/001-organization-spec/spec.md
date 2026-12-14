@@ -107,7 +107,7 @@ La política separa tres operaciones que hoy están mezcladas. Solo **Inactivar*
 | `terminatedAt` | `?DateTimeImmutable` |
 | `deletedAt` | `?DateTimeImmutable` (soft delete; ortogonal al status; visible solo en papelera) |
 
-**Factory:** `Employee::hire(id, identificationNumber, firstName, lastName, email, phoneNumber, hiredAt, status, userId, profile): self`
+**Factory:** `Employee::register(id, identificationNumber, firstName, lastName, email, phoneNumber, hiredAt, status, userId, profile): self`
 
 **State transitions (verificadas):** `linkUser()`, `unlinkUser()`, `canLinkUser()`, `assignToZone()` (solo técnicos), `removeFromZone()`, `terminate()`, `reactivate()`, `startVacation()` (solo ACTIVE), `returnFromVacation()` (solo ON_VACATION), `changeProfile()` (desvincula zona si deja de ser técnico), `changeFirstName()`, `changeLastName()`, `changePhoneNumber()`, `changeEmail()`, `softDelete()`, `restore()` (target)
 

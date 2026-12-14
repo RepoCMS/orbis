@@ -213,11 +213,29 @@
                                    onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
                                    style="transition: border-color .15s;" required>
                         </div>
+                        <div>
+                            <input type="text" name="username" placeholder="Usuario del portal *" maxlength="15" autocomplete="off"
+                                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none"
+                                   onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
+                                   style="transition: border-color .15s;" required>
+                        </div>
+                        <div>
+                            <input type="password" name="password" placeholder="Contraseña *" autocomplete="new-password"
+                                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none"
+                                   onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
+                                   style="transition: border-color .15s;" required>
+                        </div>
+                        <div class="col-span-2">
+                            <input type="password" name="password_confirm" placeholder="Confirmar contraseña *" autocomplete="new-password"
+                                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none"
+                                   onfocus="this.style.borderColor='#1e3585'" onblur="this.style.borderColor=''"
+                                   style="transition: border-color .15s;" required>
+                        </div>
                     </div>
                     <button type="submit"
                             class="text-white text-xs font-medium px-4 py-2 rounded-lg"
                             style="background: #00a86b;" onmouseover="this.style.background='#007a4f'" onmouseout="this.style.background='#00a86b'">
-                        Agregar contacto
+                        Agregar contacto con acceso
                     </button>
                 </form>
             </div>
@@ -231,8 +249,6 @@
                 <div class="divide-y divide-gray-100">
                     {% for contact in contacts %}
                         {% set linkedUser = linkedUsersByContactId[contact.id] ?? null %}
-                        {% set autoOpenAccess = app.request.query.get('contactAccess') == contact.id %}
-                        {% set autoOpenMode = app.request.query.get('contactMode') %}
                         <div class="px-6 py-4 space-y-4">
                             <div class="flex items-center gap-4">
                                 <div class="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0"
@@ -314,110 +330,8 @@
                                         </div>
                                     </dl>
                                 {% else %}
-                                    <div class="bg-white divide-y divide-gray-200">
-                                        {% if is_granted('user.create') %}
-                                            <div class="px-4 py-4">
-                                                <div class="flex items-center justify-between gap-3 mb-3">
-                                                    <div>
-                                                        <p class="text-sm font-medium text-gray-700">Crear acceso nuevo</p>
-                                                        <p class="text-xs text-gray-500">Se usará {{ contact.email }} como correo de la cuenta.</p>
-                                                    </div>
-                                                    <button type="button"
-                                                            data-toggle-target="contact-create-user-{{ contact.id }}"
-                                                            data-open-label="Crear acceso"
-                                                            data-close-label="Ocultar"
-                                                            class="text-xs font-medium px-3 py-1.5 rounded-lg border border-blue-300 text-blue-700 hover:bg-blue-50">
-                                                        {{ autoOpenAccess and autoOpenMode == 'create' ? 'Ocultar' : 'Crear acceso' }}
-                                                    </button>
-                                                </div>
-
-                                                <form id="contact-create-user-{{ contact.id }}"
-                                                      method="POST"
-                                                      action="{{ path('contact_create_user', {clientId: client.id, contactId: contact.id}) }}"
-                                                      class="{{ autoOpenAccess and autoOpenMode == 'create' ? '' : 'hidden' }} space-y-3">
-                                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                        <div>
-                                                            <label class="block text-xs font-medium text-gray-700 mb-1">Username</label>
-                                                            <input type="text" name="username" maxlength="15" autocomplete="off"
-                                                                   placeholder="ej: contacto.portal"
-                                                                   class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                        </div>
-                                                        <div>
-                                                            <label class="block text-xs font-medium text-gray-700 mb-1">Rol</label>
-                                                            <select name="role_id" class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                                <option value="">— Seleccione —</option>
-                                                                {% for roleId, roleName in rolesById %}
-                                                                    <option value="{{ roleId }}">{{ roleName }}</option>
-                                                                {% endfor %}
-                                                            </select>
-                                                        </div>
-                                                    </div>
-                                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                        <div>
-                                                            <label class="block text-xs font-medium text-gray-700 mb-1">Contraseña</label>
-                                                            <input type="password" name="password" autocomplete="new-password"
-                                                                   class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                        </div>
-                                                        <div>
-                                                            <label class="block text-xs font-medium text-gray-700 mb-1">Confirmar contraseña</label>
-                                                            <input type="password" name="password_confirm" autocomplete="new-password"
-                                                                   class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                        </div>
-                                                    </div>
-                                                    <button type="submit"
-                                                            class="inline-flex items-center gap-2 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm"
-                                                            style="background: #1e3585;"
-                                                            onmouseover="this.style.background='#152970'"
-                                                            onmouseout="this.style.background='#1e3585'">
-                                                        Crear acceso
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        {% endif %}
-
-                                        {% if is_granted('contact.update') and availableUsers is not empty %}
-                                            <div class="px-4 py-4">
-                                                <button type="button"
-                                                        data-toggle-target="contact-link-user-{{ contact.id }}"
-                                                        data-open-label="Vincular usuario existente"
-                                                        data-close-label="Ocultar vinculación"
-                                                        class="text-xs text-gray-500 hover:text-gray-700 flex items-center gap-1">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                                                    </svg>
-                                                    {{ autoOpenAccess and autoOpenMode == 'link' ? 'Ocultar vinculación' : 'Vincular usuario existente' }}
-                                                </button>
-                                                <form id="contact-link-user-{{ contact.id }}"
-                                                      method="POST"
-                                                      action="{{ path('contact_link_user', {clientId: client.id, contactId: contact.id}) }}"
-                                                      class="{{ autoOpenAccess and autoOpenMode == 'link' ? '' : 'hidden' }} mt-3 flex flex-col md:flex-row md:items-end gap-3">
-                                                    <div class="flex-1">
-                                                        <select name="user_id" required
-                                                                class="w-full rounded-lg border border-gray-300 text-sm px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                                            <option value="">— Selecciona un usuario —</option>
-                                                            {% for user in availableUsers %}
-                                                                <option value="{{ user.id }}">
-                                                                    {{ user.username }}{% if rolesById[user.roleId] is defined %} ({{ rolesById[user.roleId] }}){% endif %}
-                                                                </option>
-                                                            {% endfor %}
-                                                        </select>
-                                                    </div>
-                                                    <button type="submit"
-                                                            class="inline-flex items-center text-white text-sm font-medium px-4 py-2 rounded-lg"
-                                                            style="background: #6b7280;"
-                                                            onmouseover="this.style.background='#4b5563'"
-                                                            onmouseout="this.style.background='#6b7280'">
-                                                        Vincular
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        {% endif %}
-
-                                        {% if not is_granted('user.create') and not is_granted('contact.update') %}
-                                            <div class="px-4 py-4 text-sm text-gray-500">
-                                                No tienes permisos para gestionar el acceso al sistema de este contacto.
-                                            </div>
-                                        {% endif %}
+                                    <div class="bg-white px-4 py-4 text-sm text-gray-500">
+                                        Este registro es legado y no tiene una cuenta de usuario vinculada.
                                     </div>
                                 {% endif %}
                             </div>

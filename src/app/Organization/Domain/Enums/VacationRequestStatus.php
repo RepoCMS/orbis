@@ -9,7 +9,7 @@ enum VacationRequestStatus: string
     /** Pendiente de aprobación por el supervisor. */
     case PENDING = 'pending';
 
-    /** Aprobado por el supervisor — se creará el EmployeeSpecialPeriod. */
+    /** Aprobado por el supervisor — se creará el VacationPeriod. */
     case APPROVED = 'approved';
 
     /** Rechazado por el supervisor. */

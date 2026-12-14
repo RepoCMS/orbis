@@ -14,9 +14,10 @@ use App\Client\Domain\Repositories\ContactRepositoryInterface;
 use App\Client\Domain\ValueObjects\ClientIdValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
+use App\Identity\Domain\Repositories\UserRepositoryInterface;
 use App\Shared\Domain\Event\DomainEventPublisherInterface;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use PHPUnit\Framework\TestCase;
 
 final class ReactivateContactHandlerTest extends TestCase
@@ -32,7 +33,7 @@ final class ReactivateContactHandlerTest extends TestCase
             'John',
             'Doe',
             new ContactEmailValueObject('john@example.com'),
-            new ContactPhoneNumberValueObject('0999999999'),
+            new PhoneNumberValueObject('0999999999'),
             new ContactRoleValueObject('Técnico'),
         );
         $contact->deactivate();
@@ -61,7 +62,10 @@ final class ReactivateContactHandlerTest extends TestCase
                     && $event->clientId === self::CLIENT_ID;
             }));
 
-        $handler = new ReactivateContactHandler($contactRepo, $eventPublisher);
+        $userRepo = $this->createMock(UserRepositoryInterface::class);
+        $userRepo->expects($this->never())->method('findById');
+
+        $handler = new ReactivateContactHandler($contactRepo, $userRepo, $eventPublisher);
         ($handler)(new ReactivateContactCommand(self::CONTACT_ID));
 
         self::assertNotNull($savedContact);
@@ -78,7 +82,10 @@ final class ReactivateContactHandlerTest extends TestCase
         $eventPublisher = $this->createMock(DomainEventPublisherInterface::class);
         $eventPublisher->expects($this->never())->method('publish');
 
-        $handler = new ReactivateContactHandler($contactRepo, $eventPublisher);
+        $userRepo = $this->createMock(UserRepositoryInterface::class);
+        $userRepo->expects($this->never())->method('findById');
+
+        $handler = new ReactivateContactHandler($contactRepo, $userRepo, $eventPublisher);
 
         $this->expectException(ContactNotFoundException::class);
         $this->expectExceptionMessage(self::CONTACT_ID);

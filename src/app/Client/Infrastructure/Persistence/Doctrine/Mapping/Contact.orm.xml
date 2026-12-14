@@ -14,9 +14,11 @@
         <field name="firstName"   type="string"             column="first_name"  length="100" />
         <field name="lastName"    type="string"             column="last_name"   length="100" />
         <field name="email"       type="contact_email"       column="email"       length="255" unique="true" />
-        <field name="phoneNumber" type="contact_phone_number" column="phone_number" length="10" />
+        <field name="phoneNumber" type="phone_number"      column="phone_number" length="10" />
         <field name="role"        type="contact_role"         column="role"        length="100" />
         <field name="status"      type="contact_status"       column="status"      length="20" />
+        <field name="createdAt"   type="datetime_immutable" column="created_at"  nullable="false" />
+        <field name="updatedAt"   type="datetime_immutable" column="updated_at"  nullable="true" />
         <field name="deletedAt"   type="datetime_immutable" column="deleted_at"  nullable="true" />
 
         <indexes>

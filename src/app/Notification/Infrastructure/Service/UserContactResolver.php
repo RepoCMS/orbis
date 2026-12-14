@@ -40,7 +40,7 @@ final readonly class UserContactResolver implements ContactResolverInterface
         if ($employee !== null) {
             return [
                 'email' => (string) $employee->email(),
-                'phone' => $employee->phoneNumber(),
+                'phone' => (string) $employee->phoneNumber(),
                 'name' => $employee->fullName(),
             ];
         }

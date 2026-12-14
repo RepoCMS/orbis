@@ -22,7 +22,6 @@ use App\Client\Domain\ValueObjects\ClientNameValueObject;
 use App\Client\Domain\ValueObjects\ClientRucValueObject;
 use App\Client\Domain\ValueObjects\ContactEmailValueObject;
 use App\Client\Domain\ValueObjects\ContactIdValueObject;
-use App\Client\Domain\ValueObjects\ContactPhoneNumberValueObject;
 use App\Client\Domain\ValueObjects\ContactRoleValueObject;
 use App\Client\Domain\ValueObjects\SerialNumberValueObject;
 use App\Client\Domain\ValueObjects\SiteIdValueObject;
@@ -76,6 +75,7 @@ use App\Organization\Domain\Repositories\EmployeeRepositoryInterface;
 use App\Organization\Domain\Repositories\ServiceZoneRepositoryInterface;
 use App\Organization\Domain\ValueObjects\ServiceZoneIdValueObject;
 use App\Shared\Domain\Service\IdGeneratorInterface;
+use App\Shared\Domain\ValueObjects\PhoneNumberValueObject;
 use App\Support\Domain\Entities\Ticket;
 use App\Support\Domain\Enums\ServiceType;
 use App\Support\Domain\Enums\TicketStatus;
@@ -364,7 +364,7 @@ HELP);
                     firstName: $co['fn'],
                     lastName: $co['ln'],
                     email: new ContactEmailValueObject($co['email']),
-                    phoneNumber: new ContactPhoneNumberValueObject($co['phone']),
+                    phoneNumber: new PhoneNumberValueObject($co['phone']),
                     role: new ContactRoleValueObject($co['role']),
                 );
                 $this->contactRepo->save($contact);
